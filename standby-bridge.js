@@ -40,10 +40,12 @@ export function installStandbyBridge(session) {
    if (!canEdit(c)) throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไข หรือออกจากระบบแล้ว');
    const uploading=m.action==='upload';
    if(uploading && c.duty!=='king admin')throw Error('เฉพาะ King Admin เท่านั้นที่อัปโหลด Excel ได้');
-   const {key,row,revision,workGroup,groupIndex,affiliationDecision} = m.payload || {};
+   const {key,row,revision,workGroup,groupIndex,affiliationDecision,category,archived} = m.payload || {};
    if(groupIndex!==undefined&&(!Number.isInteger(groupIndex)||groupIndex<0||groupIndex>5))throw Error('หมวดที่จัดเก็บไม่ถูกต้อง');
    const workGroups=['ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner','SMU','สื่อสาร'];
    if(workGroup!==undefined && !['',...workGroups].includes(workGroup))throw Error('กลุ่มงานไม่ถูกต้อง');
+   if(category!==undefined&&(typeof category!=='string'||category.length>2000))throw Error('หมวดไม่ถูกต้อง');
+   if(archived!==undefined&&typeof archived!=='boolean')throw Error('สถานะไม่ถูกต้อง');
    const deleting=m.action==='delete';
    if (!/^g[0-5]-[0-9]{1,3}$/.test(key) || !Number.isInteger(revision) || revision<(deleting?1:0)) throw Error('ข้อมูลไม่ถูกต้อง');
    if (!deleting && (!Array.isArray(row) || row.length !== 7 || row.some(v=>typeof v !== 'string' || v.length>2000) || !row.slice(1).some(v=>v.trim()) )) throw Error('ข้อมูลไม่ถูกต้อง');
@@ -67,11 +69,14 @@ export function installStandbyBridge(session) {
     const previous=existing.exists()?existing.data():{row,groupIndex:Number(key.slice(1).split('-')[0])};
     if(groupIndex!==undefined&&groupIndex!==(previous.groupIndex??Number(key.slice(1).split('-')[0])))throw Error('ระบบรวมหมวดเป็นช่องสังกัดแล้ว กรุณารีเฟรชหน้าแล้วแก้ไขสังกัด');
     const merged=mergeAffiliation(key,previous,row,affiliationDecision);
-    tx.set(ref,{...merged,workGroup:savedGroup,revision:revision+1,updatedBy:uid,updatedAt:f.serverTimestamp()});
-    return {revision:revision+1,workGroup:savedGroup,...merged};
+    const extra={category:category??previous.category??affiliationGroups[previous.groupIndex??Number(key.slice(1).split('-')[0])],archived:archived??previous.archived??false};
+    tx.set(ref,{...merged,...extra,workGroup:savedGroup,revision:revision+1,updatedBy:uid,updatedAt:f.serverTimestamp()});
+    return {revision:revision+1,workGroup:savedGroup,...merged,...extra};
    });
    channel.postMessage({kind:'response',id:m.id,client:m.client,server,result});
   } catch(e) {channel.postMessage({kind:'response',id:m.id,client:m.client,server,error:e.message||'บันทึกไม่สำเร็จ'});}
  };
  return ()=>channel.close();
 }
+
+
