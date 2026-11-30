@@ -444,7 +444,7 @@ function standbyStoredValue(value){
 }
 function showStandbyStoredData(key,record){
  const source=$('standby-editor-source');source.replaceChildren();
- const section=document.createElement('section');section.className='standby-firebase-data';
+ const section=document.createElement('section');section.className='standby-firebase-data';section.hidden=true;
  const heading=document.createElement('h3');heading.textContent='ข้อมูลทั้งหมดที่จัดเก็บใน Firebase';section.append(heading);
  const list=document.createElement('dl');
  const labels={row:'ข้อมูลรายชื่อ',groupIndex:'รหัสหมวดเดิม (ข้อมูลรองรับระบบเดิม)',affiliationPrevious:'ข้อมูลก่อนรวมสังกัด',affiliationMerged:'ตัดสินใจรวมสังกัดแล้ว',workGroup:'กลุ่มงาน',revision:'ครั้งที่แก้ไข',updatedAt:'วันเวลาบันทึกล่าสุด',updatedBy:'รหัสผู้บันทึกล่าสุด',updatedByName:'ชื่อผู้บันทึกล่าสุด',updatedByUsername:'บัญชีผู้บันทึกล่าสุด',createdAt:'วันเวลาสร้างรายการ',createdBy:'รหัสผู้สร้างรายการ',history:'ประวัติที่บันทึกไว้'};
@@ -503,7 +503,7 @@ async function openEditor(entry){
   const syncExecutiveCategory=()=>{const executive=form.querySelector('input[name="workGroup"]:checked')?.value==='ผู้บริหาร';if(executive)categoryInput.value='ผู้บริหาร อปก';categoryInput.readOnly=executive;};
   workGroupField.addEventListener('change',syncExecutiveCategory);syncExecutiveCategory();
   const categoryHint=document.createElement('small');categoryHint.textContent='กลุ่มงานผู้บริหารจะบันทึกหมวดเป็น ผู้บริหาร อปก อัตโนมัติ';categoryLabel.append(categoryHint);
-  const archiveLabel=document.createElement('label'),archiveInput=document.createElement('input');archiveInput.type='checkbox';archiveInput.name='archived';archiveInput.checked=latest.archived;archiveLabel.append(archiveInput,' นำออกจากรายชื่อ (ยกเลิกเพื่อกู้คืน)');fields.append(archiveLabel);
+  const archiveLabel=document.createElement('label'),archiveInput=document.createElement('input');archiveInput.type='checkbox';archiveInput.name='archived';archiveInput.checked=latest.archived;archiveLabel.hidden=true;archiveLabel.append(archiveInput,' นำออกจากรายชื่อ (ยกเลิกเพื่อกู้คืน)');fields.append(archiveLabel);
   const state=affiliationState(entry.key,stored);
   if(false&&state.conflict){
    const note=$('standby-edit-affiliation-note'),text=document.createElement('p');
