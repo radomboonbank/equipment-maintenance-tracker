@@ -197,7 +197,7 @@ function render(){
 function planDirectoryImport(rows){
  const available=[...overrides].sort((a,b)=>a[0].localeCompare(b[0],'en',{numeric:true}));
  const used=new Set(),changes=[];
- const removed=['ญาณี เจียรนัยกุลวานิช','อภิชาติ เกรียงไกรวณิช','สมฤทธิ์ ประดาวงศ์'];
+ // Preserve recoverable removals on later directory imports.
  for(const cells of rows.slice(1)){
   const [name,position,department,category,workGroup,details,mobile]=cells.map(v=>String(v??'').trim());
   if(!name)continue;
@@ -205,10 +205,10 @@ function planDirectoryImport(rows){
   if(!candidates.length)throw Error('จับคู่ชื่อและเบอร์ไม่ได้: '+name);
   const [key,r]=candidates[0];used.add(key);
   const row=[...r.row];row[2]=name;row[3]=position;row[4]=department;row[5]=details;row[6]=mobile.replace(/[\s()-]/g,'');
-  changes.push({key,row,revision:r.revision,workGroup,category,archived:removed.includes(name),affiliationDecision:'custom'});
+  changes.push({key,row,revision:r.revision,workGroup,category,archived:r.archived===true,affiliationDecision:'custom'});
  }
  if(changes.length!==available.length)throw Error('ไฟล์ต้องมีรายชื่อครบ '+available.length+' รายการ พบ '+changes.length);
- return {changes,skipped:0,ambiguous:[],notices:['นำเข้าข้อมูลครบทุกช่อง ใช้หมวดกรองรายชื่อ และนำ 3 ชื่อที่ระบุออกโดยกู้คืนได้']};
+ return {changes,skipped:0,ambiguous:[],notices:['นำเข้าข้อมูลครบทุกช่อง ใช้หมวดกรองรายชื่อ และคงสถานะรายชื่อที่นำออก']};
 }
 function planImport(book, xlsx) {
  const updates=new Map(), fields=labels.slice(3,6);
