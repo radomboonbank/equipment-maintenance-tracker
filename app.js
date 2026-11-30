@@ -3,7 +3,7 @@ import {historyNote} from './record-history.js?v=20261115-no-work-status';
 import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261130-report-summary';
 import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261120-followup-layout';
 import {createWebBoard} from './webboard.js?v=20261120-access-policy';
-import './page-actions.js?v=20261130-event-primary-v2';
+import './page-actions.js?v=20261130-search-spacing';
 import {seedGroups} from './standby-seed.js';
 import {installStandbyBridge} from './standby-bridge.js?v=20261130-executive-category';
 import {installThaiDateTime} from './thai-datetime.js?v=20261114-no-short-weekday';

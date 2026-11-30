@@ -4,12 +4,13 @@ export function installTableSearch(win=window){
  if(!doc.body||doc.getElementById('table-search-styles'))return;
  const style=doc.createElement('style');style.id='table-search-styles';
  style.textContent=`
- .table-search-bar{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;margin:16px 0;box-sizing:border-box}
+ .table-search-bar{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;width:100%;margin:18px 0;box-sizing:border-box}
  .table-search-bar>label,.table-search-bar>[role=status]{margin:0!important;white-space:nowrap;line-height:1.5}
  .table-search-bar>input{display:block!important;width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;padding:10px 12px!important;border:1px solid #cedde3;border-radius:10px;background:white;color:#173746;font:inherit;box-sizing:border-box}
  .table-search-bar>label{font-size:14px;color:#173746}.table-search-bar>[role=status]{font-size:13px;color:#647c88}
+ .list-panel>.table-search-bar{padding:0 22px;margin:20px 0}
  .table-search-empty{color:#647c88;margin:12px 0}.table-search-empty[hidden]{display:none}
- @media(max-width:600px){.table-search-bar{gap:8px}.table-search-bar>label{font-size:12px}.table-search-bar>[role=status]{font-size:11px}.table-search-bar>input{font-size:12px;padding:10px 8px!important}}
+ @media(max-width:600px){.list-panel>.table-search-bar{padding:0 14px;margin:16px 0}.table-search-bar{gap:10px}.table-search-bar>label{font-size:12px}.table-search-bar>[role=status]{font-size:11px}.table-search-bar>input{font-size:12px;padding:10px 8px!important}}
  @media print{.table-search-bar,.table-search-empty{display:none!important}}
  `;doc.head.append(style);
  const states=new Map();let serial=0,queued=false;
