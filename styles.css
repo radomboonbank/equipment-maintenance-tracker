@@ -579,3 +579,20 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .winding-capacity-options label{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #cedee5;border-radius:8px;background:white;cursor:pointer;white-space:nowrap}
 .winding-capacity-options label:has(:checked){background:#e2f5f3;border-color:#009ba4;color:#087f85}
 .winding-capacity-options input{width:16px;height:16px;margin:0;accent-color:#008e95}
+
+/* Operational report summary: one surface, a total and a ruled breakdown. */
+#stats.stats{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,3fr);gap:0;margin:24px 0;border:1px solid #cddde4;border-radius:4px;background:#fff;overflow:hidden}
+#stats .summary-total{background:#153a49;color:#fff;padding:20px 24px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+#stats .summary-caption{font-size:12px;color:#c0d7df;font-weight:500}
+#stats .summary-total>div{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+#stats .summary-total strong{font-size:38px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;color:#fff}
+#stats .summary-total>div>span{font-size:13px}
+#stats .summary-total>small{font-size:11px;color:#c0d7df}
+#stats .summary-breakdown{margin:0;padding:8px 24px;display:grid;align-content:center}
+#stats .summary-breakdown>div{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:10px 0;border-bottom:1px solid #e1eaee}
+#stats .summary-breakdown>div:last-child{border:0}
+#stats dt{font-size:14px;font-weight:500;color:#244854}
+#stats dt small{font-size:11px;color:#647c88;margin-left:10px;font-weight:400;white-space:nowrap}
+#stats dd{margin:0;display:flex;align-items:baseline;gap:12px;flex-shrink:0;font-size:23px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;color:#173746}
+#stats dd span{font-size:11px;font-weight:400;color:#647c88}
+@media(max-width:600px){#stats.stats{grid-template-columns:minmax(0,1fr)}#stats .summary-total{padding:16px 18px;gap:6px}#stats .summary-total>div{gap:12px}#stats .summary-total strong{font-size:32px}#stats .summary-breakdown{padding:6px 18px}#stats dt{font-size:12px}#stats dt small{display:block;margin:3px 0 0}#stats dd{font-size:21px;gap:8px}}
