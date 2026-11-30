@@ -64,9 +64,13 @@ async function assignRequestedWorkGroups(){
   $('standby-status').textContent='ปรับปรุงกลุ่มงานแล้ว '+saved+' รายการ · '+error.message+' · รีเฟรชเพื่อลองต่อ';
  }finally{importing=false;render();}
 }
+const executivePositionOrder=['อปก.','ช.อปก-1.','ช.อปก-2.','กคก-ส.','กถก-ส.','กสก-ส.'];
+const positionKey=value=>String(value||'').replace(/[\\s.]/g,'');
+const isExecutiveCategory=()=>['ผู้บริหาร','ผู้บริหารอปก'].includes(positionKey(group));
+const executivePositionRank=record=>{const rank=executivePositionOrder.findIndex(position=>positionKey(position)===positionKey(record.row[3]));return rank<0?executivePositionOrder.length:rank;};
 function entries(){
  return [...overrides.entries()].filter(([key,value])=>(showArchived?value.archived===true:value.archived!==true)&&(group==='ทั้งหมด'||categoryOf({key,...value})===group))
-  .sort(([,a],[,b])=>collator.compare(categoryOf(a),categoryOf(b))||collator.compare(a.row[1],b.row[1]))
+  .sort(([,a],[,b])=>(isExecutiveCategory()?executivePositionRank(a)-executivePositionRank(b):0)||collator.compare(categoryOf(a),categoryOf(b))||collator.compare(a.row[1],b.row[1]))
   .map(([key,value])=>({key,...value,groupIndex:storedGroupIndex(key,value),workGroup:value.workGroup||''}));
 }
 function renderAffiliationFilters(){
@@ -593,7 +597,7 @@ $('standby-delete').addEventListener('click',async()=>{
 });
 $('standby-cancel').addEventListener('click',()=>{if(!saving)dialog.close();});
 dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
-$('standby-affiliation-filters').addEventListener('click',e=>{const button=e.target.closest('[data-group]');if(button){group=button.dataset.group;search.value='';render();}});
+$('standby-affiliation-filters').addEventListener('click',e=>{const button=e.target.closest('[data-group]');if(button){group=button.dataset.group;search.value='';if(isExecutiveCategory()){sortColumn=0;sortDirection=1;for(const header of sortButtons){header.parentElement.removeAttribute('aria-sort');header.querySelector('span').textContent='↕';}}render();}});
 $('standby-conflict-prev').onclick=()=>{conflictPage--;renderAffiliationConflicts()};
 $('standby-conflict-next').onclick=()=>{conflictPage++;renderAffiliationConflicts()};
 $('standby-close').addEventListener('click',()=>{window.close();window.setTimeout(()=>window.location.assign('./'),150);});
