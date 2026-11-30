@@ -394,6 +394,7 @@ async function openEditor(entry){
  if(!mayEdit||!ready||importing)return;
  const loadVersion=++editorLoadVersion;
  editing=null;$('standby-edit-title').textContent='กำลังโหลดข้อมูลล่าสุดจาก Firebase…';
+ $('standby-stored-category').value='';$('standby-work-group-slot').replaceChildren();
  $('standby-edit-fields').replaceChildren();$('standby-editor-source').replaceChildren();
  $('standby-edit-content').querySelector('[data-record-history]')?.remove();
  $('standby-edit-message').textContent='';
@@ -428,11 +429,8 @@ async function openEditor(entry){
    input.type='radio';input.name='workGroup';input.value=value;input.checked=latest.workGroup===value;
    label.append(input,document.createTextNode(value||'ยังไม่ระบุ'));workGroupField.append(label);
   }
-  const classification=document.createElement('div');classification.className='standby-edit-classification';
-  const storedGroupLabel=document.createElement('label');storedGroupLabel.className='standby-stored-category';storedGroupLabel.textContent='หมวดที่จัดเก็บ';
-  const storedGroup=document.createElement('input');storedGroup.name='storedCategory';storedGroup.readOnly=true;
-  storedGroup.value=groups[Number(entry.key.slice(1).split('-')[0])]||'ยังไม่ระบุ';
-  storedGroupLabel.append(storedGroup);classification.append(workGroupField,storedGroupLabel);fields.append(classification);
+  $('standby-work-group-slot').replaceChildren(workGroupField);
+  $('standby-stored-category').value=groups[Number(entry.key.slice(1).split('-')[0])]||'ยังไม่ระบุ';
   showStandbyStoredData(entry.key,stored);
   const history=await import('./record-history.js?v=20261130-full-firebase');
   if(loadVersion!==editorLoadVersion||!dialog.open)return;
