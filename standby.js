@@ -2,7 +2,7 @@ import {affiliationGroups,affiliationState,affiliationBucket,mergeAffiliation,le
 (() => {
 'use strict';
 const groups=affiliationGroups;
-const categoryOf=r=>r.category??groups[storedGroupIndex(r.key||'',r)]??'ยังไม่ระบุ';
+const categoryOf=r=>String(r.category??groups[storedGroupIndex(r.key||'',r)]??'').trim()||'ยังไม่ระบุ';
 let showArchived=false;
 const storedGroupIndex=(key,record={})=>Number.isInteger(record.groupIndex)&&record.groupIndex>=0&&record.groupIndex<groups.length?record.groupIndex:Number(key.slice(1).split('-')[0]);
 const parseStoredGroup=value=>{const text=String(value||'').replace(/[.\s-]/g,'');return text==='กบหกส'?5:groups.findIndex(g=>g.replace(/[.\s-]/g,'')===text)};
@@ -31,7 +31,7 @@ function request(action,payload,timeout=5000) {
 channel.onmessage=({data:m})=>{
  if(m?.kind!=='response'||m.client!==client)return;
  const p=pending.get(m.id);if(!p)return;
- if(p.action==='session'&&!(m.result?.canEdit||m.result?.canCreate))return;
+ if(p.action==='session'&&(!(m.result?.canEdit||m.result?.canCreate)||m.result.canImportDirectory!==true))return;
  if(p.action!=='session'&&m.server!==p.server)return;
  clearTimeout(p.timer);pending.delete(m.id);
  if(m.error)p.reject(Error(m.error));else{if(p.action==='session')server=m.server;p.resolve(m.result);}
