@@ -1,6 +1,7 @@
+import {affiliationGroups,affiliationState,affiliationBucket,mergeAffiliation,legacyCategoryIndex} from './standby-affiliation.js?v=20261130-merge';
 (() => {
 'use strict';
-const groups=['ผู้บริหาร อปก','กคก-ส','กถก-ส','กสก-ส','กรก-ส','กบหก'];
+const groups=affiliationGroups;
 const storedGroupIndex=(key,record={})=>Number.isInteger(record.groupIndex)&&record.groupIndex>=0&&record.groupIndex<groups.length?record.groupIndex:Number(key.slice(1).split('-')[0]);
 const parseStoredGroup=value=>{const text=String(value||'').replace(/[.\s-]/g,'');return text==='กบหกส'?5:groups.findIndex(g=>g.replace(/[.\s-]/g,'')===text)};
 const channel=new BroadcastChannel('grid-standby-v1'),client=crypto.randomUUID(),pending=new Map();
@@ -8,7 +9,8 @@ const overrides=new Map();
 let directoryClient=null,editorLoadVersion=0;
 let group='ทั้งหมด',mayEdit=false,mayCreate=false,mayUpload=false,server='',ready=false,editing=null,saving=false,importing=false,importAttempted=false;
 const $=id=>document.getElementById(id),search=$('standby-search'),body=$('standby-rows');
-const buttons=[...document.querySelectorAll('[data-group]')],dialog=$('standby-editor'),form=$('standby-edit-form');
+let buttons=[];
+const dialog=$('standby-editor'),form=$('standby-edit-form');
 const labels=['ลำดับที่','รหัสพนักงาน','ชื่อ - สกุล','ตำแหน่ง','สังกัด','รายละเอียด','โทรศัพท์มือถือ'];
 const workGroups=['ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner'];
 const sortButtons=[...document.querySelectorAll('[data-sort-column]')];
@@ -47,7 +49,7 @@ async function assignRequestedWorkGroups(){
  try{
   const updates=[...overrides.entries()].map(([key,entry])=>({
    key,...entry,
-   target: String(entry.row[5]||'').includes('สฟ.')?'Operatorสฟ.':storedGroupIndex(key,entry)===0?'ผู้บริหาร':''
+   target: String(entry.row[5]||'').includes('สฟ.')?'Operatorสฟ.':affiliationBucket(entry.row[4])==='ผู้บริหาร อปก'?'ผู้บริหาร':''
   })).filter(entry=>entry.target&&entry.workGroup!==entry.target);
   for(const entry of updates){
    $('standby-status').textContent='กำลังบันทึกกลุ่มงานใน Firebase '+saved+' / '+updates.length+' รายการ';
@@ -61,9 +63,56 @@ async function assignRequestedWorkGroups(){
  }finally{importing=false;render();}
 }
 function entries(){
- return [...overrides.entries()].filter(([key,value])=>group==='ทั้งหมด'||storedGroupIndex(key,value)===groups.indexOf(group))
-  .sort(([a,av],[b,bv])=>storedGroupIndex(a,av)-storedGroupIndex(b,bv)||Number(a.split('-')[1])-Number(b.split('-')[1]))
-  .map(([key,value])=>({key,row:value.row,revision:value.revision,workGroup:value.workGroup||'',groupIndex:storedGroupIndex(key,value)}));
+ return [...overrides.entries()].filter(([,value])=>group==='ทั้งหมด'||affiliationBucket(value.row[4])===group)
+  .sort(([,a],[,b])=>collator.compare(affiliationBucket(a.row[4]),affiliationBucket(b.row[4]))||collator.compare(a.row[1],b.row[1]))
+  .map(([key,value])=>({key,...value,groupIndex:storedGroupIndex(key,value),workGroup:value.workGroup||''}));
+}
+function renderAffiliationFilters(){
+ const available=[...new Set([...groups,...[...overrides.values()].map(r=>affiliationBucket(r.row[4]))])];
+ if(group!=='ทั้งหมด'&&!available.includes(group))group='ทั้งหมด';
+ const target=$('standby-affiliation-filters');target.replaceChildren();
+ for(const name of ['ทั้งหมด',...available]){
+  const b=document.createElement('button');b.type='button';b.dataset.group=name;b.textContent=name;b.setAttribute('aria-pressed',String(group===name));target.append(b);
+ }
+ buttons=[...target.querySelectorAll('[data-group]')];
+ const suggestions=$('standby-affiliations');suggestions.replaceChildren();
+ for(const value of [...new Set([...groups,...[...overrides.values()].map(r=>r.row[4]).filter(Boolean)])].sort(collator.compare)){
+  const option=document.createElement('option');option.value=value;suggestions.append(option);
+ }
+}
+let conflictPage=0,conflictBusy=false;
+function renderAffiliationConflicts(){
+ const all=[...overrides].map(([key,record])=>({key,...record,state:affiliationState(key,record)})).filter(r=>r.state.conflict);
+ $('standby-conflict-summary').textContent='สังกัดกับหมวดเดิมไม่ตรงกัน · รอตัดสินใจ '+all.length+' รายชื่อ';
+ $('standby-conflict-review').hidden=!all.length;
+ const pageSize=15;conflictPage=Math.max(0,Math.min(conflictPage,Math.ceil(all.length/pageSize)-1));
+ const target=$('standby-conflict-rows');target.replaceChildren();
+ for(const record of all.slice(conflictPage*pageSize,(conflictPage+1)*pageSize)){
+  const tr=document.createElement('tr');
+  for(const value of [record.row[1],displayName(record.row[2]),record.state.department||'เว้นว่าง',record.state.category]){
+   const cell=document.createElement('td');cell.textContent=value;tr.append(cell);
+  }
+  const actions=document.createElement('td');
+  if(mayEdit){for(const [decision,label] of [['department','บันทึกใช้สังกัดเดิม'],['category','บันทึกใช้หมวดเดิม']]){
+   const button=document.createElement('button');button.type='button';button.textContent=label;button.disabled=conflictBusy||importing;button.onclick=()=>resolveAffiliationConflict(record,decision);actions.append(button);
+  }}else actions.textContent='รอผู้ดูแลเลือกค่า';
+  tr.append(actions);target.append(tr);
+ }
+ $('standby-conflict-range').textContent=all.length?((conflictPage*pageSize+1)+'–'+Math.min((conflictPage+1)*pageSize,all.length)+' จาก '+all.length+' รายชื่อ'):'';
+ $('standby-conflict-prev').disabled=conflictPage===0||conflictBusy;
+ $('standby-conflict-next').disabled=(conflictPage+1)*pageSize>=all.length||conflictBusy;
+}
+async function resolveAffiliationConflict(record,decision){
+ if(conflictBusy||!mayEdit)return;
+ conflictBusy=true;renderAffiliationConflicts();
+ try{
+  const access=await request('session');
+  if(!access.canMergeAffiliation)throw Error('กรุณารีเฟรชแท็บหลักและเข้าสู่ระบบใหม่ก่อนเลือกสังกัด');
+  const saved=await request('save',{key:record.key,row:record.row,workGroup:record.workGroup||'',revision:record.revision,affiliationDecision:decision},30000);
+  overrides.set(record.key,{...overrides.get(record.key),...saved});
+  $('standby-status').textContent='บันทึกสังกัดที่เลือกแล้ว · '+displayName(record.row[2]);
+ }catch(error){$('standby-status').textContent=error.message||'บันทึกไม่สำเร็จ';}
+ finally{conflictBusy=false;render();}
 }
 async function ensureImported(){
  if(!mayEdit||!ready||importing||importAttempted)return;
@@ -93,6 +142,7 @@ async function ensureImported(){
  }finally{importing=false;render();}
 }
 function render(){
+ renderAffiliationFilters();renderAffiliationConflicts();
  $('standby-add').hidden=!mayCreate;
  $('standby-add').disabled=!ready||importing;
  $('standby-upload').hidden=!mayUpload;
@@ -112,7 +162,7 @@ function render(){
    return sortDirection*collator.compare(left,right);
   });
  }
- $('group-title').textContent=group==='ทั้งหมด'?'รายชื่อทั้งหมด':group;
+ $('group-title').textContent=group==='ทั้งหมด'?'รายชื่อทั้งหมด':'สังกัด: '+group;
  $('standby-count').textContent='แสดง '+matches.length+' จาก '+source.length+' รายชื่อ';
  $('standby-empty').hidden=matches.length>0;
  $('standby-empty').textContent='ไม่พบรายชื่อที่ตรงกับคำค้นหา';
@@ -184,7 +234,7 @@ function planImport(book, xlsx) {
    // Different duties can share an employee ID. Resolve every source row before saving this ID.
    for(const input of inputs){
     const matches=records.filter(r=>(!input.order||input.order===r.row[0])&&
-     (input.groupIndex<0||storedGroupIndex(r.key,r)===input.groupIndex));
+     (input.groupIndex<0||affiliationBucket(r.row[4])===groups[input.groupIndex]));
     const target=matches[0];
     if(matches.length!==1||(assignments.has(target)&&!sameValues(assignments.get(target),input.values))){
      ambiguous.push(id);assignments.clear();break;
@@ -195,7 +245,7 @@ function planImport(book, xlsx) {
   const ordersByGroup=new Map();
   for(const record of records){
    const {key,row}=record;
-   const groupName=groups[storedGroupIndex(key,record)];
+   const groupName=affiliationBucket(record.row[4]);
    if(!ordersByGroup.has(groupName))ordersByGroup.set(groupName,[]);
    ordersByGroup.get(groupName).push(row[0]);
   }
@@ -344,17 +394,13 @@ $('standby-add').onclick=()=>{
  if(!mayCreate||!ready||importing)return;
  const tab=window.open('','_blank');if(!tab){$('standby-status').textContent='กรุณาอนุญาตให้เปิดแท็บใหม่';return;}
  const fields=[[1,'รหัสพนักงาน'],[2,'ชื่อ และนามสกุล'],[3,'ตำแหน่ง'],[4,'สังกัด'],[6,'เบอร์มือถือ']];
- tab.document.open();tab.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เพิ่มเบอร์ติดต่อ Standby</title><style>@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap");*{box-sizing:border-box}body{margin:0;background:#f3f7fa;color:#193c50;font:16px/1.6 "Noto Sans Thai",Tahoma,sans-serif;font-synthesis:none}main{max-width:960px;margin:32px auto;padding:24px;background:white;border:1px solid #dce7ec;border-radius:14px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}h1{font-size:28px;font-weight:700}form{display:grid;grid-template-columns:1fr 1fr;gap:18px}label{display:block}input,select,textarea{display:block;width:100%;font:inherit;color:inherit;margin-top:6px;border:1px solid #cbdde5;border-radius:8px;padding:10px}textarea{min-height:100px}.wide{grid-column:1/-1}button{font:inherit;padding:10px 18px;border:1px solid #b8cfd1;border-radius:9px;background:white;color:#087f83;cursor:pointer}.primary{background:#087f83;color:white;border-color:#087f83}.actions{display:flex;justify-content:flex-end;gap:10px}#message{color:#087f83;white-space:pre-wrap}@media(max-width:640px){main{margin:0;border:0;border-radius:0;padding:20px}form{grid-template-columns:1fr}.wide{grid-column:1}}</style></head><body><main><header><h1>เพิ่มเบอร์ติดต่อ Standby</h1><button type="button" id="close">ปิด ×</button></header><form>'+fields.map(([i,label])=>'<label>'+label+'<input name="field'+i+'" maxlength="2000" '+(i===6?'type="tel" inputmode="tel"':'')+'></label>').join('')+'<label>กลุ่มรายชื่อ<select name="groupIndex">'+groups.map((g,i)=>'<option value="'+i+'" '+(g===group?'selected':'')+'>'+g+'</option>').join('')+'</select></label><label>กลุ่มงาน<select name="workGroup"><option value="">ยังไม่ระบุ</option>'+workGroups.map(g=>'<option>'+g+'</option>').join('')+'</select></label><label class="wide">รายละเอียด<textarea name="field5" maxlength="2000"></textarea></label><p id="message" class="wide" role="status"></p><div class="actions wide"><button type="button" id="cancel">ยกเลิก</button><button type="submit" class="primary">บันทึกเบอร์ติดต่อ</button></div></form></main></body></html>');tab.document.close();tab.opener=null;
+ tab.document.open();tab.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เพิ่มเบอร์ติดต่อ Standby</title><style>@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap");*{box-sizing:border-box}body{margin:0;background:#f3f7fa;color:#193c50;font:16px/1.6 "Noto Sans Thai",Tahoma,sans-serif;font-synthesis:none}main{max-width:960px;margin:32px auto;padding:24px;background:white;border:1px solid #dce7ec;border-radius:14px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}h1{font-size:28px;font-weight:700}form{display:grid;grid-template-columns:1fr 1fr;gap:18px}label{display:block}input,select,textarea{display:block;width:100%;font:inherit;color:inherit;margin-top:6px;border:1px solid #cbdde5;border-radius:8px;padding:10px}textarea{min-height:100px}.wide{grid-column:1/-1}button{font:inherit;padding:10px 18px;border:1px solid #b8cfd1;border-radius:9px;background:white;color:#087f83;cursor:pointer}.primary{background:#087f83;color:white;border-color:#087f83}.actions{display:flex;justify-content:flex-end;gap:10px}#message{color:#087f83;white-space:pre-wrap}@media(max-width:640px){main{margin:0;border:0;border-radius:0;padding:20px}form{grid-template-columns:1fr}.wide{grid-column:1}}</style></head><body><main><header><h1>เพิ่มเบอร์ติดต่อ Standby</h1><button type="button" id="close">ปิด ×</button></header><form>'+fields.map(([i,label])=>'<label>'+label+'<input name="field'+i+'" maxlength="2000" '+(i===6?'type="tel" inputmode="tel"':'')+'></label>').join('')+'<label>กลุ่มงาน<select name="workGroup"><option value="">ยังไม่ระบุ</option>'+workGroups.map(g=>'<option>'+g+'</option>').join('')+'</select></label><label class="wide">รายละเอียด<textarea name="field5" maxlength="2000"></textarea></label><p id="message" class="wide" role="status"></p><div class="actions wide"><button type="button" id="cancel">ยกเลิก</button><button type="submit" class="primary">บันทึกเบอร์ติดต่อ</button></div></form></main></body></html>');tab.document.close();tab.opener=null;
  const sourceFont=window.getComputedStyle(document.body),sourceHeading=window.getComputedStyle(document.getElementById('standby-title'));
  tab.document.body.style.fontFamily=sourceFont.fontFamily;tab.document.body.style.fontSize=sourceFont.fontSize;
  const contactHeading=tab.document.querySelector('h1');contactHeading.style.fontFamily=sourceHeading.fontFamily;contactHeading.style.fontSize=sourceHeading.fontSize;contactHeading.style.fontWeight=sourceHeading.fontWeight;
  const f=tab.document.querySelector('form'),message=tab.document.getElementById('message');let working=false;
- for(const name of ['workGroup','field1','field2','field3','field4','field6','groupIndex','field5'])f.insertBefore(f.elements.namedItem(name).closest('label'),message);
- f.elements.workGroup.addEventListener('change',()=>{
-  if(f.elements.workGroup.value!=='Operatorสฟ.')return;
-  f.elements.field4.value='กถก-ส.';
-  f.elements.groupIndex.value=String(groups.indexOf('กถก-ส'));
- });
+ for(const name of ['workGroup','field1','field2','field3','field4','field6','field5'])f.insertBefore(f.elements.namedItem(name).closest('label'),message);
+
  const close=()=>{if(!working)tab.close()};tab.document.getElementById('close').onclick=close;tab.document.getElementById('cancel').onclick=close;
  f.onsubmit=async event=>{
   event.preventDefault();if(working||!f.reportValidity())return;
@@ -364,7 +410,7 @@ $('standby-add').onclick=()=>{
   working=true;f.querySelectorAll('button').forEach(b=>b.disabled=true);message.textContent='กำลังบันทึกลง Firebase…';
   try{
    const access=await request('session');if(!access.canCreate)throw Error('บัญชีนี้ไม่มีสิทธิ์เพิ่มเบอร์ติดต่อ');
-   const saved=await request('create',{row,groupIndex:Number(values.get('groupIndex')),workGroup:String(values.get('workGroup')||'')},30000);
+   const saved=await request('create',{row,workGroup:String(values.get('workGroup')||'')},30000);
    overrides.set(saved.key,saved);render();$('standby-status').textContent='บันทึกเบอร์ติดต่อใน Firebase สำเร็จแล้ว';tab.close();window.focus();
   }catch(error){message.textContent=error.message||'บันทึกไม่สำเร็จ';}
   finally{working=false;if(!tab.closed)f.querySelectorAll('button').forEach(b=>b.disabled=false);}
@@ -381,7 +427,7 @@ function showStandbyStoredData(key,record){
  const section=document.createElement('section');section.className='standby-firebase-data';
  const heading=document.createElement('h3');heading.textContent='ข้อมูลทั้งหมดที่จัดเก็บใน Firebase';section.append(heading);
  const list=document.createElement('dl');
- const labels={row:'ข้อมูลรายชื่อ',groupIndex:'หมวดที่จัดเก็บ (ลำดับหมวด)',workGroup:'กลุ่มงาน',revision:'ครั้งที่แก้ไข',updatedAt:'วันเวลาบันทึกล่าสุด',updatedBy:'รหัสผู้บันทึกล่าสุด',updatedByName:'ชื่อผู้บันทึกล่าสุด',updatedByUsername:'บัญชีผู้บันทึกล่าสุด',createdAt:'วันเวลาสร้างรายการ',createdBy:'รหัสผู้สร้างรายการ',history:'ประวัติที่บันทึกไว้'};
+ const labels={row:'ข้อมูลรายชื่อ',groupIndex:'รหัสหมวดเดิม (ข้อมูลรองรับระบบเดิม)',affiliationPrevious:'ข้อมูลก่อนรวมสังกัด',affiliationMerged:'ตัดสินใจรวมสังกัดแล้ว',workGroup:'กลุ่มงาน',revision:'ครั้งที่แก้ไข',updatedAt:'วันเวลาบันทึกล่าสุด',updatedBy:'รหัสผู้บันทึกล่าสุด',updatedByName:'ชื่อผู้บันทึกล่าสุด',updatedByUsername:'บัญชีผู้บันทึกล่าสุด',createdAt:'วันเวลาสร้างรายการ',createdBy:'รหัสผู้สร้างรายการ',history:'ประวัติที่บันทึกไว้'};
  const add=(label,value)=>{const wrap=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;const v=standbyStoredValue(value);dd.textContent=v==null?'ไม่มีค่า':typeof v==='object'?JSON.stringify(v,null,2):String(v)===''?'เว้นว่าง':String(v);wrap.append(dt,dd);list.append(wrap)};
  add('ตำแหน่งเอกสาร','StandbyContacts/'+key);
  for(const [name,value] of Object.entries(record)){
@@ -396,7 +442,7 @@ async function openEditor(entry){
  if(!mayEdit||!ready||importing)return;
  const loadVersion=++editorLoadVersion;
  editing=null;$('standby-edit-title').textContent='กำลังโหลดข้อมูลล่าสุดจาก Firebase…';
- $('standby-stored-category').value='';$('standby-work-group-slot').replaceChildren();
+ $('standby-work-group-slot').replaceChildren();$('standby-edit-affiliation-note').replaceChildren();
  $('standby-edit-fields').replaceChildren();$('standby-editor-source').replaceChildren();
  $('standby-edit-content').querySelector('[data-record-history]')?.remove();
  $('standby-edit-message').textContent='';
@@ -411,15 +457,16 @@ async function openEditor(entry){
   if(!Array.isArray(stored.row)||stored.row.length!==7||stored.row.some(v=>typeof v!=='string'))throw Error('รูปแบบข้อมูลรายชื่อใน Firebase ไม่ถูกต้อง');
   if(!mayEdit)throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูลแล้ว');
   overrides.set(entry.key,stored);
-  const latest={key:entry.key,row:[...stored.row],revision:stored.revision,workGroup:stored.workGroup||'',groupIndex:storedGroupIndex(entry.key,stored)};
+  const latest={key:entry.key,row:[...stored.row],revision:stored.revision,workGroup:stored.workGroup||'',groupIndex:storedGroupIndex(entry.key,stored),affiliationMerged:stored.affiliationMerged===true};
   editing={...latest,group};
-  $('standby-edit-title').textContent='แก้ไขข้อมูล · '+groups[latest.groupIndex];
+  $('standby-edit-title').textContent='แก้ไขข้อมูล · '+affiliationBucket(stored.row[4]);
   const fields=$('standby-edit-fields');
   visibleFields.forEach(i=>{
    const wrap=document.createElement('label');wrap.textContent=labels[i];
    const input=document.createElement(i===5?'textarea':'input');
    input.name='field'+i;input.maxLength=2000;input.value=i===2?displayName(latest.row[i]):latest.row[i];
    if(i===6){input.inputMode='tel';input.maxLength=50;}
+   if(i===4){input.setAttribute('list','standby-affiliations');input.addEventListener('input',()=>{editing.affiliationDecision=input.value!==stored.row[4]?'custom':undefined;});}
    wrap.append(input);fields.append(wrap);
   });
   const workGroupField=document.createElement('fieldset');workGroupField.className='standby-work-group';
@@ -432,7 +479,15 @@ async function openEditor(entry){
    label.append(input,document.createTextNode(value||'ยังไม่ระบุ'));workGroupField.append(label);
   }
   $('standby-work-group-slot').replaceChildren(workGroupField);
-  $('standby-stored-category').value=groups[latest.groupIndex]||'ยังไม่ระบุ';
+  const state=affiliationState(entry.key,stored);
+  if(state.conflict){
+   const note=$('standby-edit-affiliation-note'),text=document.createElement('p');
+   text.textContent='สังกัดเดิม: '+(state.department||'เว้นว่าง')+' · หมวดเดิม: '+state.category+' — เลือกค่าที่ต้องการ หรือพิมพ์สังกัดใหม่ แล้วกดบันทึกออนไลน์';
+   note.append(text);
+   for(const [decision,label,value] of [['department','ใช้สังกัดเดิม',state.department],['category','ใช้หมวดเดิม',state.category]]){
+    const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=()=>{form.querySelector('[name="field4"]').value=value;editing.affiliationDecision=decision;note.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));};note.append(button);
+   }
+  }
   showStandbyStoredData(entry.key,stored);
   const history=await import('./record-history.js?v=20261130-full-firebase');
   if(loadVersion!==editorLoadVersion||!dialog.open)return;
@@ -466,17 +521,14 @@ form.addEventListener('submit',async e=>{
   const access=await request('session');
   if(!access.canEdit)throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูล');
   const workGroup=new FormData(form).get('workGroup')||'';
-  const groupIndex=parseStoredGroup($('standby-stored-category').value);
-  if(groupIndex<0)throw Error('กรุณาเลือกหมวดที่จัดเก็บจากรายชื่อหมวดที่มีอยู่');
-  if(groupIndex!==record.groupIndex&&access.canMoveCategory!==true)throw Error('กรุณารีเฟรชแท็บหลักและเข้าสู่ระบบใหม่ก่อนย้ายหมวด');
-  const saved=await request('save',{key:record.key,row,workGroup,groupIndex,revision:record.revision},30000);
-  if(!Number.isInteger(saved.groupIndex))saved.groupIndex=record.groupIndex;
-  overrides.set(record.key,{...overrides.get(record.key),row,workGroup:saved.workGroup,groupIndex:saved.groupIndex,revision:saved.revision});
-  const moved=saved.groupIndex!==record.groupIndex;
-  if(moved){group=groups[saved.groupIndex];search.value='';}
+  if(!access.canMergeAffiliation)throw Error('กรุณารีเฟรชแท็บหลักและเข้าสู่ระบบใหม่เพื่อใช้ช่องสังกัดเดียว');
+  const saved=await request('save',{key:record.key,row,workGroup,affiliationDecision:record.affiliationDecision,revision:record.revision},30000);
+  overrides.set(record.key,{...overrides.get(record.key),...saved});
+  const moved=affiliationBucket(saved.row[4])!==affiliationBucket(record.row[4]);
+  if(moved){group=affiliationBucket(saved.row[4]);search.value='';}
   editing=null;
   dialog.close();
-  $('standby-status').textContent=moved?'บันทึกออนไลน์และย้ายรายชื่อไปหมวด '+groups[saved.groupIndex]+' แล้ว':'บันทึกข้อมูลออนไลน์แล้ว';
+  $('standby-status').textContent=moved?'บันทึกออนไลน์และย้ายรายชื่อไปหมวด '+affiliationBucket(saved.row[4])+' แล้ว':'บันทึกข้อมูลออนไลน์แล้ว';
   render();
  }catch(error){
   message.textContent=error?.message||'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง';
@@ -492,7 +544,7 @@ function setEditorBusy(busy){
 $('standby-delete').addEventListener('click',async()=>{
  if(saving||!mayEdit||!editing)return;
  const {key,row,revision}=editing;
- const label=displayName(row[2])+' ('+row[1]+') กลุ่ม '+groups[editing.groupIndex??storedGroupIndex(key)]+' ลำดับ '+row[0];
+ const label=displayName(row[2])+' ('+row[1]+') กลุ่ม '+affiliationBucket(row[4])+' ลำดับ '+row[0];
  if(!window.confirm('ยืนยันลบ '+label+' ออกจาก Firebase?'))return;
  const message=$('standby-edit-message');
  setEditorBusy(true);message.textContent='กำลังลบรายการจาก Firebase…';
@@ -508,7 +560,9 @@ $('standby-delete').addEventListener('click',async()=>{
 });
 $('standby-cancel').addEventListener('click',()=>{if(!saving)dialog.close();});
 dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
-buttons.forEach(b=>b.addEventListener('click',()=>{group=b.dataset.group;search.value='';render();}));
+$('standby-affiliation-filters').addEventListener('click',e=>{const button=e.target.closest('[data-group]');if(button){group=button.dataset.group;search.value='';render();}});
+$('standby-conflict-prev').onclick=()=>{conflictPage--;renderAffiliationConflicts()};
+$('standby-conflict-next').onclick=()=>{conflictPage++;renderAffiliationConflicts()};
 $('standby-close').addEventListener('click',()=>{window.close();window.setTimeout(()=>window.location.assign('./'),150);});
 search.addEventListener('input',render);
 sortButtons.forEach(button=>button.addEventListener('click',()=>{
