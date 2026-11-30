@@ -540,17 +540,24 @@ form.addEventListener('submit',async e=>{
   if(row[2]===displayName(record.row[2]))row[2]=record.row[2];
   row[6]=row[6].replace(/[\s()-]/g,'')||(row[6].trim()==='-'?'-':'');
   if(!row.slice(1).some(v=>v.trim())||row[6]&&row[6]!=='-'&&row[2]!=='ว่าง'&&!/^0\d{9}$/.test(row[6]))throw Error('กรอกอย่างน้อย 1 ช่อง หากกรอกเบอร์มือถือให้ใช้ 10 หลัก');
+  const workGroup=form.querySelector('input[name="workGroup"]:checked')?.value??'';
+  const category=form.querySelector('[name="category"]').value.trim();
+  const archived=form.querySelector('[name="archived"]').checked;
   const access=await request('session');
   if(!access.canEdit)throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูล');
-  const workGroup=new FormData(form).get('workGroup')||'';
   if(!access.canMergeAffiliation)throw Error('กรุณารีเฟรชแท็บหลักและเข้าสู่ระบบใหม่เพื่อใช้ช่องสังกัดเดียว');
-  const saved=await request('save',{key:record.key,row,workGroup,affiliationDecision:'custom',category:new FormData(form).get('category').trim(),archived:new FormData(form).get('archived')==='on',revision:record.revision},30000);
-  overrides.set(record.key,{...overrides.get(record.key),...saved});
-  const moved=affiliationBucket(saved.row[4])!==affiliationBucket(record.row[4]);
-  if(moved){group=affiliationBucket(saved.row[4]);search.value='';}
+  const saved=await request('save',{key:record.key,row,workGroup,affiliationDecision:'custom',category,archived,revision:record.revision},30000);
+  const {f,db}=directoryClient;
+  const confirmed=await f.getDocFromServer(f.doc(db,'StandbyContacts',record.key));
+  if(!confirmed.exists())throw Error('ไม่พบรายการหลังบันทึก');
+  const actual=confirmed.data();
+  if(actual.workGroup!==workGroup||actual.category!==category||actual.archived!==archived||JSON.stringify(actual.row)!==JSON.stringify(row))throw Error('ข้อมูลล่าสุดต่างจากค่าที่ส่ง กรุณาเปิดรายการเพื่อตรวจสอบอีกครั้ง');
+  overrides.set(record.key,actual);
+  const moved=categoryOf(actual)!==categoryOf(record);
+  if(moved){group=categoryOf(actual);search.value='';}
   editing=null;
   dialog.close();
-  $('standby-status').textContent=moved?'บันทึกออนไลน์และย้ายรายชื่อไปหมวด '+affiliationBucket(saved.row[4])+' แล้ว':'บันทึกข้อมูลออนไลน์แล้ว';
+  $('standby-status').textContent='Firebase ยืนยันการบันทึกแล้ว · '+displayName(actual.row[2])+' · กลุ่มงาน: '+(actual.workGroup||'ยังไม่ระบุ')+' · หมวด: '+categoryOf(actual);
   render();
  }catch(error){
   message.textContent=error?.message||'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง';
