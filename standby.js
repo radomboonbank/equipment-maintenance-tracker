@@ -388,8 +388,9 @@ function openEditor(entry){
   label.append(input,document.createTextNode(value));workGroupField.append(label);
  }
  fields.append(workGroupField);
- window.GRID_RECORD_HISTORY?.mount(form,overrides.get(entry.key)||entry);
+ window.GRID_RECORD_HISTORY?.mount($('standby-edit-content'),overrides.get(entry.key)||entry);
  dialog.showModal();
+ $('standby-edit-content').scrollTop=0;
 }
 form.addEventListener('submit',async e=>{
  e.preventDefault();
