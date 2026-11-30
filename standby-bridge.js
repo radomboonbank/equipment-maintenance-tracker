@@ -1,3 +1,4 @@
+import {affiliationGroups,affiliationBucket,mergeAffiliation} from './standby-affiliation.js?v=20261130-merge';
 export function installStandbyBridge(session) {
  const canCreate=c=>!!c.user&&(c.role==='admin'&&['king admin','super admin'].includes(c.duty)||c.role==='editor'&&c.duty==='cac term');
  const channel = new BroadcastChannel('grid-standby-v1');
@@ -8,14 +9,15 @@ export function installStandbyBridge(session) {
   if (!['session','create','save','delete','upload'].includes(m.action)) return;
   const c = session();
   if (m.action === 'session') {
-   channel.postMessage({kind:'response',id:m.id,client:m.client,server,result:{canCreate:canCreate(c),canEdit:canEdit(c),canDelete:canEdit(c),canMoveCategory:canEdit(c),canUpload:canEdit(c)&&c.duty==='king admin'}});
+   channel.postMessage({kind:'response',id:m.id,client:m.client,server,result:{canCreate:canCreate(c),canEdit:canEdit(c),canDelete:canEdit(c),canMoveCategory:canEdit(c),canMergeAffiliation:canEdit(c),canUpload:canEdit(c)&&c.duty==='king admin'}});
    return;
   }
   try {
    if(m.action==='create'){
     if(!canCreate(c))throw Error('บัญชีนี้ไม่มีสิทธิ์เพิ่มเบอร์ติดต่อ');
-    const {row,groupIndex,workGroup=''}=m.payload||{};
-    if(!Number.isInteger(groupIndex)||groupIndex<0||groupIndex>5||!Array.isArray(row)||row.length!==7||row.some(v=>typeof v!=='string'||v.length>2000)||!row.slice(1).some(v=>v.trim()))throw Error('กรุณากรอกอย่างน้อย 1 ช่อง และเลือกกลุ่มรายชื่อ');
+    const {row,workGroup=''}=m.payload||{};
+    if(!Array.isArray(row)||row.length!==7||row.some(v=>typeof v!=='string'||v.length>2000)||!row.slice(1).some(v=>v.trim()))throw Error('กรุณากรอกอย่างน้อย 1 ช่อง');
+    const parent=affiliationGroups.indexOf(affiliationBucket(row[4])),groupIndex=parent>=0?parent:0;
     if(!['','ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner'].includes(workGroup))throw Error('กลุ่มงานไม่ถูกต้อง');
     if(row[6]&&row[6]!=='-'&&!/^0\d{9}$/.test(row[6]))throw Error('กรุณากรอกเบอร์มือถือ 10 หลัก');
     const f=c.cloud,uid=c.user.uid;
@@ -28,8 +30,8 @@ export function installStandbyBridge(session) {
       if(!member.exists()||session().user?.uid!==uid||!canCreate(session())||!canCreate({user:{uid},...member.data()}))throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง');
       if(existing.exists()||deleted.exists())return null;
       const savedRow=[...row];savedRow[0]=String(slot+1);
-      tx.set(ref,{row:savedRow,workGroup,groupIndex,revision:1,updatedBy:uid,updatedAt:f.serverTimestamp()});
-      return {key,row:savedRow,workGroup,groupIndex,revision:1};
+      tx.set(ref,{row:savedRow,workGroup,groupIndex,affiliationMerged:true,revision:1,updatedBy:uid,updatedAt:f.serverTimestamp()});
+      return {key,row:savedRow,workGroup,groupIndex,affiliationMerged:true,revision:1};
      });
     }
     if(!result)throw Error('ยังจัดสรรรายการใหม่ไม่ได้ กรุณาลองอีกครั้ง');
@@ -38,7 +40,7 @@ export function installStandbyBridge(session) {
    if (!canEdit(c)) throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไข หรือออกจากระบบแล้ว');
    const uploading=m.action==='upload';
    if(uploading && c.duty!=='king admin')throw Error('เฉพาะ King Admin เท่านั้นที่อัปโหลด Excel ได้');
-   const {key,row,revision,workGroup,groupIndex} = m.payload || {};
+   const {key,row,revision,workGroup,groupIndex,affiliationDecision} = m.payload || {};
    if(groupIndex!==undefined&&(!Number.isInteger(groupIndex)||groupIndex<0||groupIndex>5))throw Error('หมวดที่จัดเก็บไม่ถูกต้อง');
    const workGroups=['ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner'];
    if(workGroup!==undefined && !['',...workGroups].includes(workGroup))throw Error('กลุ่มงานไม่ถูกต้อง');
@@ -62,9 +64,11 @@ export function installStandbyBridge(session) {
     }
     if(!existing.exists() && (await tx.get(marker)).exists())return {deleted:true};
     const savedGroup=workGroup??existing.data()?.workGroup??'';
-    const savedGroupIndex=groupIndex??existing.data()?.groupIndex??Number(key.slice(1).split('-')[0]);
-    tx.set(ref,{row,workGroup:savedGroup,groupIndex:savedGroupIndex,revision:revision+1,updatedBy:uid,updatedAt:f.serverTimestamp()});
-    return {revision:revision+1,workGroup:savedGroup,groupIndex:savedGroupIndex};
+    const previous=existing.exists()?existing.data():{row,groupIndex:Number(key.slice(1).split('-')[0])};
+    if(groupIndex!==undefined&&groupIndex!==(previous.groupIndex??Number(key.slice(1).split('-')[0])))throw Error('ระบบรวมหมวดเป็นช่องสังกัดแล้ว กรุณารีเฟรชหน้าแล้วแก้ไขสังกัด');
+    const merged=mergeAffiliation(key,previous,row,affiliationDecision);
+    tx.set(ref,{...merged,workGroup:savedGroup,revision:revision+1,updatedBy:uid,updatedAt:f.serverTimestamp()});
+    return {revision:revision+1,workGroup:savedGroup,...merged};
    });
    channel.postMessage({kind:'response',id:m.id,client:m.client,server,result});
   } catch(e) {channel.postMessage({kind:'response',id:m.id,client:m.client,server,error:e.message||'บันทึกไม่สำเร็จ'});}
