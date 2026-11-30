@@ -376,9 +376,6 @@ function standbyStoredValue(value){
 }
 function showStandbyStoredData(key,record){
  const source=$('standby-editor-source');source.replaceChildren();
- const info=document.createElement('p');
- info.textContent='หมวดที่จัดเก็บ: '+groups[Number(key.slice(1).split('-')[0])]+' · สังกัด: '+(record.row[4]||'ยังไม่ระบุ');
- source.append(info);
  const section=document.createElement('section');section.className='standby-firebase-data';
  const heading=document.createElement('h3');heading.textContent='ข้อมูลทั้งหมดที่จัดเก็บใน Firebase';section.append(heading);
  const list=document.createElement('dl');
@@ -431,7 +428,11 @@ async function openEditor(entry){
    input.type='radio';input.name='workGroup';input.value=value;input.checked=latest.workGroup===value;
    label.append(input,document.createTextNode(value||'ยังไม่ระบุ'));workGroupField.append(label);
   }
-  fields.append(workGroupField);
+  const classification=document.createElement('div');classification.className='standby-edit-classification';
+  const storedGroupLabel=document.createElement('label');storedGroupLabel.className='standby-stored-category';storedGroupLabel.textContent='หมวดที่จัดเก็บ';
+  const storedGroup=document.createElement('input');storedGroup.name='storedCategory';storedGroup.readOnly=true;
+  storedGroup.value=groups[Number(entry.key.slice(1).split('-')[0])]||'ยังไม่ระบุ';
+  storedGroupLabel.append(storedGroup);classification.append(workGroupField,storedGroupLabel);fields.append(classification);
   showStandbyStoredData(entry.key,stored);
   const history=await import('./record-history.js?v=20261130-full-firebase');
   if(loadVersion!==editorLoadVersion||!dialog.open)return;
