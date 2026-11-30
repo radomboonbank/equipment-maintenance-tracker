@@ -303,7 +303,7 @@ function repairPlanControl(record={}) {
  const plan=record.repairPlan||{};
  let approach=plan.approach??record.solution??'';
  if(!Object.hasOwn(plan,'operatorName')&&plan.schedule?.trim()&&plan.schedule.trim()!==approach.trim())approach+=(approach?'\n\n':'')+'แผนดำเนินการเดิม: '+plan.schedule;
- return `<fieldset class="repair-plan-field wide"><legend>แผนงานซ่อมแซมแก้ไข</legend><div class="form-grid"><label for="repair-approach">1. แนวทางการแก้ไข (แผนดำเนินการแก้ไข)<textarea id="repair-approach" name="repair-approach" maxlength="8000">${esc(approach)}</textarea></label><label for="repair-responsible">2. ผู้รับผิดชอบ การแก้ไข (ชื่อ และเบอร์มือถือ)<textarea id="repair-responsible" name="repair-responsible" maxlength="4000">${esc(plan.responsible??record.owner??'')}</textarea></label><fieldset class="repair-operator"><legend>3. ข้อมูล Operator สฟ.</legend><div class="repair-operator-row">${[['operatorName','Operator สฟ.'],['operatorId','เลขประจำตัว'],['operatorMobile','เบอร์มือถือ']].map(([key,label])=>`<label>${label}<input name="repair-${key}" maxlength="250" ${key==='operatorMobile'?'type="tel" inputmode="tel"':''} value="${esc(plan[key]||'')}"></label>`).join('')}</div></fieldset><div class="repair-expected"><label>4. วันที่คาดว่าจะแก้ไขเสร็จ${dateControl('repair-expected',plan.expectedDateUnknown?'':(plan.expectedDate??record.due??''))}</label><label class="repair-unknown"><input type="checkbox" name="repair-unknown" ${plan.expectedDateUnknown?'checked':''}>ยังไม่ทราบกำหนดการแก้ไข</label></div></div></fieldset>`;
+ return `<fieldset class="repair-plan-field wide"><legend>แผนงานซ่อมแซมแก้ไข</legend><div class="form-grid"><label for="repair-approach">1. แนวทางการแก้ไข (แผนดำเนินการแก้ไข)<textarea id="repair-approach" name="repair-approach" maxlength="8000">${esc(approach)}</textarea></label><label for="repair-responsible">2. ผู้รับผิดชอบ การแก้ไข (ชื่อ และเบอร์มือถือ)<textarea id="repair-responsible" name="repair-responsible" maxlength="4000">${esc(plan.responsible??record.owner??'')}</textarea></label><fieldset class="repair-operator"><legend>3. ข้อมูล Operator สฟ.</legend><div class="repair-operator-row">${[['operatorName','Operator สฟ.'],['operatorId','เลขประจำตัว'],['operatorMobile','เบอร์มือถือ']].map(([key,label])=>`<label>${label}<input name="repair-${key}" maxlength="250" ${key==='operatorMobile'?'type="tel" inputmode="tel"':''} value="${esc(plan[key]||'')}"></label>`).join('')}</div></fieldset><fieldset class="repair-expected"><legend>4. วันที่คาดว่าจะแก้ไขเสร็จ</legend><div class="repair-expected-row"><label class="repair-date-control"><span class="repair-control-caption">วันที่ (พ.ศ.)</span>${dateControl('repair-expected',plan.expectedDateUnknown?'':(plan.expectedDate??record.due??''))}</label><label class="repair-unknown"><input type="checkbox" name="repair-unknown" ${plan.expectedDateUnknown?'checked':''}>ยังไม่ทราบกำหนดการแก้ไข</label></div></fieldset></div></fieldset>`;
 }
 function setupRepairPlan(){
  const unknown=$('[name="repair-unknown"]');
@@ -372,7 +372,7 @@ function openAbnormalReport(existingTab=null){
  if(!window.openAbnormalDraft){toast('โหลดฟอร์มไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ');return;}
  const tab=existingTab||window.open('','_blank');if(!tab){toast('กรุณาอนุญาตให้เปิดแท็บใหม่');return;}
  tab.document.open();
- tab.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>แจ้ง Abnormal Alarm</title><link rel="stylesheet" href="'+new URL('./styles.css?v=20261130-repair-date-row',location.href).href+'"><link rel="stylesheet" href="'+new URL('./responsive.css?v=20261115-compact-records',location.href).href+'"></head><body></body></html>');
+ tab.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>แจ้ง Abnormal Alarm</title><link rel="stylesheet" href="'+new URL('./styles.css?v=20261130-repair-aligned',location.href).href+'"><link rel="stylesheet" href="'+new URL('./responsive.css?v=20261115-compact-records',location.href).href+'"></head><body></body></html>');
  tab.document.close();tab.opener=null;installThaiDateTime(tab);window.openAbnormalDraft(null,tab.document);
  for(const file of ['date-pickers.js?v=20261114-no-short-weekday','time-pickers.js?v=20261102-24h']){const script=tab.document.createElement('script');script.src=new URL(file,location.href).href;tab.document.body.append(script);}
  tab.document.querySelector('dialog')?.addEventListener('close',()=>tab.close(),{once:true});tab.focus();
@@ -560,7 +560,7 @@ $('#dashboard').addEventListener('click',e=>{
   if(stored){
    try{
     if(!page.document.querySelector('[data-alarm-editor-assets]')){
-     const style=page.document.createElement('link');style.rel='stylesheet';style.href=new URL('./styles.css?v=20261130-repair-date-row',location.href).href;style.dataset.alarmEditorAssets='true';page.document.head.append(style);
+     const style=page.document.createElement('link');style.rel='stylesheet';style.href=new URL('./styles.css?v=20261130-repair-aligned',location.href).href;style.dataset.alarmEditorAssets='true';page.document.head.append(style);
      for(const file of ['date-pickers.js?v=20261114-no-short-weekday','time-pickers.js']){const script=page.document.createElement('script');script.src=new URL(file,location.href).href;page.document.head.append(script)}
     }
     window.openAbnormalDraft(record,page.document);page.focus();
@@ -586,7 +586,7 @@ document.querySelector('#recent-updates').addEventListener('click',event=>{
  if(busy){toast('กำลังบันทึกข้อมูล กรุณารอสักครู่');return;}
  if(stored){
   const tab=window.open('','_blank');if(!tab){toast('กรุณาอนุญาตให้เปิดแท็บใหม่');return;}
-  tab.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>แก้ไข Abnormal Alarm</title><link rel="stylesheet" href="'+new URL('./styles.css?v=20261130-repair-date-row',location.href).href+'"><style>dialog[open]{width:100%;max-width:1400px;max-height:96vh}</style></head><body></body></html>');tab.document.close();tab.opener=null;
+  tab.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>แก้ไข Abnormal Alarm</title><link rel="stylesheet" href="'+new URL('./styles.css?v=20261130-repair-aligned',location.href).href+'"><style>dialog[open]{width:100%;max-width:1400px;max-height:96vh}</style></head><body></body></html>');tab.document.close();tab.opener=null;
   installThaiDateTime(tab);window.openAbnormalDraft(record,tab.document);
   for(const file of ['date-pickers.js?v=20261114-no-short-weekday','time-pickers.js?v=20261102-24h']){const script=tab.document.createElement('script');script.src=new URL(file,location.href).href;tab.document.body.append(script);}
   tab.document.querySelector('dialog')?.addEventListener('close',()=>tab.close(),{once:true});tab.focus();return;

@@ -603,3 +603,16 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #editor .repair-expected>.repair-unknown{margin:0 0 13px;gap:8px;font-size:12px;white-space:nowrap}
 #editor .repair-expected>.repair-unknown input{flex-shrink:0;margin:0!important}
 @media(max-width:600px){#editor .repair-expected{gap:8px}#editor .repair-expected>.repair-unknown{font-size:11px;gap:6px}}
+
+/* Align repair-plan headings, captions and controls on shared rows. */
+#editor .repair-plan-field .repair-expected{display:block;min-width:0;margin:0;padding:0;border:0;background:transparent}
+#editor .repair-expected>legend{float:none;width:100%;margin:0 0 7px;padding:0;font-size:clamp(13px,.9vw,17px);font-weight:500;line-height:1.5;color:#193743}
+#editor .repair-expected-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px}
+#editor .repair-date-control,#editor .repair-operator-row label{display:block;min-width:0;margin:0;font-size:12px;line-height:18px}
+#editor .repair-control-caption{display:block}
+#editor .repair-expected .be-calendar{margin-top:5px}
+#editor .repair-operator-row input{box-sizing:border-box;height:44px;min-height:44px;margin-top:5px;padding:10px 12px;font-size:14px;line-height:22px}
+#editor .repair-expected .be-calendar-display,#editor .repair-expected .be-calendar-toggle{box-sizing:border-box;height:44px;min-height:44px;padding:8px 12px;font-size:14px;line-height:22px}
+#editor .repair-expected-row>.repair-unknown{display:flex;align-items:center;height:44px;margin:0;gap:8px;font-size:11px;line-height:18px;white-space:nowrap}
+#editor .repair-expected-row>.repair-unknown input{flex-shrink:0;width:18px!important;height:18px;margin:0!important}
+@media(max-width:600px){#editor .repair-expected-row{gap:8px}#editor .repair-expected-row>.repair-unknown{font-size:10px;gap:6px}}
