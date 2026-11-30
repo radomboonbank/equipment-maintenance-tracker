@@ -65,7 +65,7 @@ async function assignRequestedWorkGroups(){
  }finally{importing=false;render();}
 }
 const executivePositionOrder=['อปก.','ช.อปก-1.','ช.อปก-2.','กคก-ส.','กถก-ส.','กสก-ส.'];
-const positionKey=value=>String(value||'').replace(/[\\s.]/g,'');
+const positionKey=value=>String(value||'').replace(/[\s.]/g,'');
 const isExecutiveCategory=()=>['ผู้บริหาร','ผู้บริหารอปก'].includes(positionKey(group));
 const executivePositionRank=record=>{const rank=executivePositionOrder.findIndex(position=>positionKey(position)===positionKey(record.row[3]));return rank<0?executivePositionOrder.length:rank;};
 function entries(){
