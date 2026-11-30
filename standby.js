@@ -3,7 +3,6 @@ import {affiliationGroups,affiliationState,affiliationBucket,mergeAffiliation,le
 'use strict';
 const groups=affiliationGroups;
 const categoryOf=r=>String(r.category??groups[storedGroupIndex(r.key||'',r)]??'').trim()||'ยังไม่ระบุ';
-let showArchived=false;
 const storedGroupIndex=(key,record={})=>Number.isInteger(record.groupIndex)&&record.groupIndex>=0&&record.groupIndex<groups.length?record.groupIndex:Number(key.slice(1).split('-')[0]);
 const parseStoredGroup=value=>{const text=String(value||'').replace(/[.\s-]/g,'');return text==='กบหกส'?5:groups.findIndex(g=>g.replace(/[.\s-]/g,'')===text)};
 const channel=new BroadcastChannel('grid-standby-v1'),client=crypto.randomUUID(),pending=new Map();
@@ -69,7 +68,7 @@ const positionKey=value=>String(value||'').replace(/[\s.]/g,'');
 const isExecutiveCategory=()=>['ผู้บริหาร','ผู้บริหารอปก'].includes(positionKey(group));
 const executivePositionRank=record=>{const rank=executivePositionOrder.findIndex(position=>positionKey(position)===positionKey(record.row[3]));return rank<0?executivePositionOrder.length:rank;};
 function entries(){
- return [...overrides.entries()].filter(([key,value])=>(showArchived?value.archived===true:value.archived!==true)&&(group==='ทั้งหมด'||categoryOf({key,...value})===group))
+ return [...overrides.entries()].filter(([key,value])=>(value.archived!==true)&&(group==='ทั้งหมด'||categoryOf({key,...value})===group))
   .sort(([,a],[,b])=>(isExecutiveCategory()?executivePositionRank(a)-executivePositionRank(b):0)||collator.compare(categoryOf(a),categoryOf(b))||collator.compare(a.row[1],b.row[1]))
   .map(([key,value])=>({key,...value,groupIndex:storedGroupIndex(key,value),workGroup:value.workGroup||''}));
 }
@@ -614,7 +613,6 @@ sortButtons.forEach(button=>button.addEventListener('click',()=>{
  }
  render();
 }));
-const archiveToggle=document.createElement('button');archiveToggle.type='button';archiveToggle.textContent='แสดงรายชื่อที่นำออก';archiveToggle.onclick=()=>{showArchived=!showArchived;archiveToggle.textContent=showArchived?'กลับรายชื่อปัจจุบัน':'แสดงรายชื่อที่นำออก';group='ทั้งหมด';render();};$('standby-affiliation-filters').parentElement.append(archiveToggle);
 render();void refreshAccess();const accessTimer=setInterval(refreshAccess,6000);
 window.addEventListener('focus',()=>void refreshAccess());
 window.addEventListener('pagehide',()=>{clearInterval(accessTimer);channel.close();},{once:true});
