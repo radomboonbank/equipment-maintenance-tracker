@@ -12,7 +12,7 @@ const $=id=>document.getElementById(id),search=$('standby-search'),body=$('stand
 let buttons=[];
 const dialog=$('standby-editor'),form=$('standby-edit-form');
 const labels=['ลำดับที่','รหัสพนักงาน','ชื่อ - สกุล','ตำแหน่ง','สังกัด','รายละเอียด','โทรศัพท์มือถือ'];
-const workGroups=['ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner'];
+const workGroups=['ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner','SMU','สื่อสาร'];
 const sortButtons=[...document.querySelectorAll('[data-sort-column]')];
 const collator=new Intl.Collator('th',{numeric:true});
 let sortColumn=0,sortDirection=1;
