@@ -500,6 +500,9 @@ async function openEditor(entry){
   }
   $('standby-work-group-slot').replaceChildren(workGroupField);
   const categoryLabel=document.createElement('label');categoryLabel.textContent='หมวด';const categoryInput=document.createElement('input');categoryInput.name='category';categoryInput.value=latest.category;categoryInput.maxLength=2000;categoryLabel.append(categoryInput);fields.append(categoryLabel);
+  const syncExecutiveCategory=()=>{const executive=form.querySelector('input[name="workGroup"]:checked')?.value==='ผู้บริหาร';if(executive)categoryInput.value='ผู้บริหาร อปก';categoryInput.readOnly=executive;};
+  workGroupField.addEventListener('change',syncExecutiveCategory);syncExecutiveCategory();
+  const categoryHint=document.createElement('small');categoryHint.textContent='กลุ่มงานผู้บริหารจะบันทึกหมวดเป็น ผู้บริหาร อปก อัตโนมัติ';categoryLabel.append(categoryHint);
   const archiveLabel=document.createElement('label'),archiveInput=document.createElement('input');archiveInput.type='checkbox';archiveInput.name='archived';archiveInput.checked=latest.archived;archiveLabel.append(archiveInput,' นำออกจากรายชื่อ (ยกเลิกเพื่อกู้คืน)');fields.append(archiveLabel);
   const state=affiliationState(entry.key,stored);
   if(false&&state.conflict){
@@ -541,7 +544,8 @@ form.addEventListener('submit',async e=>{
   row[6]=row[6].replace(/[\s()-]/g,'')||(row[6].trim()==='-'?'-':'');
   if(!row.slice(1).some(v=>v.trim())||row[6]&&row[6]!=='-'&&row[2]!=='ว่าง'&&!/^0\d{9}$/.test(row[6]))throw Error('กรอกอย่างน้อย 1 ช่อง หากกรอกเบอร์มือถือให้ใช้ 10 หลัก');
   const workGroup=form.querySelector('input[name="workGroup"]:checked')?.value??'';
-  const category=form.querySelector('[name="category"]').value.trim();
+  const category=workGroup==='ผู้บริหาร'?'ผู้บริหาร อปก':form.querySelector('[name="category"]').value.trim();
+  form.querySelector('[name="category"]').value=category;
   const archived=form.querySelector('[name="archived"]').checked;
   const access=await request('session');
   if(!access.canEdit)throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูล');
