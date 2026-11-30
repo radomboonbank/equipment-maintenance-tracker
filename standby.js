@@ -70,10 +70,14 @@ const executivePositionRank=record=>{const rank=executivePositionOrder.findIndex
 const positionSortValue=record=>{
  const text=String(record.row[3]||'').trim().replace(/[๐-๙]/g,d=>String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)));
  const number=Number(text.match(/\d+/)?.[0]||0);
+ const grade=text.match(/^(วศ|วก|พช|ช|ศก)\s*\.?\s*(\d+)/);
  const letters={'อ':12,'ช':11,'ก':10,'ห':8};
  const letterLevel=letters[text[0]];
  const deputyOrder=Number(positionKey(text).match(/^ชอปก-?([12])$/)?.[1]||0);
- return {level:letterLevel??number,known:letterLevel!==undefined?1:0,number,deputyOrder};
+ // Explicit professional grades are levels; department/circuit numbers are not.
+ const level=grade?Number(grade[2]):letterLevel??number;
+ const known=grade?(grade[1]==='วศ'?3:['ช','พช'].includes(grade[1])?1:2):letterLevel!==undefined?4:0;
+ return {level,known,number,deputyOrder};
 };
 const comparePosition=(a,b)=>{
  const left=positionSortValue(a),right=positionSortValue(b);
