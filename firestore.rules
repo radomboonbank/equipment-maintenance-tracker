@@ -28,7 +28,7 @@ service cloud.firestore {
     && (!('affiliationMerged' in d) || d.affiliationMerged is bool)
     && (!('affiliationPrevious' in d) || (d.affiliationPrevious is map && d.affiliationPrevious.keys().hasOnly(['department','category']) && standbyText(d.affiliationPrevious.department) && standbyText(d.affiliationPrevious.category)))
     && (!('groupIndex' in d) || (d.groupIndex is int && d.groupIndex >= 0 && d.groupIndex <= 5))
-    && (!('workGroup' in d) || d.workGroup in ['','ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner'])
+    && (!('workGroup' in d) || d.workGroup in ['','ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner','SMU','สื่อสาร'])
     && r is list && r.size() == 7
     && standbyText(r[0]) && standbyText(r[1]) && standbyText(r[2])
     && standbyText(r[3]) && standbyText(r[4]) && standbyText(r[5]) && standbyText(r[6])
