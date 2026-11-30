@@ -1,3 +1,4 @@
+import {installTableSearch} from './table-search.js?v=20261130-all-tables';
 import './brand-icons.js?v=20261115-orange-favicon';
 import './record-history.js?v=20261114-record-history';
 const responsiveStylesUrl = new URL('./responsive.css?v=20261115-compact-records', import.meta.url).href;
@@ -7,6 +8,7 @@ const actionSelector = '.dialog-actions,.work-action-buttons,.alarm-section-save
 export function installPageActions(win = window, popup = false) {
  function install() {
   const doc = win.document;
+  installTableSearch(win);
   if (!doc.body || doc.body.classList.contains('board-window') || doc.documentElement.dataset.pageActions === 'ready') return;
   doc.documentElement.dataset.pageActions = 'ready';
   if (!doc.querySelector('link[data-responsive-layout],link[href*="responsive.css"]')) {

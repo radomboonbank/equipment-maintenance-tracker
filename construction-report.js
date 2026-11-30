@@ -140,8 +140,7 @@ function renderRows(doc,records,openEditor,total){
   tr.insertCell().append(action);rows.append(tr);
  }
  body.replaceChildren(rows);
- doc.querySelector('#count').textContent=records.length===total
-  ? 'ทั้งหมด '+total+' รายการ' : 'แสดง '+records.length+' จาก '+total+' รายการ';
+ doc.querySelector('#count').textContent='แสดง '+records.length+' จาก '+total+' รายการ';
 }
 document.querySelector('#close-report')?.addEventListener('click',()=>{window.close();setTimeout(()=>location.assign('./'),150);});
 if(document.querySelector('#report-table')){
