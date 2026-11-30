@@ -3,6 +3,7 @@
 const groups=['ผู้บริหาร อปก','กคก-ส','กถก-ส','กสก-ส','กรก-ส','กบหก'];
 const channel=new BroadcastChannel('grid-standby-v1'),client=crypto.randomUUID(),pending=new Map();
 const overrides=new Map();
+let directoryClient=null,editorLoadVersion=0;
 let group='ทั้งหมด',mayEdit=false,mayCreate=false,mayUpload=false,server='',ready=false,editing=null,saving=false,importing=false,importAttempted=false;
 const $=id=>document.getElementById(id),search=$('standby-search'),body=$('standby-rows');
 const buttons=[...document.querySelectorAll('[data-group]')],dialog=$('standby-editor'),form=$('standby-edit-form');
@@ -367,30 +368,81 @@ $('standby-add').onclick=()=>{
   finally{working=false;if(!tab.closed)f.querySelectorAll('button').forEach(b=>b.disabled=false);}
  };tab.focus();
 };
-function openEditor(entry){
- if(!mayEdit||!ready||importing)return;
- editing={...entry,group};$('standby-edit-title').textContent='แก้ไขข้อมูล · '+groups[Number(entry.key.slice(1).split('-')[0])];
- $('standby-edit-message').textContent='';
- const fields=$('standby-edit-fields');fields.replaceChildren();
- visibleFields.forEach(i=>{
-  const label=labels[i];
-  const wrap=document.createElement('label');wrap.textContent=label;
-  const input=document.createElement(i===5?'textarea':'input');
-  input.name='field'+i;input.maxLength=2000;input.value=i===2?displayName(entry.row[i]):entry.row[i];
-  if(i===6){input.inputMode='tel';input.maxLength=50;}
-  wrap.append(input);fields.append(wrap);
- });
- const workGroupField=document.createElement('fieldset');workGroupField.className='standby-work-group';
- const legend=document.createElement('legend');legend.textContent='กลุ่มงาน';workGroupField.append(legend);
- for(const value of workGroups){
-  const label=document.createElement('label'),input=document.createElement('input');
-  input.type='radio';input.name='workGroup';input.value=value;input.checked=entry.workGroup===value;
-  label.append(input,document.createTextNode(value));workGroupField.append(label);
+function standbyStoredValue(value){
+ if(value?.toDate)return value.toDate().toISOString();
+ if(Array.isArray(value))return value.map(standbyStoredValue);
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,v])=>[key,standbyStoredValue(v)]));
+ return value;
+}
+function showStandbyStoredData(key,record){
+ const source=$('standby-editor-source');source.replaceChildren();
+ const info=document.createElement('p');
+ info.textContent='หมวดที่จัดเก็บ: '+groups[Number(key.slice(1).split('-')[0])]+' · สังกัด: '+(record.row[4]||'ยังไม่ระบุ');
+ source.append(info);
+ const section=document.createElement('section');section.className='standby-firebase-data';
+ const heading=document.createElement('h3');heading.textContent='ข้อมูลทั้งหมดที่จัดเก็บใน Firebase';section.append(heading);
+ const list=document.createElement('dl');
+ const labels={row:'ข้อมูลรายชื่อ',workGroup:'กลุ่มงาน',revision:'ครั้งที่แก้ไข',updatedAt:'วันเวลาบันทึกล่าสุด',updatedBy:'รหัสผู้บันทึกล่าสุด',updatedByName:'ชื่อผู้บันทึกล่าสุด',updatedByUsername:'บัญชีผู้บันทึกล่าสุด',createdAt:'วันเวลาสร้างรายการ',createdBy:'รหัสผู้สร้างรายการ',history:'ประวัติที่บันทึกไว้'};
+ const add=(label,value)=>{const wrap=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;const v=standbyStoredValue(value);dd.textContent=v==null?'ไม่มีค่า':typeof v==='object'?JSON.stringify(v,null,2):String(v)===''?'เว้นว่าง':String(v);wrap.append(dt,dd);list.append(wrap)};
+ add('ตำแหน่งเอกสาร','StandbyContacts/'+key);
+ for(const [name,value] of Object.entries(record)){
+  if(name==='row'&&Array.isArray(value)){value.forEach((v,i)=>add(labelsRow(i),v));}
+  else add(labels[name]?labels[name]+' ('+name+')':name,value);
  }
- fields.append(workGroupField);
- window.GRID_RECORD_HISTORY?.mount($('standby-edit-content'),overrides.get(entry.key)||entry);
- dialog.showModal();
- $('standby-edit-content').scrollTop=0;
+ section.append(list);source.append(section);
+ function labelsRow(i){return (labelsForRow[i]||'ช่อง '+i)+' (row['+i+'])'}
+}
+const labelsForRow=['ลำดับที่','รหัสพนักงาน','ชื่อ - สกุลที่จัดเก็บ','ตำแหน่ง','สังกัด','รายละเอียด','โทรศัพท์มือถือ'];
+async function openEditor(entry){
+ if(!mayEdit||!ready||importing)return;
+ const loadVersion=++editorLoadVersion;
+ editing=null;$('standby-edit-title').textContent='กำลังโหลดข้อมูลล่าสุดจาก Firebase…';
+ $('standby-edit-fields').replaceChildren();$('standby-editor-source').replaceChildren();
+ $('standby-edit-content').querySelector('[data-record-history]')?.remove();
+ $('standby-edit-message').textContent='';
+ dialog.showModal();$('standby-save').disabled=true;$('standby-delete').disabled=true;
+ try{
+  if(!directoryClient)throw Error('ยังเชื่อมต่อ Firebase ไม่พร้อม');
+  const {f,db}=directoryClient;
+  const snapshot=await Promise.race([f.getDocFromServer(f.doc(db,'StandbyContacts',entry.key)),new Promise((_,reject)=>setTimeout(()=>reject(Error('โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วเปิดรายการใหม่')),15000))]);
+  if(loadVersion!==editorLoadVersion||!dialog.open)return;
+  if(!snapshot.exists())throw Error('รายการนี้ถูกลบจาก Firebase แล้ว');
+  const stored=snapshot.data();
+  if(!Array.isArray(stored.row)||stored.row.length!==7||stored.row.some(v=>typeof v!=='string'))throw Error('รูปแบบข้อมูลรายชื่อใน Firebase ไม่ถูกต้อง');
+  if(!mayEdit)throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูลแล้ว');
+  overrides.set(entry.key,stored);
+  const latest={key:entry.key,row:[...stored.row],revision:stored.revision,workGroup:stored.workGroup||''};
+  editing={...latest,group};
+  $('standby-edit-title').textContent='แก้ไขข้อมูล · '+groups[Number(entry.key.slice(1).split('-')[0])];
+  const fields=$('standby-edit-fields');
+  visibleFields.forEach(i=>{
+   const wrap=document.createElement('label');wrap.textContent=labels[i];
+   const input=document.createElement(i===5?'textarea':'input');
+   input.name='field'+i;input.maxLength=2000;input.value=i===2?displayName(latest.row[i]):latest.row[i];
+   if(i===6){input.inputMode='tel';input.maxLength=50;}
+   wrap.append(input);fields.append(wrap);
+  });
+  const workGroupField=document.createElement('fieldset');workGroupField.className='standby-work-group';
+  const legend=document.createElement('legend');legend.textContent='กลุ่มงาน';workGroupField.append(legend);
+  const values=['',...workGroups];
+  if(latest.workGroup&&!values.includes(latest.workGroup))values.push(latest.workGroup);
+  for(const value of values){
+   const label=document.createElement('label'),input=document.createElement('input');
+   input.type='radio';input.name='workGroup';input.value=value;input.checked=latest.workGroup===value;
+   label.append(input,document.createTextNode(value||'ยังไม่ระบุ'));workGroupField.append(label);
+  }
+  fields.append(workGroupField);
+  showStandbyStoredData(entry.key,stored);
+  const history=await import('./record-history.js?v=20261130-full-firebase');
+  if(loadVersion!==editorLoadVersion||!dialog.open)return;
+  history.mountRecordHistory($('standby-edit-content'),stored);
+  $('standby-edit-content').scrollTop=0;
+ }catch(error){
+  if(loadVersion!==editorLoadVersion||!dialog.open)return;
+  editing=null;$('standby-edit-message').textContent=error.message||'โหลดข้อมูลจาก Firebase ไม่สำเร็จ';
+ }finally{
+  if(loadVersion===editorLoadVersion&&dialog.open){$('standby-save').disabled=!editing;$('standby-delete').disabled=!editing;}
+ }
 }
 form.addEventListener('submit',async e=>{
  e.preventDefault();
@@ -472,6 +524,7 @@ async function connect(){
   const base='https://www.gstatic.com/firebasejs/13.0.0/';
   const [app,f]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-firestore.js')]);
   const instance=app.initializeApp(window.GRID_FIREBASE_CONFIG,'standby-directory'),db=f.getFirestore(instance);
+  directoryClient={f,db};
   f.onSnapshot(f.collection(db,'StandbyContacts'),snapshot=>{
    overrides.clear();
    snapshot.docs.forEach(doc=>{const d=doc.data();if(Array.isArray(d.row)&&d.row.length===7&&d.row.every(v=>typeof v==='string'))overrides.set(doc.id,d);});
