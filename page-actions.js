@@ -1,4 +1,4 @@
-import {installTableSearch} from './table-search.js?v=20261130-search-spacing';
+import {installTableSearch} from './table-search.js?v=20261130-audit';
 import './brand-icons.js?v=20261115-orange-favicon';
 import './record-history.js?v=20261114-record-history';
 const responsiveStylesUrl = new URL('./responsive.css?v=20261115-compact-records', import.meta.url).href;
@@ -98,7 +98,17 @@ export function installPageActions(win = window, popup = false) {
    queued = true;
    win.queueMicrotask(refresh);
   };
-  new win.MutationObserver(queue).observe(doc.body, { childList: true, subtree: true });
+  const actionChanges = records => {
+   const selector='button,dialog,'+actionSelector;
+   for(const record of records){
+    const element=record.target.nodeType===1?record.target:record.target.parentElement;
+    if(element?.closest('button')){queue();return;}
+    for(const node of record.addedNodes){
+     if(node.nodeType===1&&(node.matches(selector)||node.querySelector(selector))){queue();return;}
+    }
+   }
+  };
+  new win.MutationObserver(actionChanges).observe(doc.body, { childList: true, subtree: true });
   refresh();
  }
  if (win.document.readyState === 'loading') win.document.addEventListener('DOMContentLoaded', install, {once:true});

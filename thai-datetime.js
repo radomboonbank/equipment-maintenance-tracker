@@ -10,13 +10,21 @@ function isoDateValue(value){const text=String(value||'').trim();if(!thaiLongDat
 export function installThaiDateTime(win=window){
  const key='__gridThaiDateTime';
  function install(){const doc=win.document;if(!doc.documentElement||doc[key]===doc.documentElement)return;doc[key]=doc.documentElement;const style=doc.createElement('style');style.textContent='.thai-date-field{display:block;min-width:0}.thai-date-controls,.local-date-picker,.date-control{display:grid;grid-template-columns:.7fr 1fr 1fr;gap:8px;margin-top:9px}.thai-time-controls,.time-picker-24{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-top:9px}.thai-date-controls select,.thai-time-controls select,.local-date-picker select,.date-control select,.time-picker-24 select{display:block;min-width:0;width:100%;margin:0;border:1px solid #cbdde5;border-radius:9px;background:#fbfdfe;color:inherit;font:inherit;font-weight:400;padding:12px 14px;min-height:46px}.thai-date-summary{display:block;font-size:.9em;font-weight:400;margin-top:8px;color:#52778b}.thai-time-controls{font-variant-numeric:tabular-nums}';doc.head?.append(style);
- if(![...doc.scripts].some(s=>s.src.includes('/date-pickers.js'))){const calendarScript=doc.createElement('script');calendarScript.src=new URL('./date-pickers.js?v=20261114-no-short-weekday',import.meta.url).href;doc.head.append(calendarScript);}
- const dateBindings=new Map(),timeBindings=new Map(),summaries=new Map();let scheduled=false;
+ if(![...doc.scripts].some(s=>s.src.includes('/date-pickers.js'))){const calendarScript=doc.createElement('script');calendarScript.src=new URL('./date-pickers.js?v=20261130-audit',import.meta.url).href;doc.head.append(calendarScript);}
+ const dateBindings=new Map(),timeBindings=new Map(),summaries=new Map(),textRoots=new Set();let scheduled=false,controlsDirty=true;
+ const controlSelector='input[type=date],input[data-thai-date-format],input[data-date-enhanced],input[data-thai-date],input[type=time],input[data-time-enhanced],.date-control,.thai-date-controls,.local-date-picker,.thai-time-controls,.time-picker-24';
+ const excludedText='script,style,input,textarea,select,option,.event-date,.thai-date-display,.thai-date-summary,[contenteditable]';
+ const months=[...thaiMonths,...shortMonths].map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
+ const datePattern=new RegExp('(?<![0-9])(?:[0-9]{1,2}\\s+(?:'+months+')\\s+(?:พ\\.ศ\\.\\s*)?[0-9]{4}|[0-9]{1,2}/[0-9]{1,2}/25[0-9]{2}|20[0-9]{2}-[0-9]{2}-[0-9]{2})(?![0-9])','g');
+ const needsFormatting=node=>{if(node.parentElement?.closest(excludedText)||/วัน\s+\S+\s+ที่\s+/.test(node.nodeValue))return false;datePattern.lastIndex=0;return datePattern.test(node.nodeValue);};
+ function visitText(root,visit){if(root.nodeType===3){visit(root);return;}const walker=doc.createTreeWalker(root,win.NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode())if(visit(node)===false)break;}
+ function hasDateText(root){let found=false;visitText(root,node=>{if(needsFormatting(node)){found=true;return false;}});return found;}
  const pad=n=>String(n).padStart(2,'0');
  const makeSelect=(label,values,value,required)=>{const select=doc.createElement('select');select.setAttribute('aria-label',label);select.required=required;select.add(new win.Option('—',''));for(const [v,text]of values)select.add(new win.Option(text,String(v),false,String(v)===String(value)));return select;};
  const notify=input=>{input.dispatchEvent(new win.Event('input',{bubbles:true}));input.dispatchEvent(new win.Event('change',{bubbles:true}));};
  const sync=()=>{for(const [input,binding]of [...dateBindings,...timeBindings]){if(input.value!==binding.lastValue){binding.read();binding.lastValue=input.value;}for(const control of binding.controls){const disabled=input.disabled||input.readOnly;if(control.disabled!==disabled)control.disabled=disabled;}}for(const [input,binding]of dateBindings){const text=thaiLongDate(input.value);if(binding.summary.textContent!==text)binding.summary.textContent=text;}for(const [input,display]of summaries){const text=thaiLongDate(input.value);if(display.textContent!==text)display.textContent=text;}};
  const refresh=()=>{scheduled=false;
+ if(controlsDirty){controlsDirty=false;
  for(const bindings of [dateBindings,timeBindings,summaries])for(const [input]of bindings)if(!input.isConnected)bindings.delete(input);
  doc.querySelectorAll('input[type=date]:not([data-thai-date]),input[data-thai-date-format]:not([data-thai-date])').forEach(input=>{
   if(input.dataset.thaiDateFormat&&!isoDateValue(input.value))return;
@@ -33,11 +41,30 @@ export function installThaiDateTime(win=window){
   const binding={controls:[hour,minute],lastValue:initial,read:()=>{const parts=input.value.split(':');hour.value=parts[0]||'';minute.value=parts[1]||'';hour.setCustomValidity('');}};binding.read();group.append(hour,colon,minute);input.type='hidden';input.dataset.timeEnhanced='true';input.after(group);timeBindings.set(input,binding);
   const update=()=>{const complete=hour.value!==''&&minute.value!=='';hour.setCustomValidity((hour.value!==''||minute.value!=='')&&!complete?'กรุณาเลือกชั่วโมงและนาทีให้ครบ':'');input.value=complete?hour.value+':'+minute.value:'';binding.lastValue=input.value;notify(input);};hour.addEventListener('change',update);minute.addEventListener('change',update);input.closest('form')?.addEventListener('reset',()=>win.queueMicrotask(()=>{input.value=initial;binding.read();binding.lastValue=initial;sync();}));
  });
+ }
  sync();
- const walker=doc.createTreeWalker(doc.body||doc.documentElement,win.NodeFilter.SHOW_TEXT);let node;const months=[...thaiMonths,...shortMonths].map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');const datePattern=new RegExp('(?<![0-9])(?:[0-9]{1,2}\\s+(?:'+months+')\\s+(?:พ\\.ศ\\.\\s*)?[0-9]{4}|[0-9]{1,2}/[0-9]{1,2}/25[0-9]{2}|20[0-9]{2}-[0-9]{2}-[0-9]{2})(?![0-9])','g');
- while(node=walker.nextNode()){if(node.parentElement?.closest('script,style,input,textarea,select,option,.event-date,.thai-date-display,.thai-date-summary,[contenteditable]'))continue;const text=node.nodeValue;if(/วัน\s+\S+\s+ที่\s+/.test(text))continue;const next=text.replace(datePattern,date=>thaiLongDate(date)||date);if(next!==text)node.nodeValue=next;}
+ for(const root of textRoots)if(root.isConnected)visitText(root,node=>{if(!needsFormatting(node))return;datePattern.lastIndex=0;const next=node.nodeValue.replace(datePattern,date=>thaiLongDate(date)||date);if(next!==node.nodeValue)node.nodeValue=next;});
+ textRoots.clear();
  };
- const queue=()=>{if(scheduled)return;scheduled=true;win.queueMicrotask(refresh);};new win.MutationObserver(queue).observe(doc.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','readonly']});doc.addEventListener('change',queue,true);doc.addEventListener('input',queue,true);refresh();
+ const queue=()=>{if(scheduled)return;scheduled=true;win.queueMicrotask(refresh);};
+ const hasControls=node=>node.nodeType===1&&(node.matches(controlSelector)||node.querySelector(controlSelector));
+ new win.MutationObserver(records=>{
+  let relevant=false;
+  for(const record of records){
+   if(record.type==='attributes'&&hasControls(record.target)){controlsDirty=true;relevant=true;}
+   if(record.type==='characterData'&&needsFormatting(record.target)){textRoots.add(record.target);relevant=true;}
+   const group=record.target.nodeType===1?record.target.closest('.date-control'):record.target.parentElement?.closest('.date-control');
+   if(group){controlsDirty=true;relevant=true;}
+   for(const node of record.addedNodes||[]){
+    if(hasControls(node)){controlsDirty=true;relevant=true;}
+    if((node.nodeType===1||node.nodeType===3)&&hasDateText(node)){textRoots.add(node);relevant=true;}
+   }
+   for(const node of record.removedNodes||[])if(hasControls(node)){controlsDirty=true;relevant=true;}
+  }
+  if(relevant)queue();
+ }).observe(doc.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','readonly']});
+ const inputChanged=event=>{if(event.target.closest(controlSelector)){controlsDirty=true;queue();}};
+ doc.addEventListener('change',inputChanged,true);doc.addEventListener('input',inputChanged,true);textRoots.add(doc.body||doc.documentElement);refresh();
  }
  install();if(!win[key]){win[key]=true;const originalOpen=win.open;win.open=function(...args){const child=originalOpen.apply(this,args);if(child){try{installThaiDateTime(child);const close=child.document.close;child.document.close=function(...params){const result=close.apply(this,params);installThaiDateTime(child);return result;};}catch{}}return child;};}
 }

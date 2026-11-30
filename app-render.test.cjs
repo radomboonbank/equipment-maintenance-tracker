@@ -1,0 +1,42 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+
+function fixture(){
+ const elements=new Map(),views=[];let dashboardRenders=0,summaryRenders=0;
+ const element=()=>({value:'',dataset:{},handlers:{},hidden:false,disabled:false,textContent:'',innerHTML:'',classList:{toggle(){}},closest(){return this;},addEventListener(name,callback){this.handlers[name]=callback;}});
+ const $=selector=>{if(!elements.has(selector))elements.set(selector,element());return elements.get(selector);};
+ const context={$,data:Array.from({length:25},(_,index)=>({id:String(index),code:String(index),station:index%2?'BBG':'SR1',equipment:'equipment '+index,cause:'cause'})),fields:{code:'code',station:'station',equipment:'equipment',cause:'cause'},page:1,
+  cloudReady:true,cloud:{},role:'admin',memberDuty:'super admin',user:{uid:'admin'},constructionData:[],constructionState:'ready',alarmData:[],alarmState:'ready',
+  esc:String,mergedEquipment:record=>record.equipment,criticalityBadge:()=>'',listDateLabel:()=>'',compareTableRows:(a,b)=>Number(a.id)-Number(b.id),
+  matchesListFilters:(record,filters)=>!filters.station||record.station===filters.station,
+  canExportOnePage:()=>true,canEdit:()=>true,
+  dashboardHtml:()=>{dashboardRenders++;return 'dashboard';},
+  sixPanelSummary:records=>{summaryRenders++;return {faults:records,alarms:[],open:[],construction:[]};},
+  storedAlarmRecords:()=>[],latestUpdatesHtml:()=>'',openGenDispatchReference(){},edit(){},
+  document:{querySelectorAll:selector=>selector==='[data-view]'?views:[]}
+ };
+ const source=fs.readFileSync(require.resolve('./app.js'),'utf8');
+ const start=source.indexOf('const listSearchFields='),end=source.indexOf('function historyNames(',start);
+ assert.ok(start>=0&&end>start,'load the real rendering functions and their event handlers');
+ vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+ return {$,context,render:()=>vm.runInContext('render()',context),get dashboardRenders(){return dashboardRenders;},get summaryRenders(){return summaryRenders;}};
+}
+
+test('searching, filtering and paging update the table without rebuilding dashboard summaries',()=>{
+ const f=fixture();f.render();
+ assert.equal(f.dashboardRenders,1);assert.equal(f.summaryRenders,2);
+ assert.equal(f.$('#range').textContent,'1–12 จาก 25 รายการ');
+ f.$('#next').onclick();assert.equal(f.$('#range').textContent,'13–24 จาก 25 รายการ');
+ f.$('#search').value='equipment 24';f.$('#search').handlers.input();
+ assert.equal(f.$('#count').textContent,1);assert.match(f.$('#rows').innerHTML,/equipment 24/);
+ assert.equal(f.$('#range').textContent,'1–1 จาก 1 รายการ');
+ f.$('#search').value='';f.$('#station').value='BBG';f.$('#station').handlers.change();
+ assert.equal(f.$('#count').textContent,12);assert.equal(f.$('#next').disabled,true);
+ assert.equal(f.dashboardRenders,1);assert.equal(f.summaryRenders,2);
+});
+test('a new data snapshot still rebuilds summaries and preserves the active search',()=>{
+ const f=fixture();f.render();f.$('#search').value='missing';f.$('#search').handlers.input();
+ assert.equal(f.$('#empty').hidden,false);
+ f.context.data.push({id:'25',code:'25',station:'BBG',equipment:'missing repaired',cause:''});f.render();
+ assert.equal(f.dashboardRenders,2);assert.equal(f.$('#count').textContent,1);assert.equal(f.$('#empty').hidden,true);
+ assert.match(f.$('#rows').innerHTML,/missing repaired/);assert.equal(f.$('#search').value,'missing');
+});

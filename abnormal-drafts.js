@@ -73,27 +73,32 @@ function bessTransferRecord(p,raw){
    d.querySelector('.work-draft-title + p').textContent='หน้าตัวอย่างออฟไลน์ · บันทึกเฉพาะในเครื่อง ไม่ส่งข้อมูลไป Firebase';
    d.querySelectorAll('[data-save-section]').forEach(button=>button.textContent='บันทึกฉบับร่างในเครื่อง');
   }
-  const sectionIds=new Map();
+  const sectionIds=new Map(),sectionRevisions=new Map(),pendingSections=new Set();
   if(existing?.id)sectionIds.set(editingSection,existing.id);
+  if(existing?.id)sectionRevisions.set(editingSection,existing.revision);
   if(existing?.id&&window.GRID_ALARM_STORE?.canDelete?.()){
    const actions=d.querySelector(`[data-alarm-section="${editingSection}"] .alarm-section-save`);
    const remove=document.createElement('button');remove.type='button';remove.className='danger delete-record';remove.textContent='ลบรายการ';
    actions.prepend(remove);
    remove.onclick=async()=>{
-    if(remove.disabled||!window.GRID_ALARM_STORE.canDelete())return;
+    if(remove.disabled||pendingSections.has(editingSection)||!window.GRID_ALARM_STORE.canDelete())return;
     if(!dialogWindow.confirm('ยืนยันลบรายการนี้ออกจาก Firebase ถาวรหรือไม่?'))return;
+    pendingSections.add(editingSection);
     const buttons=[...actions.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
     const message=actions.querySelector('[data-section-status]');message.textContent='กำลังลบ…';
     try{await window.GRID_ALARM_STORE.remove(existing.id,existing.revision);d.close();document.querySelectorAll('[data-edit-alarm]').forEach(button=>{if(button.dataset.editAlarm==='alarm:'+existing.id)button.closest('tr')?.remove()});dialogWindow.alert('ลบข้อมูลใน Firebase แล้ว')}
     catch(error){message.textContent='ลบไม่สำเร็จ: '+(error.message||'กรุณาลองใหม่');buttons.forEach(b=>b.disabled=false)}
+    finally{pendingSections.delete(editingSection)}
    };
   }
   d.querySelectorAll('[data-save-section]').forEach(button=>button.onclick=async()=>{
+   const section=Number(button.dataset.saveSection);
+   if(button.disabled||!d.isConnected||pendingSections.has(section))return;
    const block=button.closest('[data-alarm-section]'),message=block.querySelector('[data-section-status]');
    const controls=[...block.querySelectorAll('input,select,textarea')];
    const invalid=controls.find(el=>!el.disabled&&!el.checkValidity());
    if(invalid){invalid.reportValidity();message.textContent='กรุณาตรวจสอบข้อมูลในข้อนี้';return}
-   if(button.disabled)return;button.disabled=true;message.textContent='กำลังบันทึก…';
+   pendingSections.add(section);button.disabled=true;message.textContent='กำลังบันทึก…';
    try{
     const values=existing?.data?{...existing.data}:{};
     const seenCheckboxes=new Set();
@@ -107,9 +112,10 @@ function bessTransferRecord(p,raw){
      }
      values[el.name]=el.multiple?[...el.selectedOptions].map(o=>o.value):el.value;
     });
-    const section=Number(button.dataset.saveSection);
     if(window.GRID_ALARM_STORE){
-     const id=await window.GRID_ALARM_STORE.save(section===4?1:section,values,sectionIds.get(section));
+     if(!sectionIds.has(section))sectionIds.set(section,crypto.randomUUID());
+     const revision=sectionRevisions.has(section)?sectionRevisions.get(section):0;
+     const id=await window.GRID_ALARM_STORE.save(section===4?1:section,values,sectionIds.get(section),revision);
      sectionIds.set(section,id);message.textContent=`บันทึกข้อมูลข้อ ${section} ใน Firebase สำเร็จ`;
     }else{
      if(!offlinePreview)throw Error('ระบบเชื่อมต่อ Firebase ยังไม่พร้อม กรุณาโหลดหน้าใหม่แล้วเข้าสู่ระบบอีกครั้ง');
@@ -124,7 +130,7 @@ function bessTransferRecord(p,raw){
     notice.textContent=savedMessage;
     notice.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:10000;background:#087f85;color:white;padding:16px 24px;border-radius:12px;max-width:90vw';
     document.body.append(notice);setTimeout(()=>notice.remove(),8000);
-   }catch(error){message.textContent='บันทึกไม่สำเร็จ: '+(error.code==='permission-denied'?'ไม่มีสิทธิ์บันทึก กรุณาตรวจบัญชีและกฎฐานข้อมูล':error.message||'กรุณาลองใหม่')+' (ข้อมูลยังอยู่ในฟอร์ม)'}finally{button.disabled=false}
+   }catch(error){message.textContent='บันทึกไม่สำเร็จ: '+(error.code==='permission-denied'?'ไม่มีสิทธิ์บันทึก กรุณาตรวจบัญชีและกฎฐานข้อมูล':error.message||'กรุณาลองใหม่')+' (ข้อมูลยังอยู่ในฟอร์ม)'}finally{pendingSections.delete(section);button.disabled=false}
   });
 
   const now=new Date();

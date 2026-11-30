@@ -1,19 +1,19 @@
 import {exportOnePage,canExportOnePage} from './one-page.js?v=20261126-red-headings';
 import {historyNote} from './record-history.js?v=20261115-no-work-status';
-import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261130-report-summary';
+import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261130-audit';
 import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261120-followup-layout';
-import {createWebBoard} from './webboard.js?v=20261120-access-policy';
-import './page-actions.js?v=20261130-search-spacing';
+import {createWebBoard} from './webboard.js?v=20261130-audit';
+import './page-actions.js?v=20261130-audit';
 import {seedGroups} from './standby-seed.js';
-import {installStandbyBridge} from './standby-bridge.js?v=20261130-executive-category';
-import {installThaiDateTime} from './thai-datetime.js?v=20261114-no-short-weekday';
+import {installStandbyBridge} from './standby-bridge.js?v=20261130-audit';
+import {installThaiDateTime} from './thai-datetime.js?v=20261130-audit';
 installThaiDateTime(window);
-import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-settings.js?v=20261112-independent-save';
+import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-settings.js?v=20261130-audit';
 import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261130-all-table-search';
 import {encodeSeverityRecord,decodeSeverityRecord} from './severity-record.js?v=20261104-legacy-levels';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
-import {createConstructionStore} from './construction-store.js?v=20261130-event-primary-v2';
-import {createAlarmStore} from './alarm-store.js?v=20261130-event-primary-v2';
+import {createConstructionStore} from './construction-store.js?v=20261130-audit';
+import {createAlarmStore} from './alarm-store.js?v=20261130-audit';
 import {createLoginGuard,createPresence} from './presence.js?v=20261112-single-login';
 import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates} from './table-filters.js?v=20261029-date-order';
@@ -22,13 +22,13 @@ import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,c
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261115-breaker-ds';
 import {rotateLogins,loginEntries,loginTime,publicLoginTime,nextLoginStat,rotatePublicLogins} from './login-history.js?v=20261115-logins20';
 'use strict';
-import {dateParts,dateText,stamp,credential,loginEmail,readDate,normalizeTime,mergedEquipment} from './utils.js?v=20261027-merged';
+import {dateParts,dateText,stamp,credential,loginEmail,readDate,normalizeTime,mergedEquipment} from './utils.js?v=20261130-audit';
 const $=s=>recordEditorDocument(document).querySelector(s)||document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const priorities={normal:'ปกติ',urgent:'เร่งด่วน',critical:'วิกฤต'};
 const eventTypes=['อุปกรณ์ขัดข้อง','Abnormal Alarm','Winding Temp Alarm','โครงการก่อสร้าง','งานบำรุงรักษาเกินกำหนด','ข้อจำกัด ระบบส่ง','งาน Switching Order'];
 const fields={code:'รหัสอุปกรณ์ชำรุด',date:'วันที่ได้รับแจ้งอุปกรณ์ชำรุด (พ.ศ.)',time:'เวลาที่ได้รับแจ้งอุปกรณ์ชำรุด',station:'สถานีไฟฟ้าแรงสูง',eventType:'ประเภทเหตุการณ์',category:'ชนิดอุปกรณ์',equipment:'อุปกรณ์ที่ชำรุด (อุปกรณ์ที่ OFF)',cause:'สาเหตุ ที่ ปลด (OFF)',criticality:'ระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า',owner:'ผู้รับผิดชอบแก้ไข',reporter:'ผู้แจ้ง',receiver:'พนักงานศูนย์ ผู้รับเรื่อง',due:'คาดการณ์กำหนดการแก้ไข (พ.ศ.)',priority:'ความเร่งด่วน'};
 const retiredRecordFields=new Set(['owner','reporter','receiver','due','priority']);
-let data=[],notes=[],page=1,editing=null,cloud=null,unsubscribe=null,user=null,cloudReady=false,busy=false;
+let data=[],notes=[],page=1,editing=null,creationCode=null,cloud=null,unsubscribe=null,user=null,cloudReady=false,busy=false;
 
 let role='guest',username='',displayName='',generation=0;
 let loginStartedAt=null;
@@ -207,18 +207,59 @@ document.querySelectorAll('[data-sort]').forEach(button=>button.addEventListener
   b.closest('th').setAttribute('aria-sort',active?(tableSort.direction==='asc'?'ascending':'descending'):'none');
   b.querySelector('.sort-mark').textContent=active?(tableSort.direction==='asc'?'▲':'▼'):'↕';
  });
- page=1;render();
+ page=1;renderList();
 }));
-function filtered(){const q=$('#search').value.toLowerCase().trim();return data.filter(r=>matchesListFilters(r,{eventType:$('#event-filter').value,equipmentType:$('#equipment-filter').value,station:$('#station').value})&&(!q||[...Object.keys(fields),'eventPrimary','eventSecondary'].some(k=>String(k==='equipment'?mergedEquipment(r):r[k]||'').toLowerCase().includes(q)))).sort(compareTableRows)}
-function render(){ $('#one-page').hidden=!canExportOnePage(role,memberDuty); $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState):'<p>กำลังโหลดข้อมูล Dashboard…</p>';$('#export-pdf').disabled=!cloudReady||!data.length;$('#add').hidden=false;$('#add').disabled=!canEdit();$('#add-abnormal').hidden=false;$('#add-abnormal').disabled=!canEdit();if($('#add-construction'))$('#add-construction').disabled=!user||role==='guest';document.querySelectorAll('[data-work-draft]').forEach(b=>b.hidden=!canEdit());const station=$('#station').value;$('#station').innerHTML='<option value="">ทุกสถานี</option>'+[...new Set(data.map(r=>r.station).filter(Boolean))].sort().map(s=>`<option ${s===station?'selected':''}>${esc(s)}</option>`).join('');const summary=sixPanelSummary(data),savedAlarms=storedAlarmRecords(alarmData),alarmSummary=sixPanelSummary([...data,...savedAlarms]),projectCount=constructionData.filter(p=>p.data).length;$('#stats').innerHTML=`<div class="summary-total"><span class="summary-caption">สรุปรายการในระบบ</span><div><strong>${data.length+savedAlarms.length+projectCount}</strong><span>เหตุการณ์ทั้งหมด</span></div><small>ข้อมูลที่โหลดแล้ว</small></div><dl class="summary-breakdown"><div><dt>อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน</dt><dd>${summary.faults.length}<span>รายการ</span></dd></div><div><dt>Abnormal Alarm <small>รวม Winding Temp</small></dt><dd>${alarmSummary.alarms.length+alarmSummary.open.filter(r=>r.eventType==='Winding Temp Alarm').length}<span>รายการ</span></dd></div><div><dt>งานก่อสร้าง</dt><dd>${summary.construction.length+projectCount}<span>รายการ</span></dd></div></dl>`;const bars=(entries,total)=>entries.map(([l,n])=>`<div class="bar-row"><span>${esc(l)}</span><div class="bar-bg"><div class="bar-fill" style="width:${total?n/total*100:0}%"></div></div><b>${n}</b></div>`).join('');const damaged=summary.faults;const groups={};damaged.forEach(r=>{const station=r.station||'ไม่ระบุ';groups[station]=(groups[station]||0)+1});$('#station-bars').innerHTML=bars(Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,5),damaged.length)||'<p>ยังไม่มีรายการอุปกรณ์ชำรุด</p>';$('#recent-updates').innerHTML=latestUpdatesHtml([...data,...storedAlarmRecords(alarmData)]);const rows=filtered();Object.assign($('#rows').closest('table').dataset,{searchTotal:String(data.length),searchMatched:String(rows.length)});page=Math.max(1,Math.min(page,Math.ceil(rows.length/12)||1));$('#count').textContent=rows.length;$('#rows').innerHTML=rows.slice((page-1)*12,page*12).map(r=>`<tr><td><span class="event-date ${r.dateNeedsReview?'warning':''}">${esc(listDateLabel(r))}</span></td><td><strong>${esc(mergedEquipment(r))}</strong><small title="${esc(r.cause)}">${esc(r.cause||r.category||'—')}</small></td><td><span class="station-tag">${esc(r.station||'—')}</span></td><td>${criticalityBadge(r.criticality)}</td><td><button data-edit="${esc(r.id)}" aria-label="เปิดรายการ ${esc(r.code)}">เปิด →</button></td></tr>`).join('');$('#empty').hidden=rows.length>0;$('#range').textContent=rows.length?`${(page-1)*12+1}–${Math.min(page*12,rows.length)} จาก ${rows.length} รายการ`:'0 รายการ';$('#prev').disabled=page<=1;$('#next').disabled=page*12>=rows.length;
-if(cloud&&!cloudReady){document.querySelectorAll('.stat strong').forEach(el=>el.textContent='—');$('#empty').innerHTML='<strong>ยังไม่สามารถแสดงข้อมูลจาก Firebase</strong><p>กำลังเชื่อมต่อ หรือยังไม่ได้รับสิทธิ์เข้าถึงข้อมูล</p>';}else{$('#empty').innerHTML='<strong>ยังไม่มีรายการในมุมมองนี้</strong><p>ยังไม่มีข้อมูลที่ตรงกับตัวกรอง</p>';}}
+const listSearchFields=[...Object.keys(fields),'eventPrimary','eventSecondary'];
+function filtered(){
+ const query=$('#search').value.toLowerCase().trim();
+ const filters={eventType:$('#event-filter').value,equipmentType:$('#equipment-filter').value,station:$('#station').value};
+ return data.filter(record=>matchesListFilters(record,filters)&&(!query||listSearchFields.some(key=>
+  String(key==='equipment'?mergedEquipment(record):record[key]||'').toLowerCase().includes(query)
+ ))).sort(compareTableRows);
+}
+function render(){
+ $('#one-page').hidden=!canExportOnePage(role,memberDuty);
+ $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState):'<p>กำลังโหลดข้อมูล Dashboard…</p>';
+ $('#export-pdf').disabled=!cloudReady||!data.length;
+ for(const id of ['#add','#add-abnormal']){$(id).hidden=false;$(id).disabled=!canEdit();}
+ if($('#add-construction'))$('#add-construction').disabled=!user||role==='guest';
+ document.querySelectorAll('[data-work-draft]').forEach(button=>button.hidden=!canEdit());
+ const station=$('#station').value;
+ $('#station').innerHTML='<option value="">ทุกสถานี</option>'+[...new Set(data.map(record=>record.station).filter(Boolean))].sort().map(value=>`<option ${value===station?'selected':''}>${esc(value)}</option>`).join('');
+ const summary=sixPanelSummary(data),savedAlarms=storedAlarmRecords(alarmData);
+ const alarmSummary=sixPanelSummary([...data,...savedAlarms]),projectCount=constructionData.filter(project=>project.data).length;
+ $('#stats').innerHTML=`<div class="summary-total"><span class="summary-caption">สรุปรายการในระบบ</span><div><strong>${data.length+savedAlarms.length+projectCount}</strong><span>เหตุการณ์ทั้งหมด</span></div><small>ข้อมูลที่โหลดแล้ว</small></div><dl class="summary-breakdown"><div><dt>อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน</dt><dd>${summary.faults.length}<span>รายการ</span></dd></div><div><dt>Abnormal Alarm <small>รวม Winding Temp</small></dt><dd>${alarmSummary.alarms.length+alarmSummary.open.filter(record=>record.eventType==='Winding Temp Alarm').length}<span>รายการ</span></dd></div><div><dt>งานก่อสร้าง</dt><dd>${summary.construction.length+projectCount}<span>รายการ</span></dd></div></dl>`;
+ const damaged=summary.faults,groups={};
+ for(const record of damaged){const name=record.station||'ไม่ระบุ';groups[name]=(groups[name]||0)+1;}
+ $('#station-bars').innerHTML=Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([label,count])=>
+  `<div class="bar-row"><span>${esc(label)}</span><div class="bar-bg"><div class="bar-fill" style="width:${damaged.length?count/damaged.length*100:0}%"></div></div><b>${count}</b></div>`
+ ).join('')||'<p>ยังไม่มีรายการอุปกรณ์ชำรุด</p>';
+ $('#recent-updates').innerHTML=latestUpdatesHtml([...data,...savedAlarms]);
+ renderList();
+}
+function renderList(){
+ const rows=filtered();
+ Object.assign($('#rows').closest('table').dataset,{searchTotal:String(data.length),searchMatched:String(rows.length)});
+ page=Math.max(1,Math.min(page,Math.ceil(rows.length/12)||1));
+ $('#count').textContent=rows.length;
+ $('#rows').innerHTML=rows.slice((page-1)*12,page*12).map(record=>
+  `<tr><td><span class="event-date ${record.dateNeedsReview?'warning':''}">${esc(listDateLabel(record))}</span></td><td><strong>${esc(mergedEquipment(record))}</strong><small title="${esc(record.cause)}">${esc(record.cause||record.category||'—')}</small></td><td><span class="station-tag">${esc(record.station||'—')}</span></td><td>${criticalityBadge(record.criticality)}</td><td><button data-edit="${esc(record.id)}" aria-label="เปิดรายการ ${esc(record.code)}">เปิด →</button></td></tr>`
+ ).join('');
+ $('#empty').hidden=rows.length>0;
+ $('#range').textContent=rows.length?`${(page-1)*12+1}–${Math.min(page*12,rows.length)} จาก ${rows.length} รายการ`:'0 รายการ';
+ $('#prev').disabled=page<=1;$('#next').disabled=page*12>=rows.length;
+ if(cloud&&!cloudReady){
+  document.querySelectorAll('.stat strong').forEach(element=>element.textContent='—');
+  $('#empty').innerHTML='<strong>ยังไม่สามารถแสดงข้อมูลจาก Firebase</strong><p>กำลังเชื่อมต่อ หรือยังไม่ได้รับสิทธิ์เข้าถึงข้อมูล</p>';
+ }else $('#empty').innerHTML='<strong>ยังไม่มีรายการในมุมมองนี้</strong><p>ยังไม่มีข้อมูลที่ตรงกับตัวกรอง</p>';
+}
 
-for(const sel of ['#search','#event-filter','#station','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;render()});
+for(const sel of ['#search','#event-filter','#station','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
 $('.table-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)edit(data.find(r=>r.id===b.dataset.edit))});
 $('#gen-dispatch-nav').onclick=()=>openGenDispatchReference(cloud,()=>({user,role,duty:memberDuty}));
 
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{page=1;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));render()});
-$('#prev').onclick=()=>{page--;render()};$('#next').onclick=()=>{page++;render()};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{page=1;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));renderList()});
+$('#prev').onclick=()=>{page--;renderList()};$('#next').onclick=()=>{page++;renderList()};
 function historyNames(records) {
  const names = new Map();
  for (const group of seedGroups) {
@@ -313,7 +354,7 @@ function setupRepairPlan(){
 function edit(r,show=true){
  if(show&&hasRecordEditorTab()){focusRecordEditorTab();toast('กรุณาปิดหน้าแก้ไขเดิมก่อนเปิดรายการอื่น');return;}
  if(!cloudReady)return toast('รอโหลดข้อมูลก่อน');if(!r&&!canEdit())return;
- editing=r?structuredClone(r):null;
+ editing=r?structuredClone(r):null;creationCode=null;
  const current=dateParts();
  const defaults=r?{}:{date:`${current.year}-${current.month}-${current.day}`,time:`${current.hour}:${current.minute}`};
  $('#save-error').hidden=true;$('#save-error').textContent='';
@@ -374,7 +415,7 @@ function openAbnormalReport(existingTab=null){
  tab.document.open();
  tab.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>แจ้ง Abnormal Alarm</title><link rel="stylesheet" href="'+new URL('./styles.css?v=20261130-repair-aligned',location.href).href+'"><link rel="stylesheet" href="'+new URL('./responsive.css?v=20261115-compact-records',location.href).href+'"></head><body></body></html>');
  tab.document.close();tab.opener=null;installThaiDateTime(tab);window.openAbnormalDraft(null,tab.document);
- for(const file of ['date-pickers.js?v=20261114-no-short-weekday','time-pickers.js?v=20261102-24h']){const script=tab.document.createElement('script');script.src=new URL(file,location.href).href;tab.document.body.append(script);}
+ for(const file of ['date-pickers.js?v=20261130-audit','time-pickers.js?v=20261130-audit']){const script=tab.document.createElement('script');script.src=new URL(file,location.href).href;tab.document.body.append(script);}
  tab.document.querySelector('dialog')?.addEventListener('close',()=>tab.close(),{once:true});tab.focus();
 }
 $('#add-abnormal').onclick=()=>openAbnormalReport();
@@ -401,7 +442,7 @@ $('#record-form').onsubmit=async e=>{
   const followups=Array.from({length:3},(_,i)=>({date:formDate(f,'follow-'+i),...Object.fromEntries(['time','informant','mobile','details','follower'].map(k=>[k,String(k==='mobile'?(editing?.followups?.[i]?.mobile||''):k==='follower'?(editing?.followups?.[i]?.follower||''):(f.get('follow-'+i+'-'+k)||'')).trim()]))}));
   // Retain historical closure data; closing work is no longer an input or save condition.
   const closure=editing?.closure||{date:'',time:'',reporter:'',mobile:'',details:'',follower:''};
-  const now=new Date(),at=now.toISOString(),code=editing?.code||stamp(now);
+  const now=new Date(),at=now.toISOString(),code=editing?.code||(creationCode??=stamp(now));
   // Retain the legacy wire value only for the existing Firebase schema; it has no UI or filtering role.
   const next={...editing,...r,status:editing?.status||'pending',code,id:editing?.id||code,highlight:canHighlight()?f.has('highlight'):editing?.highlight===true,criticalityAssessment,repairPlan,followups,closure,history:[...(editing?.history||[]),{at,by:username,displayName:displayName||username,note:!editing?'สร้างรายการ':'บันทึกข้อมูล'}],updatedAt:at,revision:(editing?.revision||0)+1,...(!editing?{createdAt:at,dateNeedsReview:false}:{})};
   if(editing?.breaker){next.originalBreaker=editing.originalBreaker||editing.breaker;next.breaker='';}
@@ -409,7 +450,9 @@ $('#record-form').onsubmit=async e=>{
   if(editing?.time&&editing.time!==r.time&&!editing.originalTime)next.originalTime=editing.time;
   busy=true;$('#save').disabled=true;$('#save').textContent='กำลังบันทึก…';
   const ref=cloud.doc(cloud.db,'equipment',next.id),original=editing;
-  await saveEquipmentWithTelegram(cloud,ref,original,next,encodeSeverityRecord,user);
+  const savingUid=user.uid,savingGeneration=generation;
+  const assertSaveAccess=()=>{if(generation!==savingGeneration||user?.uid!==savingUid||!canEdit())throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');};
+  await saveEquipmentWithTelegram(cloud,ref,original,next,encodeSeverityRecord,user,assertSaveAccess);
   $('#editor').close();
   toast('บันทึกข้อมูลแล้ว');
   const savedUser=user;
@@ -435,7 +478,7 @@ $('#delete').onclick=async()=>{
  if(busy||role!=='admin'||!['super admin','king admin'].includes(memberDuty)||!editing)return;
  if(!confirm('ลบรายการ #'+editing.code+' ถาวรหรือไม่?'))return;
  busy=true;$('#delete').disabled=true;
- try{const original=editing;await cloud.runTransaction(cloud.db,async t=>{const ref=cloud.doc(cloud.db,'equipment',original.id),snap=await t.get(ref);if(!snap.exists()||snap.data().revision!==original.revision)throw Error('ข้อมูลเปลี่ยนแปลง กรุณาเปิดใหม่');t.delete(ref)});$('#editor').close();toast('ลบรายการแล้ว')}catch(err){toast('ลบไม่สำเร็จ: '+err.message)}finally{busy=false;$('#delete').disabled=false}
+ try{const original=editing,deletingUid=user.uid,deletingGeneration=generation;await cloud.runTransaction(cloud.db,async t=>{const ref=cloud.doc(cloud.db,'equipment',original.id),snap=await t.get(ref);if(generation!==deletingGeneration||user?.uid!==deletingUid||role!=='admin'||!['super admin','king admin'].includes(memberDuty))throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');if(!snap.exists()||snap.data().revision!==original.revision)throw Error('ข้อมูลเปลี่ยนแปลง กรุณาเปิดใหม่');t.delete(ref)});$('#editor').close();toast('ลบรายการแล้ว')}catch(err){toast('ลบไม่สำเร็จ: '+err.message)}finally{busy=false;$('#delete').disabled=false}
 };
 function resetSession(){webBoard.reset();void loginGuard.release();if(reportTab&&!reportTab.closed)reportTab.close();reportTab=null;headerOnlineUsers=[];onlineLoginInfo.clear();loginStartedAt=null;unsubscribeAlarms?.();unsubscribeAlarms=null;alarmData=[];alarmState='loading';idleSession.stop();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());unsubscribeConstruction?.();unsubscribeConstruction=null;constructionData=[];constructionState='loading';presence.stop();membersPage.reset();memberDuty="";generation++;unsubscribeLogins?.();unsubscribeLogins=null;renderLogins(null);unsubscribe?.();unsubscribe=null;data=[];notes=[];cloudReady=false;role='guest';username='';displayName='';$('#editor').close();$('#workspace').hidden=true;$('#login-screen').hidden=false;render()}
 function showWorkspace(){updateLoginSession();idleSession.start();
@@ -443,7 +486,7 @@ function showWorkspace(){updateLoginSession();idleSession.start();
  presence.start(cloud,role==='guest'?null:user,displayName||username);
  membersPage.setAccess(role==='admin'&&['super admin','king admin'].includes(memberDuty));
  watchLogins();
- 
+
  $('#workspace').hidden=false;$('#login-screen').hidden=true;
  const gen=generation;
 
@@ -561,7 +604,7 @@ $('#dashboard').addEventListener('click',e=>{
    try{
     if(!page.document.querySelector('[data-alarm-editor-assets]')){
      const style=page.document.createElement('link');style.rel='stylesheet';style.href=new URL('./styles.css?v=20261130-repair-aligned',location.href).href;style.dataset.alarmEditorAssets='true';page.document.head.append(style);
-     for(const file of ['date-pickers.js?v=20261114-no-short-weekday','time-pickers.js']){const script=page.document.createElement('script');script.src=new URL(file,location.href).href;page.document.head.append(script)}
+     for(const file of ['date-pickers.js?v=20261130-audit','time-pickers.js?v=20261130-audit']){const script=page.document.createElement('script');script.src=new URL(file,location.href).href;page.document.head.append(script)}
     }
     window.openAbnormalDraft(record,page.document);page.focus();
    }catch(error){console.error('Cannot open alarm editor',error);page.alert('เปิดข้อมูลไม่สำเร็จ: '+error.message)}
@@ -588,7 +631,7 @@ document.querySelector('#recent-updates').addEventListener('click',event=>{
   const tab=window.open('','_blank');if(!tab){toast('กรุณาอนุญาตให้เปิดแท็บใหม่');return;}
   tab.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>แก้ไข Abnormal Alarm</title><link rel="stylesheet" href="'+new URL('./styles.css?v=20261130-repair-aligned',location.href).href+'"><style>dialog[open]{width:100%;max-width:1400px;max-height:96vh}</style></head><body></body></html>');tab.document.close();tab.opener=null;
   installThaiDateTime(tab);window.openAbnormalDraft(record,tab.document);
-  for(const file of ['date-pickers.js?v=20261114-no-short-weekday','time-pickers.js?v=20261102-24h']){const script=tab.document.createElement('script');script.src=new URL(file,location.href).href;tab.document.body.append(script);}
+  for(const file of ['date-pickers.js?v=20261130-audit','time-pickers.js?v=20261130-audit']){const script=tab.document.createElement('script');script.src=new URL(file,location.href).href;tab.document.body.append(script);}
   tab.document.querySelector('dialog')?.addEventListener('close',()=>tab.close(),{once:true});tab.focus();return;
  }
  try{

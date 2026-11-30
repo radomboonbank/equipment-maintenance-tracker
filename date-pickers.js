@@ -1,8 +1,11 @@
 (() => {
+ if(document.__gridLocalDatePicker===document.documentElement)return;
+ document.__gridLocalDatePicker=document.documentElement;
+ const selector='input[placeholder="วว/ดด/พ.ศ."]',pending=new Set();let queued=false;
  const months=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
  let sequence=0;
  function enhance(root=document){
-  root.querySelectorAll('input[placeholder="วว/ดด/พ.ศ."]').forEach(input=>{
+  [...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)].forEach(input=>{
    if(input.dataset.dateEnhanced)return;
    input.dataset.dateEnhanced='true';
    const initial=input.value.split('/').map(Number),current=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',year:'numeric'}).format(new Date()))+543;
@@ -29,20 +32,26 @@
    input.closest('form')?.addEventListener('reset',()=>setTimeout(()=>{day.value=initial[0]||'';month.value=initial[1]||'';year.value=initial[2]||'';sync()},0));
   });
  }
- new MutationObserver(()=>enhance()).observe(document.documentElement,{childList:true,subtree:true});
+ new MutationObserver(records=>{
+  for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1&&(node.matches(selector)||node.querySelector(selector)))pending.add(node);
+  if(pending.size&&!queued){queued=true;queueMicrotask(()=>{queued=false;for(const root of pending)if(root.isConnected)enhance(root);pending.clear();});}
+ }).observe(document.documentElement,{childList:true,subtree:true});
  enhance();
 })();
 
 
 ;(() => {
+ if(document.__gridBuddhistCalendar===document.documentElement)return;
+ document.__gridBuddhistCalendar=document.documentElement;
+ const selector='.date-control,.thai-date-controls,.local-date-picker',pending=new Set();let queued=false;
  const months=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
  const shorts=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
  const weekdays=['อา','จ','อ','พ','พฤ','ศ','ส'];
  const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).map(p=>[p.type,p.value]));return {y:+p.year+543,m:+p.month,d:+p.day};};
  const style=document.createElement('style');style.textContent='.be-calendar{display:flex;position:relative;width:100%;margin-top:9px;min-width:0}.be-calendar-display{flex:1;min-width:0;text-align:left}.be-calendar button{font:inherit;color:#414f5b;cursor:pointer;background:white;border:1px solid #cbdde5;padding:10px 14px;min-height:44px}.be-calendar-display{border-radius:9px 0 0 9px!important;font-weight:600!important}.be-calendar-toggle{border-radius:0 9px 9px 0!important}.be-calendar-panel{position:fixed;z-index:2147483000;width:300px;max-width:calc(100vw - 24px);background:white;color:#414f5b;border:1px solid #d6e1e7;border-radius:8px;box-shadow:0 8px 28px #102d3a40;padding:8px}.be-calendar-nav{display:grid;grid-template-columns:38px 1fr 38px;gap:4px}.be-calendar-panel button{border:0;border-radius:5px;padding:7px;min-height:36px}.be-calendar-panel button:hover,.be-calendar-panel button:focus-visible{background:#e5f3fc;outline:2px solid #008bbb}.be-calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.be-calendar-grid.months,.be-calendar-grid.years{grid-template-columns:repeat(4,1fr);gap:8px}.be-calendar-grid.months button,.be-calendar-grid.years button{min-height:64px}.be-calendar-weekday{padding:7px 0;font-weight:600}.be-calendar-panel button.selected{background:linear-gradient(#0099bf,#0647c9);color:white}.be-calendar-panel button.current:not(.selected){background:#fff0a0}.be-calendar-panel button.outside{color:#a0a0a0}.be-calendar-footer{display:flex;justify-content:space-between;margin-top:7px;border-top:1px solid #e4ebef}.be-calendar-panel[hidden]{display:none!important}';
  document.head.append(style);
- function enhance(){
- document.querySelectorAll('.date-control,.thai-date-controls,.local-date-picker').forEach(group=>{
+ function enhance(root=document){
+ [...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)].forEach(group=>{
   if(group.dataset.calendarEnhanced)return;
   const selects=[...group.querySelectorAll('select')];if(selects.length!==3)return;
   group.dataset.calendarEnhanced='true';group.style.display='none';
@@ -51,7 +60,7 @@
   const toggle=document.createElement('button');toggle.type='button';toggle.className='be-calendar-toggle';toggle.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2m-8 3h2"/></svg>';toggle.setAttribute('aria-label','เปิดปฏิทิน');
   const panel=document.createElement('span');panel.className='be-calendar-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label','ปฏิทิน พ.ศ.');
   wrapper.append(display,toggle,panel);group.after(wrapper);
-  let mode='day',view=today(),lastBacking;
+  let mode='day',view=today(),lastBacking,lastDisplay;
   const backing=group.previousElementSibling?.matches('input')?group.previousElementSibling:null;
   const selected=()=>({d:+selects[0].value,m:+selects[1].value,y:+selects[2].value});
   function refresh(){
@@ -61,7 +70,8 @@
     else if(!lastBacking)selects.forEach(s=>s.value='');
    }
    const v=selected(),date=v.d&&v.m&&v.y?new Date(Date.UTC(v.y-543,v.m-1,v.d)):null;
-   display.textContent=date?v.d+' '+months[v.m-1]+' '+v.y:'เลือกวันที่';
+   const displayKey=[v.d,v.m,v.y].join('/');
+   if(displayKey!==lastDisplay){lastDisplay=displayKey;display.textContent=date?v.d+' '+months[v.m-1]+' '+v.y:'เลือกวันที่';}
    display.disabled=toggle.disabled=selects.some(s=>s.disabled);
    if(!group.isConnected)wrapper.remove();
   }
@@ -93,11 +103,18 @@
    const rect=wrapper.getBoundingClientRect();panel.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-312))+'px';panel.style.top=Math.max(8,Math.min(rect.bottom+4,window.innerHeight-390))+'px';display.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');}
   display.onclick=toggle.onclick=()=>panel.hidden?open():close();
   wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();display.focus();}});
-  document.addEventListener('click',e=>{if(!e.composedPath().includes(wrapper))close();});
-  selects.forEach(s=>s.addEventListener('change',refresh));new MutationObserver(refresh).observe(group,{attributes:true,subtree:true,attributeFilter:['disabled']});
-  const timer=setInterval(()=>{if(!group.isConnected){clearInterval(timer);wrapper.remove();return;}refresh();},400);
+  const outsideClick=e=>{if(!e.composedPath().includes(wrapper))close();};document.addEventListener('click',outsideClick);
+  const disabledObserver=new MutationObserver(refresh);selects.forEach(s=>s.addEventListener('change',refresh));disabledObserver.observe(group,{attributes:true,subtree:true,attributeFilter:['disabled']});
+  const timer=setInterval(()=>{if(!group.isConnected){clearInterval(timer);disabledObserver.disconnect();document.removeEventListener('click',outsideClick);wrapper.remove();return;}refresh();},400);
   refresh();
  });
  }
- new MutationObserver(enhance).observe(document.documentElement,{childList:true,subtree:true});enhance();
+ new MutationObserver(records=>{
+  for(const record of records){
+   const group=record.target.nodeType===1?record.target.closest(selector):record.target.parentElement?.closest(selector);
+   if(group&&!group.dataset.calendarEnhanced)pending.add(group);
+   for(const node of record.addedNodes)if(node.nodeType===1&&(node.matches(selector)||node.querySelector(selector)))pending.add(node);
+  }
+  if(pending.size&&!queued){queued=true;queueMicrotask(()=>{queued=false;for(const root of pending)if(root.isConnected)enhance(root);pending.clear();});}
+ }).observe(document.documentElement,{childList:true,subtree:true});enhance();
 })();

@@ -1,4 +1,4 @@
-import {createWebBoard} from './webboard.js?v=20261120-access-policy';
+import {createWebBoard} from './webboard.js?v=20261130-audit';
 const source=window.opener;
 function session(){
  try{

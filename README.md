@@ -1,36 +1,58 @@
-# GRID CARE
+# CROD GRID CARE
 
-เว็บติดตามอุปกรณ์ชำรุดภาษาไทย: https://radomboonbank.github.io/equipment-maintenance-tracker/
+เว็บติดตามอุปกรณ์ชำรุด เหตุการณ์ระบบไฟฟ้า งานก่อสร้าง และรายชื่อ Standby:
+https://radomboonbank.github.io/equipment-maintenance-tracker/
 
-## บัญชีและสิทธิ์
-- หน้าแรกกรอก username/password หรือเลือกผู้ชมทั่วไป
-- Admin สร้าง แก้ไข และลบรายการได้; editor สร้างและแก้ไขได้; ผู้ชมอ่านได้อย่างเดียว
-- Firebase Authentication เก็บ credential ส่วนบัญชีและ role อยู่ใน collection `DatabaseLogin/{Firebase Auth UID}` ใน Firestore default database โครงการ `equipment-maintenance-tr-fdae3`
-- Profile มี `username` (ตัวพิมพ์เล็ก), `role` (`admin` หรือ `editor`) สร้างผ่าน Firebase console เท่านั้น ผู้ใช้ยกระดับสิทธิ์ตนเองไม่ได้
-- Username แมปเป็น `<username>@equipment-maintenance-tr-fdae3.firebaseapp.com` สำหรับ Firebase Auth เท่านั้น ไม่ใช่อีเมลรับข้อความ
-- Credential protocol v1: SHA-256 UTF-8 ของ `GRID-CARE:v1:<username>:<password>` ส่งเข้า Firebase Email/Password Auth เพื่อรองรับ PIN เดิมที่สั้นกว่า 6 ตัว ไม่มีรหัสผ่านหรือ hash อยู่ใน Firestore/ซอร์สโค้ด วิธีนี้ไม่ได้เพิ่มความยากในการเดา PIN สั้น หากเปลี่ยนรหัสผ่านต้องใช้ protocol เดียวกัน
-- ต้องเปิด Email/Password provider ก่อนสร้างบัญชี ไม่มี public signup UI; ผู้สมัครผ่าน API เองไม่ได้รับสิทธิ์เขียนเพราะไม่มี DatabaseLogin profile
-- Rules อนุญาตให้อ่านเอกสาร equipment สาธารณะตามโหมดผู้ชม รวมข้อมูลติดตามและข้อมูลติดต่อ บัญชีอ่านได้เฉพาะของตน
-- เข้าสู่ระบบแล้วโหลดข้อมูล realtime อัตโนมัติ ไม่เก็บรหัสผ่านใน localStorage เปิดหน้าใหม่ต้องเข้าสู่ระบบใหม่
+## บัญชีและข้อมูล
 
-## ข้อมูล
-- 100 รายการเดิมและ 9 หมายเหตุเก็บใน Firebase; ห้ามอัปโหลดไฟล์ข้อมูลหรือสำรองเข้า repo
-- วันเวลาที่แสดงใช้ พ.ศ. / Asia/Bangkok วันที่ภายในเก็บ ISO ค.ศ. เพื่อคำนวณอย่างถูกต้อง
-- รหัสใหม่ `DDMMBBBB_HHmmssSSS` (BBBB = ปี พ.ศ., SSS = มิลลิวินาที) เกิดตอนบันทึก รหัสเดิมคงไว้เพราะไม่มีเวลาสร้างเดิมที่ยืนยันได้
-- เลือกวัน/เดือน/ปี พ.ศ. และใช้ native time picker
-- `followups` มี 3 รายการ: date,time,informant,mobile,details,follower; ข้อความ tracking เดิมยังเก็บไว้ให้อ่าน
-- Transaction + revision ป้องกันเขียนทับข้อมูลที่เปลี่ยนโดยผู้ใช้อื่น
-- ลบถาวรได้เฉพาะ Admin มีคำยืนยันใน UI ควรสำรองผ่าน Firebase ก่อนลบ
-- ไม่มีคำสั่งนำเข้า/ส่งออกในแอป
+- Firebase project: `equipment-maintenance-tr-fdae3` ใช้ Firebase Authentication และ Firestore `(default)`
+- บัญชีและสิทธิ์อยู่ใน `DatabaseLogin/{Firebase Auth UID}`; Firestore rules เป็นผู้บังคับสิทธิ์จริง การซ่อนปุ่มในเว็บไม่ทดแทน rules
+- Super Admin และ King Admin จัดการข้อมูลตามสิทธิ์ใน rules; ผู้มีหน้าที่ `cac term` เพิ่มข้อมูลได้ ผู้ชมอ่านได้ตามข้อกำหนดของแต่ละ collection
+- การจัดการสมาชิกใช้ Apps Script และ `memberVersion` ตรวจการแก้ไขชนกัน โดยไม่มีรหัสผ่านอยู่ในเอกสาร Firestore
+- Username ใช้ `<username>@equipment-maintenance-tr-fdae3.firebaseapp.com` สำหรับ Firebase Auth; credential protocol v1 คือ SHA-256 UTF-8 ของ `GRID-CARE:v1:<username>:<password>`
+- วันที่ภายในเก็บ ISO ค.ศ. ส่วนหน้าจอใช้ พ.ศ. และเขตเวลา `Asia/Bangkok`
+- ห้ามเพิ่มข้อมูลนำเข้า ข้อมูลสำรอง รายชื่อจริง รหัสผ่าน หรือ service-account key เข้า Git
 
-## พัฒนาและเผยแพร่
-รัน `python -m http.server 8080` จากโฟลเดอร์นี้ แล้วเปิด http://localhost:8080 (ต้องออนไลน์สำหรับ Firebase)
-GitHub Actions เผยแพร่เฉพาะ index.html, styles.css, app.js, utils.js, firebase-config.js
-เผยแพร่ firestore.rules ผ่าน Firebase console พร้อมตั้ง DatabaseLogin profiles ก่อนใช้งาน
+## การบันทึกและการแก้ไขพร้อมกัน
 
-เอกสาร: https://firebase.google.com/docs/reference/rest/auth และ https://firebase.google.com/docs/firestore/solutions/role-based-access
+รายการที่แก้ไขมี `revision` ของข้อมูลที่เปิดฟอร์มไว้ การบันทึกใช้ Firestore transaction ตรวจรุ่นก่อนเขียน เมื่อคนอื่นแก้ไขหรือลบไปแล้วต้องเปิดรายการใหม่ก่อนบันทึก ห้ามแก้ปัญหา conflict ด้วยการดึง revision ล่าสุดมาเขียนทับข้อมูลเก่าอัตโนมัติ
 
-## ปิดงานและ Telegram
-ส่วนปิดงานเก็บ closure: date,time,reporter,mobile,details,follower กรอกครบแล้วบันทึกเปลี่ยนสถานะเป็น resolved อัตโนมัติ ผู้ชมอ่านอย่างเดียว ประวัติเดิมคงอยู่
-หากต้องการเปิดงานใหม่ ให้ล้างข้อมูลปิดงานทุกช่องและเลือกสถานะที่ยังไม่ปิดก่อนบันทึก
-Telegram ใช้ Google Apps Script Web App ส่งครั้งเดียวหลังผู้ใช้กดบันทึกสำเร็จ ไม่มี timer ไม่มีการส่งเมื่อเปิดหน้า และไม่มี retry อัตโนมัติ เก็บ snapshot เพื่อป้องกันส่งซ้ำและแสดงผลส่งแยกจากผลบันทึก ดู TELEGRAM-SETUP.md สำหรับการตั้งค่าและรายละเอียดโควตาฟรี
+การนำเข้ารายชื่อ Standby ใช้ `standby-store.js` บันทึกข้อมูลที่มีอยู่แล้วพร้อมกันทั้งชุด ไม่เกิน 400 รายการต่อครั้ง และเก็บใบรับรายการนำเข้าใน transaction เดียวกัน หากข้อมูลแม้แต่รายการเดียวเปลี่ยนไป จะยกเลิกทั้งชุด ผู้ใช้ต้องโหลดข้อมูลล่าสุดก่อนนำเข้าใหม่ การเปิดหน้าเว็บไม่เติมรายชื่อจาก seed เดิมลง Firebase อัตโนมัติ
+
+การบันทึกอุปกรณ์สำเร็จได้โดยไม่ต้องอ่านการตั้งค่าหรือสร้างคิว Telegram การแจ้งเตือนทำภายหลังและรายงานผลแยกกัน ข้อมูลปิดงานเดิมยังเก็บไว้ แต่ไม่มีเงื่อนไขบังคับกรอกปิดงานในฟอร์มอุปกรณ์
+
+เว็บบอร์ดตรวจ revision ก่อนลบกระทู้และลบเอกสารกระทู้ก่อนล้างคำตอบ Rules ต้องห้ามเพิ่มคำตอบเมื่อไม่มีกระทู้แม่ เพื่อปิดช่องว่างระหว่างการลบ หากล้างคำตอบไม่ครบ ระบบแจ้งให้ผู้ดูแลตรวจสอบเอกสารคำตอบที่ค้างอยู่
+
+## พัฒนาและตรวจสอบ
+
+ใช้ Node.js 22 ขึ้นไป ไม่ต้องติดตั้ง npm package สำหรับชุดตรวจสอบนี้:
+
+```sh
+node scripts/check.cjs
+```
+
+คำสั่งนี้ตรวจ syntax ของ JavaScript และ Apps Script ทุกไฟล์ แล้วรันไฟล์ `*.test.cjs` ทั้งหมด รวมการป้องกันข้อมูลเก่าทับข้อมูลใหม่ การเปลี่ยนบัญชีระหว่างบันทึก การลบเว็บบอร์ด การแยกผล Telegram การจัดการสมาชิก session และข้อมูลสำรอง ชุดทดสอบใช้บริการจำลอง จึงไม่อ่านหรือเขียน Firebase จริง
+
+เปิดเว็บในเครื่องได้ด้วย:
+
+```sh
+python -m http.server 8080
+```
+
+เปิด `http://localhost:8080` และเชื่อมต่ออินเทอร์เน็ตเมื่อต้องใช้งาน Firebase จริง
+
+## เผยแพร่
+
+`.github/workflows/pages.yml` ทำงานเมื่อ push เข้า `main` หรือสั่ง `workflow_dispatch` โดยตรวจ syntax และ tests ก่อนสร้าง Pages artifact เผยแพร่เฉพาะไฟล์ในรายการ `cp` ของ workflow หากเพิ่มไฟล์ที่เว็บต้องโหลด ต้องเพิ่มในรายการนั้นด้วย
+
+GitHub Pages เผยแพร่เฉพาะส่วนเว็บ **ไม่เผยแพร่ Firestore rules หรือ Apps Script** การเปลี่ยนไฟล์ใน repository จึงยังไม่ยืนยันว่า rules หรือ Web App ที่ใช้งานจริงเปลี่ยนแล้ว
+
+หลังตรวจสอบและเข้าสู่ระบบ Firebase CLI ด้วยโครงการที่ถูกต้อง เผยแพร่ rules แยกด้วย:
+
+```sh
+firebase deploy --only firestore:rules --project equipment-maintenance-tr-fdae3
+```
+
+ก่อนสรุปว่า protections ใช้งานจริง ต้องตรวจ rules ที่เผยแพร่และทดสอบผู้ใช้สองบัญชีแก้รายการเดียวกัน รวมถึง save ชนกับ upload โดยใช้ข้อมูลทดสอบที่ระบุชัดเจน ชุดทดสอบจำลองไม่ทดแทนการทดสอบ Firestore Rules Emulator หรือการตรวจ deployment จริง
+
+Apps Script อยู่ใน `apps-script/` ต้องเผยแพร่ Web App แยกจาก Pages รายละเอียด Telegram อยู่ใน `TELEGRAM-SETUP.md` ให้ตรวจสถานะ deployment ปัจจุบันจากบริการจริง ไม่ใช้วันที่ในเอกสารเป็นหลักฐาน

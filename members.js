@@ -1,7 +1,7 @@
 import {mountRecordHistory} from './record-history.js?v=20261114-record-history';
 import {setupMemberBackup} from './member-backup.js?v=20261107';
 import {editIconHtml} from './edit-icons.js?v=20261115-dashboard-actions';
-import {setupTelegramControl} from './telegram-settings.js?v=20261107-backup';
+import {setupTelegramControl} from './telegram-settings.js?v=20261130-audit';
 import {credential} from './utils.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duties={'king admin':'จัดการระบบทั้งหมด ไม่ออกจากระบบอัตโนมัติ และเปิด/ปิด Telegram','super admin':'เพิ่ม / แก้ไข / ลบ และจัดการสมาชิก','cac term':'เพิ่มอย่างเดียว','user':'ดูอย่างเดียว'};

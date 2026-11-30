@@ -56,7 +56,8 @@ export async function backfillEventPrimary({cloud,user,role,duty,displayName,use
  for(const name of ['equipment','AbnormalAlarm','ConstructionProjects']){
   const snapshot=await cloud.getDocs(cloud.collection(cloud.db,name));
   for(const item of snapshot.docs){
-   if(item.id==='_schema')continue;
+   const initial=item.data(),initialBody=name==='equipment'?initial:initial.data;
+   if(item.id==='_schema'||!initialBody||typeof initialBody!=='object'||initialBody.eventPrimary)continue;
    const changed=await cloud.runTransaction(cloud.db,async tx=>{
     const snap=await tx.get(item.ref);if(!snap.exists())return false;const r=snap.data();
     const body=name==='equipment'?r:r.data;if(!body||typeof body!=='object')return false;
@@ -68,5 +69,5 @@ export async function backfillEventPrimary({cloud,user,role,duty,displayName,use
    if(changed){saved++;const check=await cloud.getDocFromServer(item.ref);const r=check.data();if(!(name==='equipment'?r:r.data)?.eventPrimary)throw Error('ยืนยันประเภทเหตุการณ์ไม่ได้: '+name+'/'+item.id);verified++;}
   }
  }
- report(`ปรับประเภทเหตุการณ์หลักใน Firebase แล้ว ${verified} รายการ`);return {saved,verified};
+ if(verified)report(`ปรับประเภทเหตุการณ์หลักใน Firebase แล้ว ${verified} รายการ`);return {saved,verified};
 }

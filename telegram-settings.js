@@ -1,7 +1,8 @@
 // Equipment storage is independent of notification settings and delivery.
-export async function saveEquipmentWithTelegram(cloud,ref,original,next,encode,user){
+export async function saveEquipmentWithTelegram(cloud,ref,original,next,encode,user,assertAccess){
  await cloud.runTransaction(cloud.db,async transaction=>{
   const snapshot=await transaction.get(ref);
+  assertAccess?.(user.uid);
   if(original&&(!snapshot.exists()||snapshot.data().revision!==original.revision))throw Error('ข้อมูลเปลี่ยนแปลงแล้ว กรุณาปิดและเปิดรายการใหม่');
   if(!original&&snapshot.exists())throw Error('รหัสซ้ำ กรุณาบันทึกอีกครั้ง');
   transaction.set(ref,encode(next));

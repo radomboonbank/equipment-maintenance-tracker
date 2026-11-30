@@ -15,3 +15,18 @@ export function mergedEquipment(record={}) {
  if(!off||equipment===off||equipment.split('\n').some(line=>line.trim()===off))return equipment||off;
  return [equipment,off].filter(Boolean).join('\n');
 }
+
+// Capture one form submission before any asynchronous transaction or retry.
+export function copyRecordData(data){
+ if(!data||Array.isArray(data)||typeof data!=='object')throw Error('รูปแบบข้อมูลไม่ถูกต้อง');
+ const json=JSON.stringify(data);
+ if(typeof json!=='string'||Object.keys(data).length>400||json.length>150000)throw Error('ข้อมูลมากเกินไป กรุณาแยกบันทึก');
+ const snapshot=JSON.parse(json);
+ if(!snapshot||Array.isArray(snapshot)||typeof snapshot!=='object')throw Error('รูปแบบข้อมูลไม่ถูกต้อง');
+ return snapshot;
+}
+
+export function sameRecordData(a,b){
+ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+ return JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+}

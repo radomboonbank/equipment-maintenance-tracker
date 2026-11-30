@@ -27,7 +27,7 @@
 <fieldset class="construction-section"><legend>แหล่งข้อมูล</legend><div class="construction-grid"><label>รอบรายงาน / วันที่ข้อมูล (พ.ศ.)<input name="reportPeriod"></label><label>ไฟล์ต้นฉบับและจุดอ้างอิง<input name="source"></label></div></fieldset>`;
  function openWorkDraft(kind,record=null,existingTab=null){
   const [title,choices]=groups[kind];
-  let savedId=record?.id||null,pending=false;const online=kind==='construction';
+  let savedId=record?.id||crypto.randomUUID(),pending=false;const online=kind==='construction';
   const tab=online?(existingTab||window.open('','_blank')):null;
   if(online&&!tab){window.alert('กรุณาอนุญาตให้เปิดแท็บใหม่เพื่อกรอกข้อมูลงานก่อสร้าง');return;}
   const doc=tab?tab.document:document;
@@ -83,7 +83,7 @@
     data.stationMode=data.stationTo.trim()?'line':'single';
     data.stationFrom=data.stationMode==='line'?data.station:'';
     if(!window.GRID_CONSTRUCTION_STORE)throw Error('กรุณาตรวจการเชื่อมต่อและเข้าสู่ระบบในแท็บหลัก');
-    savedId=await window.GRID_CONSTRUCTION_STORE.save(data,savedId,record?.revision);const category=e.target.elements.namedItem('category').value||'อื่น ๆ / ยังไม่ระบุ';closeForm();const notice=document.createElement('div');notice.setAttribute('role','status');notice.textContent='บันทึกข้อมูลใน Firebase แล้ว · หมวด '+category;notice.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:10000;background:#087f85;color:white;padding:16px 24px;border-radius:12px;max-width:90vw';document.body.append(notice);setTimeout(()=>notice.remove(),8000);}catch(error){message.textContent='บันทึกไม่สำเร็จ: '+(error.code==='permission-denied'?'บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูล':error.message)+' (ข้อมูลยังอยู่ในฟอร์ม)';}finally{pending=false;button.disabled=false}return;}
+    savedId=await window.GRID_CONSTRUCTION_STORE.save(data,savedId,record?.revision??0);const category=e.target.elements.namedItem('category').value||'อื่น ๆ / ยังไม่ระบุ';closeForm();const notice=document.createElement('div');notice.setAttribute('role','status');notice.textContent='บันทึกข้อมูลใน Firebase แล้ว · หมวด '+category;notice.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:10000;background:#087f85;color:white;padding:16px 24px;border-radius:12px;max-width:90vw';document.body.append(notice);setTimeout(()=>notice.remove(),8000);}catch(error){message.textContent='บันทึกไม่สำเร็จ: '+(error.code==='permission-denied'?'บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูล':error.message)+' (ข้อมูลยังอยู่ในฟอร์ม)';}finally{pending=false;button.disabled=false}return;}
    try{const key='crod-local-work-drafts-v1',drafts=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(drafts))throw Error();drafts.push({...Object.fromEntries(new FormData(e.target)),kind,createdAt:new Date().toISOString()});localStorage.setItem(key,JSON.stringify(drafts));message.textContent='เก็บฉบับร่างในเครื่องแล้ว';e.target.reset()}catch{message.textContent='บันทึกไม่ได้ กรุณาคัดลอกข้อมูลไว้ก่อนปิดหน้าต่าง'}
   };if(tab)tab.focus();else dialog.showModal();
  }

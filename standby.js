@@ -7,8 +7,8 @@ const storedGroupIndex=(key,record={})=>Number.isInteger(record.groupIndex)&&rec
 const parseStoredGroup=value=>{const text=String(value||'').replace(/[.\s-]/g,'');return text==='กบหกส'?5:groups.findIndex(g=>g.replace(/[.\s-]/g,'')===text)};
 const channel=new BroadcastChannel('grid-standby-v1'),client=crypto.randomUUID(),pending=new Map();
 const overrides=new Map();
-let directoryClient=null,editorLoadVersion=0;
-let group='ทั้งหมด',mayEdit=false,mayCreate=false,mayUpload=false,server='',ready=false,editing=null,saving=false,importing=false,importAttempted=false;
+let directoryClient=null,directoryStop=null,editorLoadVersion=0,accessRequest=null;
+let group='ทั้งหมด',mayEdit=false,mayCreate=false,mayUpload=false,server='',ready=false,editing=null,saving=false,importing=false;
 const $=id=>document.getElementById(id),search=$('standby-search'),body=$('standby-rows');
 let buttons=[];
 const dialog=$('standby-editor'),form=$('standby-edit-form');
@@ -20,9 +20,9 @@ let sortColumn=0,sortDirection=1;
 const visibleFields=[1,2,3,4,5,6];
 const displayName=value=>value.replace(/^(?:นางสาว|น\.ส\.|นาย|นาง)\s*/,'');
 const normalize=v=>v.toLocaleLowerCase('th').replace(/[\s-]/g,'');
-function request(action,payload,timeout=5000) {
+function request(action,payload,timeout=5000,id=crypto.randomUUID()) {
  return new Promise((resolve,reject)=>{
-  const id=crypto.randomUUID(),timer=setTimeout(()=>{pending.delete(id);reject(Error('กรุณาเปิดแท็บหลักและเข้าสู่ระบบด้วย King Admin หรือ Super Admin'));},timeout);
+  const timer=setTimeout(()=>{pending.delete(id);const error=Error(action==='session'?'กรุณาเปิดแท็บหลักและเข้าสู่ระบบด้วย King Admin หรือ Super Admin':'ยังไม่ได้รับผลยืนยันการบันทึก กรุณาตรวจรายการล่าสุดก่อนลองอีกครั้ง');error.code='response-timeout';reject(error);},timeout);
   pending.set(id,{resolve,reject,timer,action,server:action==='session'?'':server});
   channel.postMessage({kind:'request',client,id,action,payload,server:action==='session'?'':server});
  });
@@ -35,33 +35,26 @@ channel.onmessage=({data:m})=>{
  clearTimeout(p.timer);pending.delete(m.id);
  if(m.error)p.reject(Error(m.error));else{if(p.action==='session')server=m.server;p.resolve(m.result);}
 };
-async function refreshAccess(){
- try{const r=await request('session');mayEdit=!!r.canEdit;mayCreate=!!r.canCreate;mayUpload=r.canUpload===true;}catch{mayEdit=false;mayCreate=false;mayUpload=false;server='';}
- if(!mayEdit&&dialog.open&&!saving)dialog.close();
- render();
- void ensureImported();
- void assignRequestedWorkGroups();
+function refreshAccess(){
+ if(accessRequest)return accessRequest;
+ accessRequest=(async()=>{
+  const previous=[mayEdit,mayCreate,mayUpload].join('|');
+  try{const r=await request('session');mayEdit=!!r.canEdit;mayCreate=!!r.canCreate;mayUpload=r.canUpload===true&&r.atomicUpload===true;}catch{mayEdit=false;mayCreate=false;mayUpload=false;server='';}
+  if(!mayEdit&&dialog.open&&!saving)dialog.close();
+  if(previous!==[mayEdit,mayCreate,mayUpload].join('|'))render();
+ })().finally(()=>{accessRequest=null;});
+ return accessRequest;
 }
-let assigningWorkGroups=false;
-async function assignRequestedWorkGroups(){
- if(new URLSearchParams(location.search).get('assignWorkGroups')!=='20261113'||!mayEdit||!ready||importing||assigningWorkGroups)return;
- assigningWorkGroups=true;importing=true;
- let saved=0;
- try{
-  const updates=[...overrides.entries()].map(([key,entry])=>({
-   key,...entry,
-   target: String(entry.row[5]||'').includes('สฟ.')?'Operatorสฟ.':affiliationBucket(entry.row[4])==='ผู้บริหาร อปก'?'ผู้บริหาร':''
-  })).filter(entry=>entry.target&&entry.workGroup!==entry.target);
-  for(const entry of updates){
-   $('standby-status').textContent='กำลังบันทึกกลุ่มงานใน Firebase '+saved+' / '+updates.length+' รายการ';
-   await request('save',{key:entry.key,row:entry.row,revision:entry.revision,workGroup:entry.target},30000);
-   saved++;
-  }
-  const url=new URL(location.href);url.searchParams.delete('assignWorkGroups');history.replaceState(null,'',url);
-  $('standby-status').textContent='ปรับปรุงกลุ่มงานใน Firebase สำเร็จ '+saved+' รายการ';
- }catch(error){
-  $('standby-status').textContent='ปรับปรุงกลุ่มงานแล้ว '+saved+' รายการ · '+error.message+' · รีเฟรชเพื่อลองต่อ';
- }finally{importing=false;render();}
+async function uploadRecords(records){
+ if(!records.length)return 0;
+ const access=await request('session');
+ if(!access.canUpload||!access.atomicUpload)throw Error('เปิดแท็บหลักรุ่นล่าสุดและเข้าสู่ระบบด้วย King Admin เพื่ออัปโหลดแบบครบชุด');
+ $('standby-status').textContent='กำลังตรวจรุ่นข้อมูลและบันทึกพร้อมกัน '+records.length+' รายการ…';
+ const payload={records:structuredClone(records),operationId:crypto.randomUUID()};
+ let result;
+ try{result=await request('uploadBatch',payload,45000);}
+ catch(error){if(error.code!=='response-timeout')throw error;result=await request('uploadBatch',payload,45000);}
+ return result.count;
 }
 const executivePositionOrder=['อปก.','ช.อปก-1.','ช.อปก-2.','กคก-ส.','กถก-ส.','กสก-ส.'];
 const positionKey=value=>String(value||'').replace(/[\s.]/g,'');
@@ -139,33 +132,6 @@ async function resolveAffiliationConflict(record,decision){
   $('standby-status').textContent='บันทึกสังกัดที่เลือกแล้ว · '+displayName(record.row[2]);
  }catch(error){$('standby-status').textContent=error.message||'บันทึกไม่สำเร็จ';}
  finally{conflictBusy=false;render();}
-}
-async function ensureImported(){
- if(!mayEdit||!ready||importing||importAttempted)return;
- importAttempted=true;importing=true;
- try{
-  const {seedGroups}=await import('./standby-seed.js?v=20261110-gbhk');
-  const missing=seedGroups.flatMap((rows,i)=>rows.map((row,index)=>({key:'g'+i+'-'+index,row}))).filter(e=>!overrides.has(e.key));
-  if(!missing.length)return;
-  let completed=0;
-  for(let i=0;i<missing.length;i+=4){
-   $('standby-status').textContent='กำลังนำเข้ารายชื่อไป Firebase '+completed+' / '+missing.length+' รายการ';
-   await Promise.all(missing.slice(i,i+4).map(async entry=>{
-    if(overrides.has(entry.key)){completed++;return;}
-    try{
-     const saved=await request('save',{...entry,revision:0},30000);
-     if(!saved.deleted)overrides.set(entry.key,{row:entry.row,revision:saved.revision});completed++;
-    }catch(error){
-     if(!overrides.has(entry.key))throw error;
-     completed++;
-    }
-   }));
-  }
-  $('standby-status').textContent='';
-  render();
- }catch(error){
-  $('standby-status').textContent='นำเข้ายังไม่ครบ: '+error.message+' · เปิดหน้านี้ใหม่เพื่อลองต่อจากรายการที่เหลือ';
- }finally{importing=false;render();}
 }
 function render(){
  renderAffiliationFilters();$('standby-conflict-review').hidden=true;
@@ -353,10 +319,7 @@ $('sync-web').addEventListener('click',async()=>{
   if(!response.ok)throw Error(directory.error||'ตัวช่วยอ่านข้อมูลไม่สำเร็จ');
   if(!ready||!(await request('session')).canUpload)throw Error('กรุณาตรวจการเชื่อมต่อ Firebase และสิทธิ์ King Admin');
   const {changes,matched}=planWebSync(directory,overrides);
-  for(const record of changes){
-   status.textContent='อ่านครบ '+directory.pages+' หน้า · กำลังบันทึก '+(saved+1)+' / '+changes.length;
-   await request('upload',record,30000);saved++;
-  }
+  saved=await uploadRecords(changes);
   status.textContent='ซิงก์สมบูรณ์ · อ่าน '+directory.pages+' หน้า '+directory.total+' รายชื่อ · รหัสตรงกัน '+matched+' · บันทึก '+saved+' รายการ';
  }catch(error){status.textContent='ซิงก์ไม่สำเร็จ · Firebase ยืนยันแล้ว '+saved+' รายการ · '+error.message;}
  finally{importing=false;render();}
@@ -393,16 +356,16 @@ txtInput.onchange=async()=>{
    entries.set(id,{name,position,department});i+=2;
   }
   if(!entries.size)throw Error('ไม่พบรหัสพนักงานในวงเล็บ');
-  const matched=new Set();
+  const matched=new Set(),changes=[];
   for(const [key,{row,revision}] of Array.from(overrides)){
    const id=row[1].trim(),entry=entries.get(id);
    if(!entry)continue;
    matched.add(id);
    if(row[2]===entry.name&&row[3]===entry.position&&row[4]===entry.department)continue;
    const next=[...row];next[2]=entry.name;next[3]=entry.position;next[4]=entry.department;
-   status.textContent='กำลังบันทึกรหัส '+id;
-   await request('upload',{key,row:next,revision},30000);saved++;
+   changes.push({key,row:next,revision});
   }
+  saved=await uploadRecords(changes);
   status.textContent='พบรหัสตรงกัน '+matched.size+' · บันทึก '+saved+' รายการ · ไม่พบรหัส '+(entries.size-matched.size);
  }catch(error){status.textContent='บันทึกแล้ว '+saved+' รายการ · '+error.message;}
  finally{importing=false;render();}
@@ -423,13 +386,9 @@ fileInput.addEventListener('change',async()=>{
   const directoryFormat=first[0]?.join('|')==='ชื่อ - สกุล|ตำแหน่ง|สังกัด|หมวด|กลุ่มงาน|รายละเอียด|โทรศัพท์มือถือ';
   const {changes,skipped,ambiguous,notices}=directoryFormat?planDirectoryImport(first):planImport(book,xlsx);
   notice.textContent=notices.join('\n');
-  for(const record of changes){
-   status.textContent='กำลังอัปเดต Firebase '+(saved+1)+' / '+changes.length;
-   await request('upload',record,30000);
-   saved++;
-  }
-  status.textContent=(ambiguous.length?(saved?'อัปเดตได้บางส่วน':'ไม่มีรายการเปลี่ยนแปลง'):'อัปเดตสมบูรณ์')+' · บันทึก '+saved+' รายการ'+(skipped?' · ข้าม '+skipped+' รหัสที่ไม่พบในรายชื่อ':'')+
-   (ambiguous.length?' · ข้ามรหัสที่จับคู่ไม่ได้: '+ambiguous.join(', ')+' · ตรวจคอลัมน์ ลำดับที่ ให้ตรงกับรายชื่อเดิม และใช้ชื่อกลุ่มเป็นชื่อชีตเมื่อมีหลายกลุ่ม':'');
+  if(ambiguous.length)throw Error('ยังไม่นำเข้า: พบรายการจับคู่ไม่ชัดเจน '+ambiguous.join(', ')+' กรุณาตรวจลำดับที่และชื่อชีต');
+  saved=await uploadRecords(changes);
+  status.textContent='อัปเดตสมบูรณ์ · บันทึก '+saved+' รายการ'+(skipped?' · ข้าม '+skipped+' รหัสที่ไม่พบในรายชื่อ':'');
  }catch(error){
   status.textContent='อัปเดตไม่สำเร็จ · Firebase ยืนยันแล้ว '+saved+' รายการ · '+error.message;
  }finally{importing=false;render();}
@@ -442,7 +401,7 @@ $('standby-add').onclick=()=>{
  const sourceFont=window.getComputedStyle(document.body),sourceHeading=window.getComputedStyle(document.getElementById('standby-title'));
  tab.document.body.style.fontFamily=sourceFont.fontFamily;tab.document.body.style.fontSize=sourceFont.fontSize;
  const contactHeading=tab.document.querySelector('h1');contactHeading.style.fontFamily=sourceHeading.fontFamily;contactHeading.style.fontSize=sourceHeading.fontSize;contactHeading.style.fontWeight=sourceHeading.fontWeight;
- const f=tab.document.querySelector('form'),message=tab.document.getElementById('message');let working=false;
+ const f=tab.document.querySelector('form'),message=tab.document.getElementById('message');let working=false,createAttempt=null;
  for(const name of ['workGroup','field1','field2','field3','field4','field6','field5'])f.insertBefore(f.elements.namedItem(name).closest('label'),message);
 
  const close=()=>{if(!working)tab.close()};tab.document.getElementById('close').onclick=close;tab.document.getElementById('cancel').onclick=close;
@@ -454,7 +413,9 @@ $('standby-add').onclick=()=>{
   working=true;f.querySelectorAll('button').forEach(b=>b.disabled=true);message.textContent='กำลังบันทึกลง Firebase…';
   try{
    const access=await request('session');if(!access.canCreate)throw Error('บัญชีนี้ไม่มีสิทธิ์เพิ่มเบอร์ติดต่อ');
-   const saved=await request('create',{row,workGroup:String(values.get('workGroup')||'')},30000);
+   const payload={row,workGroup:String(values.get('workGroup')||'')},fingerprint=JSON.stringify(payload);
+   if(!createAttempt||createAttempt.fingerprint!==fingerprint)createAttempt={fingerprint,id:crypto.randomUUID()};
+   const saved=await request('create',payload,30000,createAttempt.id);
    overrides.set(saved.key,saved);render();$('standby-status').textContent='บันทึกเบอร์ติดต่อใน Firebase สำเร็จแล้ว';tab.close();window.focus();
   }catch(error){message.textContent=error.message||'บันทึกไม่สำเร็จ';}
   finally{working=false;if(!tab.closed)f.querySelectorAll('button').forEach(b=>b.disabled=false);}
@@ -636,17 +597,17 @@ sortButtons.forEach(button=>button.addEventListener('click',()=>{
 }));
 render();void refreshAccess();const accessTimer=setInterval(refreshAccess,6000);
 window.addEventListener('focus',()=>void refreshAccess());
-window.addEventListener('pagehide',()=>{clearInterval(accessTimer);channel.close();},{once:true});
+window.addEventListener('pagehide',()=>{clearInterval(accessTimer);directoryStop?.();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('ปิดหน้ารายชื่อแล้ว'));}pending.clear();channel.close();},{once:true});
 async function connect(){
  try{
   const base='https://www.gstatic.com/firebasejs/13.0.0/';
   const [app,f]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-firestore.js')]);
   const instance=app.initializeApp(window.GRID_FIREBASE_CONFIG,'standby-directory'),db=f.getFirestore(instance);
   directoryClient={f,db};
-  f.onSnapshot(f.collection(db,'StandbyContacts'),snapshot=>{
+  directoryStop=f.onSnapshot(f.collection(db,'StandbyContacts'),snapshot=>{
    overrides.clear();
    snapshot.docs.forEach(doc=>{const d=doc.data();if(Array.isArray(d.row)&&d.row.length===7&&d.row.every(v=>typeof v==='string'))overrides.set(doc.id,d);});
-   ready=true;if(!importing&&!overrides.size)$('standby-status').textContent='ยังไม่มีรายชื่อใน Firebase · รอ King Admin หรือ Super Admin เข้าสู่ระบบเพื่อนำเข้าข้อมูล';render();void ensureImported();
+   ready=true;if(!importing&&!overrides.size)$('standby-status').textContent='ยังไม่มีรายชื่อใน Firebase';render();
   },()=>{ready=false;$('standby-status').textContent='โหลดข้อมูลออนไลน์ไม่ได้ กรุณารีเฟรชหน้าอีกครั้ง';render();});
  }catch{ready=false;$('standby-status').textContent='เชื่อมต่อข้อมูลออนไลน์ไม่ได้ กรุณาตรวจอินเทอร์เน็ต';render();}
 }

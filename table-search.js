@@ -13,14 +13,13 @@ export function installTableSearch(win=window){
  @media(max-width:600px){.list-panel>.table-search-bar{padding:0 14px;margin:16px 0}.table-search-bar{gap:10px}.table-search-bar>label{font-size:12px}.table-search-bar>[role=status]{font-size:11px}.table-search-bar>input{font-size:12px;padding:10px 8px!important}}
  @media print{.table-search-bar,.table-search-empty{display:none!important}}
  `;doc.head.append(style);
- const states=new Map();let serial=0,queued=false;
+ const states=new Map(),ignored=new WeakSet(),dirty=new Set(),discovered=new Set();let serial=0,queued=false;
  const norm=value=>String(value||'').normalize('NFC').toLocaleLowerCase('th').trim();
  const setText=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
  function rowsOf(table){return [...table.tBodies].flatMap(body=>[...body.rows]).filter(row=>!(row.cells.length===1&&row.cells[0].colSpan>1&&/ไม่พบ|ไม่มี|ยังโหลด|กำลังโหลด/.test(row.textContent)));}
  function rowText(row){return norm(row.textContent+' '+[...row.querySelectorAll('input,textarea,select')].map(el=>el.tagName==='SELECT'?el.selectedOptions[0]?.textContent:el.value).join(' '));}
  function bind(table){
-  if(table.matches('.followup-table')||table.querySelector('#followups'))return;
-  if(table.querySelector('#standby-rows'))return; // Already has this exact layout and native counts.
+  if(table.matches('.followup-table')||table.querySelector('#followups')||table.querySelector('#standby-rows')){ignored.add(table);return;} // Native layouts already handle these tables.
   const wrap=table.parentElement.matches('.table-wrap,.wrap,.inventory-table-wrap')||table.id==='report-table'?table.parentElement:table;
   const scope=wrap.parentElement;
   const input=table.id==='report-table'?doc.querySelector('#report-search'):scope.querySelector('#search,#member-search,input[type="search"]');
@@ -49,7 +48,8 @@ export function installTableSearch(win=window){
   if(!s.native){
    const query=norm(s.search.value);let matched=0;
    // Keep rowspan groups together, so filtering never breaks a merged-cell table.
-   for(const body of s.table.tBodies){const group=[...body.rows].filter(r=>rows.includes(r));let end=0;
+   const dataRows=new Set(rows);
+   for(const body of s.table.tBodies){const group=[...body.rows].filter(r=>dataRows.has(r));let end=0;
     for(let i=0;i<group.length;i=end){end=i+1;for(let j=i;j<end;j++)for(const cell of group[j].cells)end=Math.min(group.length,Math.max(end,j+(cell.rowSpan||group.length-j)));
      const batch=group.slice(i,end),show=!query||batch.some(row=>rowText(row).includes(query));
      for(const row of batch){if(row.hidden===show)row.hidden=!show;if(show)matched++;}
@@ -61,8 +61,36 @@ export function installTableSearch(win=window){
    setText(s.count,`แสดง ${matched} จาก ${total} รายการ`);
   }
  }
- function refresh(){queued=false;for(const [table,s] of states)if(!table.isConnected){s.bar.remove();s.empty.remove();states.delete(table);}for(const table of doc.querySelectorAll('table'))if(!states.has(table))bind(table);for(const s of states.values())update(s);}
+ function refresh(){
+  queued=false;
+  for(const [table,s] of states)if(!table.isConnected){s.bar.remove();s.empty.remove();states.delete(table);dirty.delete(table);}
+  for(const table of discovered){if(table.isConnected&&!states.has(table)&&!ignored.has(table)){bind(table);dirty.add(table);}}
+  discovered.clear();
+  const pending=[...dirty];dirty.clear();
+  for(const table of pending){const state=states.get(table);if(state&&table.isConnected)update(state);}
+ }
  const queue=()=>{if(!queued){queued=true;win.queueMicrotask(refresh);}};
- new win.MutationObserver(queue).observe(doc.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-search-total','data-search-matched']});
- doc.addEventListener('input',e=>{if(e.target.closest('table'))queue();});doc.addEventListener('change',queue);refresh();
+ const changed=records=>{
+  let relevant=false;
+  for(const record of records){
+   const element=record.target.nodeType===1?record.target:record.target.parentElement;
+   const table=element?.closest('table');
+   if(table&&states.has(table)){dirty.add(table);relevant=true;}
+   for(const node of record.addedNodes||[]){
+    if(node.nodeType!==1)continue;
+    if(node.matches('table')){discovered.add(node);relevant=true;}
+    for(const candidate of node.querySelectorAll('table')){discovered.add(candidate);relevant=true;}
+   }
+   // A parent container may have removed a whole table. Only schedule cleanup
+   // when that happened; unrelated clock, status and dialog changes are ignored.
+   if(!relevant)for(const node of record.removedNodes||[]){
+    if(node.nodeType===1&&(node.matches('table')||node.querySelector('table'))){relevant=true;break;}
+   }
+  }
+  if(relevant)queue();
+ };
+ new win.MutationObserver(changed).observe(doc.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-search-total','data-search-matched']});
+ const changedInput=e=>{const table=e.target.closest('table');if(table&&states.has(table)){dirty.add(table);queue();}};
+ doc.addEventListener('input',changedInput);doc.addEventListener('change',changedInput);
+ for(const table of doc.querySelectorAll('table'))discovered.add(table);refresh();
 }

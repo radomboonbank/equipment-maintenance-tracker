@@ -1,61 +1,86 @@
+import {copyRecordData as copyData,sameRecordData as sameData} from './utils.js?v=20261130-audit';
 // Stores one independently saved alarm section per Firestore document.
+const canModerate=({role,duty})=>role==='admin'&&['super admin','king admin'].includes(duty);
 export function createAlarmStore(getContext){
+ const writer=()=>{
+  const context=getContext();
+  if(!context.cloud||!context.user||!['admin','editor'].includes(context.role))throw Error('กรุณาเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์บันทึก');
+  return {...context,uid:context.user.uid};
+ };
+ const currentWriter=uid=>{
+  const context=writer();
+  if(context.uid!==uid)throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');
+  return context;
+ };
+ const checkHighlight=(current,previous,data)=>{
+  const previousHighlight=previous?.data?.highlight===true;
+  const highlight=typeof data.highlight==='boolean'?data.highlight:previousHighlight;
+  if(highlight!==previousHighlight&&!canModerate(current))throw Error('เฉพาะ Super Admin หรือ King Admin เท่านั้นที่เปลี่ยน highlight ได้');
+  return {...data,highlight,eventPrimary:'Abnormal Alarm'};
+ };
+ const record=(context,section,data,previous)=>({
+  schemaVersion:1,section,type:['','general','bess','winding'][section],data,
+  createdBy:previous?.createdBy||context.uid,createdAt:previous?.createdAt||context.cloud.serverTimestamp(),
+  updatedBy:context.uid,updatedByName:context.displayName||context.username,updatedByUsername:context.username,
+  updatedAt:context.cloud.serverTimestamp(),revision:(previous?.revision||0)+1
+ });
+ // A stable ID makes retrying an acknowledged-late create safe without overwriting edits.
+ const sameCreate=(previous,section,data,uid)=>previous?.section===section&&previous.createdBy===uid&&previous.revision===1&&sameData(previous.data,data);
  return {
-  canHighlight(){const {role,duty}=getContext();return role==='admin'&&['super admin','king admin'].includes(duty)},
-  canDelete(){const {user,role,duty}=getContext();return !!user&&role==='admin'&&['super admin','king admin'].includes(duty)},
+  canHighlight(){return canModerate(getContext())},
+  canDelete(){const context=getContext();return !!context.user&&canModerate(context)},
   async remove(id,revision){
-   const {cloud,user,role,duty}=getContext();
-   if(!cloud||!user||role!=='admin'||!['super admin','king admin'].includes(duty))throw Error('เฉพาะ super admin เท่านั้นที่ลบได้');
+   const context=writer(),{cloud,uid}=context;
+   if(!canModerate(context))throw Error('เฉพาะ super admin เท่านั้นที่ลบได้');
    if(!id||id==='_schema')throw Error('รายการไม่ถูกต้อง');
    const ref=cloud.doc(cloud.db,'AbnormalAlarm',id);
    await cloud.runTransaction(cloud.db,async transaction=>{
     const snapshot=await transaction.get(ref);
+    if(!canModerate(currentWriter(uid)))throw Error('เฉพาะ super admin เท่านั้นที่ลบได้');
     if(!snapshot.exists())throw Error('รายการถูกลบแล้ว');
     if(snapshot.data().revision!==revision)throw Error('ข้อมูลเปลี่ยนแปลงแล้ว กรุณาเปิดรายการใหม่ก่อนลบ');
     transaction.delete(ref);
    });
   },
   async saveMany(section,rows,ids){
-   const {cloud,user,role,duty,username,displayName}=getContext();
-   if(!cloud||!user||!['admin','editor'].includes(role))throw Error('กรุณาเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์บันทึก');
+   const context=writer(),{cloud,uid}=context;
    if(section!==2||!Array.isArray(rows)||!rows.length||rows.length>20||!Array.isArray(ids)||ids.length!==rows.length||new Set(ids).size!==ids.length)throw Error('ชุดเหตุการณ์ไม่ถูกต้อง');
-   rows.forEach(data=>{if(!data||Array.isArray(data)||typeof data!=='object'||Object.keys(data).length>400||JSON.stringify(data).length>150000)throw Error('ข้อมูลเหตุการณ์ไม่ถูกต้อง');});
    if(ids.some(id=>typeof id!=='string'||!/^[A-Za-z0-9-]{1,100}$/.test(id)))throw Error('รหัสเหตุการณ์ไม่ถูกต้อง');
-   const refs=ids.map(id=>cloud.doc(cloud.db,'AbnormalAlarm',id));
+   const values=rows.map(copyData),refs=ids.map(id=>cloud.doc(cloud.db,'AbnormalAlarm',id));
    await cloud.runTransaction(cloud.db,async tx=>{
     const snapshots=await Promise.all(refs.map(ref=>tx.get(ref)));
-    const current=getContext();
-    if(current.user?.uid!==user.uid||!['admin','editor'].includes(current.role))throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');
-    snapshots.forEach((snapshot,i)=>{
+    const current=currentWriter(uid);
+    const changes=snapshots.map((snapshot,i)=>{
      const previous=snapshot.exists()?snapshot.data():null;
-     if(previous&&(previous.section!==section||previous.createdBy!==user.uid))throw Error('รหัสเหตุการณ์ซ้ำ กรุณาเปิด txt2web ใหม่');
-     const previousHighlight=previous?.data?.highlight===true,highlight=rows[i].highlight===true;
-     if(highlight!==previousHighlight&&!(role==='admin'&&['super admin','king admin'].includes(duty)))throw Error('เฉพาะ Super Admin หรือ King Admin เท่านั้นที่เปลี่ยน highlight ได้');
-     tx.set(refs[i],{schemaVersion:1,section,type:'bess',data:{...rows[i],highlight},
-      createdBy:previous?.createdBy||user.uid,createdAt:previous?.createdAt||cloud.serverTimestamp(),
-      updatedBy:user.uid,updatedByName:displayName||username,updatedByUsername:username,
-      updatedAt:cloud.serverTimestamp(),revision:(previous?.revision||0)+1});
+     const data=checkHighlight(current,null,values[i]);
+     if(previous&&!sameCreate(previous,section,data,uid))throw Error('รายการเปลี่ยนแปลงหรือรหัสซ้ำ กรุณาเปิดรายการใหม่ก่อนบันทึก');
+     return previous?null:record(current,section,data,null);
     });
+    changes.forEach((next,i)=>{if(next)tx.set(refs[i],next)});
    });
    return ids;
   },
-  async save(section,data,id){
-   const {cloud,user,role,duty,username,displayName}=getContext();
-   if(!cloud||!user||!['admin','editor'].includes(role))throw Error('กรุณาเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์บันทึก');
-   if(![1,2,3].includes(section)||!data||Array.isArray(data)||typeof data!=='object')throw Error('รูปแบบข้อมูลไม่ถูกต้อง');
-   if(Object.keys(data).length>400||JSON.stringify(data).length>150000)throw Error('ข้อมูลมากเกินไป กรุณาแยกบันทึก');
-   const ref=id?cloud.doc(cloud.db,'AbnormalAlarm',id):cloud.doc(cloud.collection(cloud.db,'AbnormalAlarm'));
+  async save(section,data,id,revision=0){
+   const context=writer(),{cloud,uid}=context;
+   if(![1,2,3].includes(section)||!Number.isInteger(revision)||revision<0)throw Error('รูปแบบข้อมูลไม่ถูกต้อง');
+   if(id!==undefined&&(typeof id!=='string'||!/^[A-Za-z0-9-]{1,100}$/.test(id)))throw Error('รหัสเหตุการณ์ไม่ถูกต้อง');
+   if(revision>0&&!id)throw Error('กรุณาเปิดรายการใหม่ก่อนบันทึก');
+   const values=copyData(data),ref=id?cloud.doc(cloud.db,'AbnormalAlarm',id):cloud.doc(cloud.collection(cloud.db,'AbnormalAlarm'));
    await cloud.runTransaction(cloud.db,async transaction=>{
-    const existing=await transaction.get(ref),previous=existing.exists()?existing.data():null;
-    if(previous&&previous.section!==section)throw Error('ประเภทข้อมูลไม่ตรงกับรายการเดิม');
-    const previousHighlight=previous?.data?.highlight===true;
-    const highlight=typeof data.highlight==='boolean'?data.highlight:previousHighlight;
-    if(highlight!==previousHighlight&&!(role==='admin'&&['super admin','king admin'].includes(duty)))throw Error('เฉพาะ Super Admin หรือ King Admin เท่านั้นที่เปลี่ยน highlight ได้');
-    const next={schemaVersion:1,section,type:['','general','bess','winding'][section],data:{...data,highlight,eventPrimary:"Abnormal Alarm"},
-     createdBy:previous?.createdBy||user.uid,createdAt:previous?.createdAt||cloud.serverTimestamp(),
-     updatedBy:user.uid,updatedByName:displayName||username,updatedByUsername:username,
-     updatedAt:cloud.serverTimestamp(),revision:(previous?.revision||0)+1};
-    transaction.set(ref,next);
+    const snapshot=await transaction.get(ref),previous=snapshot.exists()?snapshot.data():null;
+    const current=currentWriter(uid),nextData=checkHighlight(current,revision>0?previous:null,values);
+    if(revision===0){
+     if(previous){
+      if(sameCreate(previous,section,nextData,uid))return;
+      throw Error('รายการเปลี่ยนแปลงหรือรหัสซ้ำ กรุณาเปิดรายการใหม่ก่อนบันทึก');
+     }
+    }else{
+     if(!previous)throw Error('รายการถูกลบแล้ว กรุณาเปิดรายการใหม่');
+     if(previous.revision!==revision)throw Error('ข้อมูลเปลี่ยนแปลงแล้ว กรุณาเปิดรายการใหม่ก่อนบันทึก');
+     if(!canModerate(current))throw Error('เฉพาะ Super Admin หรือ King Admin เท่านั้นที่แก้ไขได้');
+     if(previous.section!==section)throw Error('ประเภทข้อมูลไม่ตรงกับรายการเดิม');
+    }
+    transaction.set(ref,record(current,section,nextData,previous));
    });
    return ref.id;
   }

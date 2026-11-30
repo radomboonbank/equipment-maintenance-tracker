@@ -1,8 +1,12 @@
 (() => {
+ if(document.__gridTimePicker===document.documentElement)return;
+ document.__gridTimePicker=document.documentElement;
  const bindings=new WeakMap();
+ const selector='input[type="time"],input[data-time-enhanced]',pending=new Set();let queued=false;
  const pad=n=>String(n).padStart(2,'0');
- function enhance(){
-  document.querySelectorAll('input[type="time"]').forEach(input=>{
+ function enhance(root=document){
+  const inputs=[...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)];
+  inputs.filter(input=>input.type==='time').forEach(input=>{
    const original=input.value.slice(0,5);
    const group=document.createElement('span');group.className='time-picker-24';group.setAttribute('role','group');
    const label=input.getAttribute('aria-label')||input.closest('label')?.childNodes[0]?.textContent?.trim()||'เวลา';
@@ -25,11 +29,17 @@
    hour.addEventListener('change',sync);minute.addEventListener('change',sync);
    input.closest('form')?.addEventListener('reset',()=>setTimeout(()=>{hour.value=h||'';minute.value=m||'';sync()},0));
   });
-  document.querySelectorAll('input[data-time-enhanced]').forEach(input=>{
+  inputs.filter(input=>input.dataset.timeEnhanced).forEach(input=>{
    const controls=bindings.get(input);if(!controls)return;
    for(const select of controls){const disabled=input.disabled||input.readOnly;if(select.disabled!==disabled)select.disabled=disabled}
   });
  }
- new MutationObserver(enhance).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','readonly']});
+ new MutationObserver(records=>{
+  for(const record of records){
+   if(record.type==='attributes'&&record.target.matches(selector))pending.add(record.target);
+   for(const node of record.addedNodes||[])if(node.nodeType===1&&(node.matches(selector)||node.querySelector(selector)))pending.add(node);
+  }
+  if(pending.size&&!queued){queued=true;queueMicrotask(()=>{queued=false;for(const root of pending)if(root.isConnected)enhance(root);pending.clear();});}
+ }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','readonly']});
  enhance();
 })();

@@ -23,7 +23,7 @@ export function openRecordEditorTab({dialog,prepare,enhance,title='แก้ไ�
   tab.document.close();tab.opener=null;
   tab.document.body.append(dialog);activeTab=tab;
   enhance?.(tab);
-  for(const file of ['date-pickers.js?v=20261114-no-short-weekday','time-pickers.js?v=20261102-24h','followup-now.js?v=20261104']){const script=tab.document.createElement('script');script.src=new URL(file,win.location.href).href;tab.document.body.append(script);}
+  for(const file of ['date-pickers.js?v=20261130-audit','time-pickers.js?v=20261130-audit','followup-now.js?v=20261104']){const script=tab.document.createElement('script');script.src=new URL(file,win.location.href).href;tab.document.body.append(script);}
   dialog.showModal();dialog.addEventListener('close',restore);
   tab.addEventListener('pagehide',restore,{once:true});win.addEventListener('pagehide',restore,{once:true});
   for(const name of ['pointerdown','keydown','input','scroll'])tab.document.addEventListener(name,event=>{if(event.isTrusted)onActivity();},{capture:true});

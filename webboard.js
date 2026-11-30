@@ -14,6 +14,24 @@ export function boardRowHtml(r){
  const label=r.title+' ('+r.createdByName+')';
  return `<article class="board-row"><time class="board-row-date thai-date-display">${esc(boardRowDate(r.createdAt))}</time><button type="button" class="board-topic" data-board-topic="${esc(r.id)}" title="${esc(label)}"><span class="board-topic-label">${r.hidden?'[ซ่อน] ':''}<span class="board-topic-title">${esc(r.title)}</span> <span class="board-topic-author">(${esc(r.createdByName)})</span></span>${r.hasReplies?'<img class="board-sub-icon" src="assets/webboard-sub.svg" alt="มีกระทู้ย่อย" title="มีกระทู้ย่อย" width="28" height="28">':''}</button></article>`;
 }
+// Remove the parent first: deployed rules then reject new replies during cleanup.
+export async function deleteBoardThread(cloud,target,assertAccess){
+ const ref=cloud.doc(cloud.db,'WebBoardThreads',target.id);
+ await cloud.runTransaction(cloud.db,async tx=>{
+  const snapshot=await tx.get(ref);assertAccess();
+  if(!snapshot.exists()||snapshot.data().revision!==target.revision)throw Error('กระทู้เปลี่ยนแปลงหรือถูกลบแล้ว กรุณาเปิดใหม่');
+  tx.delete(ref);
+ });
+ try{
+  const replies=await cloud.getDocs(cloud.collection(cloud.db,'WebBoardThreads',target.id,'replies'));
+  for(let i=0;i<replies.docs.length;i+=400){
+   assertAccess();const batch=cloud.writeBatch(cloud.db);
+   replies.docs.slice(i,i+400).forEach(reply=>batch.delete(reply.ref));await batch.commit();
+  }
+ }catch(error){
+  throw Error('ลบกระทู้แล้ว แต่ล้างคำตอบไม่ครบ กรุณาให้ผู้ดูแลตรวจสอบ: '+error.message,{cause:error});
+ }
+}
 export function createWebBoard(session, {page=false,threadId=null}={}){
  let dialog=null,stopThreads=null,stopReplies=null,rows=[],selected=null,epoch=0,busy=false,limit=50;
  const replyIndicators=new Map();
@@ -128,10 +146,7 @@ export function createWebBoard(session, {page=false,threadId=null}={}){
     const target=selected;
     if(window.confirm('ลบกระทู้นี้พร้อมคำตอบทั้งหมดถาวรหรือไม่?'))void runWrite(async uid=>{
      const {cloud}=context();
-     const replies=await cloud.getDocs(cloud.collection(cloud.db,'WebBoardThreads',target.id,'replies'));
-     if(!moderator()||context().user.uid!==uid)throw Error('สิทธิ์เปลี่ยนแปลง');
-     for(let i=0;i<replies.docs.length;i+=400){const batch=cloud.writeBatch(cloud.db);replies.docs.slice(i,i+400).forEach(d=>batch.delete(d.ref));await batch.commit();}
-     await cloud.deleteDoc(cloud.doc(cloud.db,'WebBoardThreads',target.id));
+     await deleteBoardThread(cloud,target,()=>{if(!moderator()||context().user?.uid!==uid)throw Error('สิทธิ์เปลี่ยนแปลง');});
      if(dialog){selected=null;stopReplies?.();stopReplies=null;$('[data-board-detail]').hidden=true;}
     });
    }
