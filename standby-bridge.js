@@ -30,8 +30,9 @@ export function installStandbyBridge(session) {
       if(!member.exists()||session().user?.uid!==uid||!canCreate(session())||!canCreate({user:{uid},...member.data()}))throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง');
       if(existing.exists()||deleted.exists())return null;
       const savedRow=[...row];savedRow[0]=String(slot+1);
-      tx.set(ref,{row:savedRow,workGroup,groupIndex,affiliationMerged:true,revision:1,updatedBy:uid,updatedAt:f.serverTimestamp()});
-      return {key,row:savedRow,workGroup,groupIndex,affiliationMerged:true,revision:1};
+      const category=workGroup==='ผู้บริหาร'?'ผู้บริหาร อปก':affiliationGroups[groupIndex];
+      tx.set(ref,{row:savedRow,workGroup,category,groupIndex,affiliationMerged:true,revision:1,updatedBy:uid,updatedAt:f.serverTimestamp()});
+      return {key,row:savedRow,workGroup,category,groupIndex,affiliationMerged:true,revision:1};
      });
     }
     if(!result)throw Error('ยังจัดสรรรายการใหม่ไม่ได้ กรุณาลองอีกครั้ง');
@@ -69,7 +70,7 @@ export function installStandbyBridge(session) {
     const previous=existing.exists()?existing.data():{row,groupIndex:Number(key.slice(1).split('-')[0])};
     if(groupIndex!==undefined&&groupIndex!==(previous.groupIndex??Number(key.slice(1).split('-')[0])))throw Error('ระบบรวมหมวดเป็นช่องสังกัดแล้ว กรุณารีเฟรชหน้าแล้วแก้ไขสังกัด');
     const merged=mergeAffiliation(key,previous,row,affiliationDecision);
-    const extra={category:category??previous.category??affiliationGroups[previous.groupIndex??Number(key.slice(1).split('-')[0])],archived:archived??previous.archived??false};
+    const extra={category:savedGroup==='ผู้บริหาร'?'ผู้บริหาร อปก':category??previous.category??affiliationGroups[previous.groupIndex??Number(key.slice(1).split('-')[0])],archived:archived??previous.archived??false};
     tx.set(ref,{...merged,...extra,workGroup:savedGroup,revision:revision+1,updatedBy:uid,updatedAt:f.serverTimestamp()});
     return {revision:revision+1,workGroup:savedGroup,...merged,...extra};
    });
