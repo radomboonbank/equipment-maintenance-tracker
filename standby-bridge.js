@@ -9,7 +9,7 @@ export function installStandbyBridge(session) {
   if (!['session','create','save','delete','upload'].includes(m.action)) return;
   const c = session();
   if (m.action === 'session') {
-   channel.postMessage({kind:'response',id:m.id,client:m.client,server,result:{canCreate:canCreate(c),canEdit:canEdit(c),canDelete:canEdit(c),canMoveCategory:canEdit(c),canMergeAffiliation:canEdit(c),canUpload:canEdit(c)&&c.duty==='king admin'}});
+   channel.postMessage({kind:'response',id:m.id,client:m.client,server,result:{canCreate:canCreate(c),canEdit:canEdit(c),canDelete:canEdit(c),canMoveCategory:canEdit(c),canMergeAffiliation:canEdit(c),canImportDirectory:true,canUpload:canEdit(c)&&c.duty==='king admin'}});
    return;
   }
   try {
