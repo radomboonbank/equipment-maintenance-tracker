@@ -18,7 +18,7 @@ export function installStandbyBridge(session) {
     const {row,workGroup=''}=m.payload||{};
     if(!Array.isArray(row)||row.length!==7||row.some(v=>typeof v!=='string'||v.length>2000)||!row.slice(1).some(v=>v.trim()))throw Error('กรุณากรอกอย่างน้อย 1 ช่อง');
     const parent=affiliationGroups.indexOf(affiliationBucket(row[4])),groupIndex=parent>=0?parent:0;
-    if(!['','ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner'].includes(workGroup))throw Error('กลุ่มงานไม่ถูกต้อง');
+    if(!['','ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner','SMU','สื่อสาร'].includes(workGroup))throw Error('กลุ่มงานไม่ถูกต้อง');
     if(row[6]&&row[6]!=='-'&&!/^0\d{9}$/.test(row[6]))throw Error('กรุณากรอกเบอร์มือถือ 10 หลัก');
     const f=c.cloud,uid=c.user.uid;
     let result=null;
@@ -42,7 +42,7 @@ export function installStandbyBridge(session) {
    if(uploading && c.duty!=='king admin')throw Error('เฉพาะ King Admin เท่านั้นที่อัปโหลด Excel ได้');
    const {key,row,revision,workGroup,groupIndex,affiliationDecision} = m.payload || {};
    if(groupIndex!==undefined&&(!Number.isInteger(groupIndex)||groupIndex<0||groupIndex>5))throw Error('หมวดที่จัดเก็บไม่ถูกต้อง');
-   const workGroups=['ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner'];
+   const workGroups=['ผู้บริหาร','บสส.','Operatorสฟ.','ว.แผนก+Planner','SMU','สื่อสาร'];
    if(workGroup!==undefined && !['',...workGroups].includes(workGroup))throw Error('กลุ่มงานไม่ถูกต้อง');
    const deleting=m.action==='delete';
    if (!/^g[0-5]-[0-9]{1,3}$/.test(key) || !Number.isInteger(revision) || revision<(deleting?1:0)) throw Error('ข้อมูลไม่ถูกต้อง');
