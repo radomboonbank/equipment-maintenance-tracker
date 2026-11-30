@@ -2,6 +2,8 @@ import {affiliationGroups,affiliationState,affiliationBucket,mergeAffiliation,le
 (() => {
 'use strict';
 const groups=affiliationGroups;
+const categoryOf=r=>r.category??groups[storedGroupIndex(r.key||'',r)]??'ยังไม่ระบุ';
+let showArchived=false;
 const storedGroupIndex=(key,record={})=>Number.isInteger(record.groupIndex)&&record.groupIndex>=0&&record.groupIndex<groups.length?record.groupIndex:Number(key.slice(1).split('-')[0]);
 const parseStoredGroup=value=>{const text=String(value||'').replace(/[.\s-]/g,'');return text==='กบหกส'?5:groups.findIndex(g=>g.replace(/[.\s-]/g,'')===text)};
 const channel=new BroadcastChannel('grid-standby-v1'),client=crypto.randomUUID(),pending=new Map();
@@ -63,12 +65,12 @@ async function assignRequestedWorkGroups(){
  }finally{importing=false;render();}
 }
 function entries(){
- return [...overrides.entries()].filter(([,value])=>group==='ทั้งหมด'||affiliationBucket(value.row[4])===group)
-  .sort(([,a],[,b])=>collator.compare(affiliationBucket(a.row[4]),affiliationBucket(b.row[4]))||collator.compare(a.row[1],b.row[1]))
+ return [...overrides.entries()].filter(([key,value])=>(showArchived?value.archived===true:value.archived!==true)&&(group==='ทั้งหมด'||categoryOf({key,...value})===group))
+  .sort(([,a],[,b])=>collator.compare(categoryOf(a),categoryOf(b))||collator.compare(a.row[1],b.row[1]))
   .map(([key,value])=>({key,...value,groupIndex:storedGroupIndex(key,value),workGroup:value.workGroup||''}));
 }
 function renderAffiliationFilters(){
- const available=[...new Set([...groups,...[...overrides.values()].map(r=>affiliationBucket(r.row[4]))])];
+ const available=[...new Set([...overrides].filter(([,r])=>r.archived!==true).map(([key,r])=>categoryOf({key,...r})))].sort(collator.compare);
  if(group!=='ทั้งหมด'&&!available.includes(group))group='ทั้งหมด';
  const target=$('standby-affiliation-filters');target.replaceChildren();
  for(const name of ['ทั้งหมด',...available]){
@@ -142,7 +144,7 @@ async function ensureImported(){
  }finally{importing=false;render();}
 }
 function render(){
- renderAffiliationFilters();renderAffiliationConflicts();
+ renderAffiliationFilters();$('standby-conflict-review').hidden=true;
  $('standby-add').hidden=!mayCreate;
  $('standby-add').disabled=!ready||importing;
  $('standby-upload').hidden=!mayUpload;
@@ -153,16 +155,16 @@ function render(){
  $('standby-upload').disabled=!ready||importing;
  $('standby-edit-heading').hidden=!(mayEdit&&ready);
  const source=entries(),query=normalize(search.value);
- const matches=source.filter(({row,workGroup})=>normalize(row.join(' ')+' '+workGroup).includes(query));
+ const matches=source.filter(entry=>normalize(entry.row.join(' ')+' '+entry.workGroup+' '+categoryOf(entry)).includes(query));
  if(sortColumn){
-  const value=entry=>sortColumn===7?entry.workGroup.trim():sortColumn===2?displayName(entry.row[2]).trim():entry.row[sortColumn].trim();
+  const value=entry=>sortColumn===8?categoryOf(entry):sortColumn===7?entry.workGroup.trim():sortColumn===2?displayName(entry.row[2]).trim():entry.row[sortColumn].trim();
   matches.sort((a,b)=>{
    const left=value(a),right=value(b);
    if(!left||!right)return Number(!left)-Number(!right);
    return sortDirection*collator.compare(left,right);
   });
  }
- $('group-title').textContent=group==='ทั้งหมด'?'รายชื่อทั้งหมด':'สังกัด: '+group;
+ $('group-title').textContent=group==='ทั้งหมด'?'รายชื่อทั้งหมด':'หมวด: '+group;
  $('standby-count').textContent='แสดง '+matches.length+' จาก '+source.length+' รายชื่อ';
  $('standby-empty').hidden=matches.length>0;
  $('standby-empty').textContent='ไม่พบรายชื่อที่ตรงกับคำค้นหา';
@@ -180,7 +182,7 @@ function render(){
    if(index===4){
     const workGroupCell=document.createElement('td');
     workGroupCell.textContent=entry.workGroup;
-    tr.append(workGroupCell);
+    tr.append(workGroupCell);const categoryCell=document.createElement('td');categoryCell.textContent=categoryOf(entry);tr.append(categoryCell);
    }
   });
   if(mayEdit&&ready){
@@ -191,6 +193,22 @@ function render(){
   body.append(tr);
  }
  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.group===group)));
+}
+function planDirectoryImport(rows){
+ const available=[...overrides].sort((a,b)=>a[0].localeCompare(b[0],'en',{numeric:true}));
+ const used=new Set(),changes=[];
+ const removed=['ญาณี เจียรนัยกุลวานิช','อภิชาติ เกรียงไกรวณิช','สมฤทธิ์ ประดาวงศ์'];
+ for(const cells of rows.slice(1)){
+  const [name,position,department,category,workGroup,details,mobile]=cells.map(v=>String(v??'').trim());
+  if(!name)continue;
+  const candidates=available.filter(([key,r])=>!used.has(key)&&r.row[2].trim()===name&&r.row[6].replace(/[\s()-]/g,'')===mobile.replace(/[\s()-]/g,''));
+  if(!candidates.length)throw Error('จับคู่ชื่อและเบอร์ไม่ได้: '+name);
+  const [key,r]=candidates[0];used.add(key);
+  const row=[...r.row];row[2]=name;row[3]=position;row[4]=department;row[5]=details;row[6]=mobile.replace(/[\s()-]/g,'');
+  changes.push({key,row,revision:r.revision,workGroup,category,archived:removed.includes(name),affiliationDecision:'custom'});
+ }
+ if(changes.length!==available.length)throw Error('ไฟล์ต้องมีรายชื่อครบ '+available.length+' รายการ พบ '+changes.length);
+ return {changes,skipped:0,ambiguous:[],notices:['นำเข้าข้อมูลครบทุกช่อง ใช้หมวดกรองรายชื่อ และนำ 3 ชื่อที่ระบุออกโดยกู้คืนได้']};
 }
 function planImport(book, xlsx) {
  const updates=new Map(), fields=labels.slice(3,6);
@@ -377,7 +395,9 @@ fileInput.addEventListener('change',async()=>{
  try{
   const xlsx=await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
   const book=xlsx.read(await file.arrayBuffer(),{type:'array'});
-  const {changes,skipped,ambiguous,notices}=planImport(book,xlsx);
+  const first=xlsx.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,raw:false,defval:''});
+  const directoryFormat=first[0]?.join('|')==='ชื่อ - สกุล|ตำแหน่ง|สังกัด|หมวด|กลุ่มงาน|รายละเอียด|โทรศัพท์มือถือ';
+  const {changes,skipped,ambiguous,notices}=directoryFormat?planDirectoryImport(first):planImport(book,xlsx);
   notice.textContent=notices.join('\n');
   for(const record of changes){
    status.textContent='กำลังอัปเดต Firebase '+(saved+1)+' / '+changes.length;
@@ -457,7 +477,7 @@ async function openEditor(entry){
   if(!Array.isArray(stored.row)||stored.row.length!==7||stored.row.some(v=>typeof v!=='string'))throw Error('รูปแบบข้อมูลรายชื่อใน Firebase ไม่ถูกต้อง');
   if(!mayEdit)throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูลแล้ว');
   overrides.set(entry.key,stored);
-  const latest={key:entry.key,row:[...stored.row],revision:stored.revision,workGroup:stored.workGroup||'',groupIndex:storedGroupIndex(entry.key,stored),affiliationMerged:stored.affiliationMerged===true};
+  const latest={key:entry.key,row:[...stored.row],revision:stored.revision,workGroup:stored.workGroup||'',groupIndex:storedGroupIndex(entry.key,stored),affiliationMerged:stored.affiliationMerged===true,category:categoryOf({key:entry.key,...stored}),archived:stored.archived===true};
   editing={...latest,group};
   $('standby-edit-title').textContent='แก้ไขข้อมูล · '+affiliationBucket(stored.row[4]);
   const fields=$('standby-edit-fields');
@@ -479,8 +499,10 @@ async function openEditor(entry){
    label.append(input,document.createTextNode(value||'ยังไม่ระบุ'));workGroupField.append(label);
   }
   $('standby-work-group-slot').replaceChildren(workGroupField);
+  const categoryLabel=document.createElement('label');categoryLabel.textContent='หมวด';const categoryInput=document.createElement('input');categoryInput.name='category';categoryInput.value=latest.category;categoryInput.maxLength=2000;categoryLabel.append(categoryInput);fields.append(categoryLabel);
+  const archiveLabel=document.createElement('label'),archiveInput=document.createElement('input');archiveInput.type='checkbox';archiveInput.name='archived';archiveInput.checked=latest.archived;archiveLabel.append(archiveInput,' นำออกจากรายชื่อ (ยกเลิกเพื่อกู้คืน)');fields.append(archiveLabel);
   const state=affiliationState(entry.key,stored);
-  if(state.conflict){
+  if(false&&state.conflict){
    const note=$('standby-edit-affiliation-note'),text=document.createElement('p');
    text.textContent='สังกัดเดิม: '+(state.department||'เว้นว่าง')+' · หมวดเดิม: '+state.category+' — เลือกค่าที่ต้องการ หรือพิมพ์สังกัดใหม่ แล้วกดบันทึกออนไลน์';
    note.append(text);
@@ -522,7 +544,7 @@ form.addEventListener('submit',async e=>{
   if(!access.canEdit)throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูล');
   const workGroup=new FormData(form).get('workGroup')||'';
   if(!access.canMergeAffiliation)throw Error('กรุณารีเฟรชแท็บหลักและเข้าสู่ระบบใหม่เพื่อใช้ช่องสังกัดเดียว');
-  const saved=await request('save',{key:record.key,row,workGroup,affiliationDecision:record.affiliationDecision,revision:record.revision},30000);
+  const saved=await request('save',{key:record.key,row,workGroup,affiliationDecision:'custom',category:new FormData(form).get('category').trim(),archived:new FormData(form).get('archived')==='on',revision:record.revision},30000);
   overrides.set(record.key,{...overrides.get(record.key),...saved});
   const moved=affiliationBucket(saved.row[4])!==affiliationBucket(record.row[4]);
   if(moved){group=affiliationBucket(saved.row[4]);search.value='';}
@@ -577,6 +599,7 @@ sortButtons.forEach(button=>button.addEventListener('click',()=>{
  }
  render();
 }));
+const archiveToggle=document.createElement('button');archiveToggle.type='button';archiveToggle.textContent='แสดงรายชื่อที่นำออก';archiveToggle.onclick=()=>{showArchived=!showArchived;archiveToggle.textContent=showArchived?'กลับรายชื่อปัจจุบัน':'แสดงรายชื่อที่นำออก';group='ทั้งหมด';render();};$('standby-affiliation-filters').parentElement.append(archiveToggle);
 render();void refreshAccess();const accessTimer=setInterval(refreshAccess,6000);
 window.addEventListener('focus',()=>void refreshAccess());
 window.addEventListener('pagehide',()=>{clearInterval(accessTimer);channel.close();},{once:true});
@@ -596,3 +619,5 @@ async function connect(){
 void connect();
 
 })();
+
+
