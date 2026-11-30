@@ -67,9 +67,23 @@ const executivePositionOrder=['อปก.','ช.อปก-1.','ช.อปก-2.'
 const positionKey=value=>String(value||'').replace(/[\s.]/g,'');
 const isExecutiveCategory=()=>['ผู้บริหาร','ผู้บริหารอปก'].includes(positionKey(group));
 const executivePositionRank=record=>{const rank=executivePositionOrder.findIndex(position=>positionKey(position)===positionKey(record.row[3]));return rank<0?executivePositionOrder.length:rank;};
+const positionSortValue=record=>{
+ const text=String(record.row[3]||'').trim().replace(/[๐-๙]/g,d=>String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)));
+ const number=Number(text.match(/\d+/)?.[0]||0);
+ const letters={'อ':12,'ช':11,'ก':10,'ห':8};
+ const letterLevel=letters[text[0]];
+ return {level:letterLevel??number,known:letterLevel!==undefined?1:0,number};
+};
+const comparePosition=(a,b)=>{
+ const left=positionSortValue(a),right=positionSortValue(b);
+ return right.level-left.level||right.known-left.known
+  ||(isExecutiveCategory()?executivePositionRank(a)-executivePositionRank(b):0)
+  ||right.number-left.number||collator.compare(a.row[3],b.row[3])
+  ||collator.compare(a.row[1],b.row[1]);
+};
 function entries(){
  return [...overrides.entries()].filter(([key,value])=>(value.archived!==true)&&(group==='ทั้งหมด'||categoryOf({key,...value})===group))
-  .sort(([,a],[,b])=>(isExecutiveCategory()?executivePositionRank(a)-executivePositionRank(b):0)||collator.compare(categoryOf(a),categoryOf(b))||collator.compare(a.row[1],b.row[1]))
+  .sort(([,a],[,b])=>comparePosition(a,b))
   .map(([key,value])=>({key,...value,groupIndex:storedGroupIndex(key,value),workGroup:value.workGroup||''}));
 }
 function renderAffiliationFilters(){
@@ -596,7 +610,7 @@ $('standby-delete').addEventListener('click',async()=>{
 });
 $('standby-cancel').addEventListener('click',()=>{if(!saving)dialog.close();});
 dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
-$('standby-affiliation-filters').addEventListener('click',e=>{const button=e.target.closest('[data-group]');if(button){group=button.dataset.group;search.value='';if(isExecutiveCategory()){sortColumn=0;sortDirection=1;for(const header of sortButtons){header.parentElement.removeAttribute('aria-sort');header.querySelector('span').textContent='↕';}}render();}});
+$('standby-affiliation-filters').addEventListener('click',e=>{const button=e.target.closest('[data-group]');if(button){group=button.dataset.group;search.value='';{sortColumn=0;sortDirection=1;for(const header of sortButtons){header.parentElement.removeAttribute('aria-sort');header.querySelector('span').textContent='↕';}}render();}});
 $('standby-conflict-prev').onclick=()=>{conflictPage--;renderAffiliationConflicts()};
 $('standby-conflict-next').onclick=()=>{conflictPage++;renderAffiliationConflicts()};
 $('standby-close').addEventListener('click',()=>{window.close();window.setTimeout(()=>window.location.assign('./'),150);});
