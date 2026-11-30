@@ -72,11 +72,14 @@ const positionSortValue=record=>{
  const number=Number(text.match(/\d+/)?.[0]||0);
  const letters={'อ':12,'ช':11,'ก':10,'ห':8};
  const letterLevel=letters[text[0]];
- return {level:letterLevel??number,known:letterLevel!==undefined?1:0,number};
+ const deputyOrder=Number(positionKey(text).match(/^ชอปก-?([12])$/)?.[1]||0);
+ return {level:letterLevel??number,known:letterLevel!==undefined?1:0,number,deputyOrder};
 };
 const comparePosition=(a,b)=>{
  const left=positionSortValue(a),right=positionSortValue(b);
- return right.level-left.level||right.known-left.known
+ return right.level-left.level
+  ||(left.deputyOrder&&right.deputyOrder?left.deputyOrder-right.deputyOrder:Number(!!right.deputyOrder)-Number(!!left.deputyOrder))
+  ||right.known-left.known
   ||(isExecutiveCategory()?executivePositionRank(a)-executivePositionRank(b):0)
   ||right.number-left.number||collator.compare(a.row[3],b.row[3])
   ||collator.compare(a.row[1],b.row[1]);
