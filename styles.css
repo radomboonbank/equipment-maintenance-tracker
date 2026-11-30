@@ -596,3 +596,10 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #stats dd{margin:0;display:flex;align-items:baseline;gap:12px;flex-shrink:0;font-size:23px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;color:#173746}
 #stats dd span{font-size:11px;font-weight:400;color:#647c88}
 @media(max-width:600px){#stats.stats{grid-template-columns:minmax(0,1fr)}#stats .summary-total{padding:16px 18px;gap:6px}#stats .summary-total>div{gap:12px}#stats .summary-total strong{font-size:32px}#stats .summary-breakdown{padding:6px 18px}#stats dt{font-size:12px}#stats dt small{display:block;margin:3px 0 0}#stats dd{font-size:21px;gap:8px}}
+
+/* Keep the estimated repair date and unknown-date option on one line. */
+#editor .repair-expected{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px;min-width:0}
+#editor .repair-expected>label:first-child{min-width:0;margin:0}
+#editor .repair-expected>.repair-unknown{margin:0 0 13px;gap:8px;font-size:12px;white-space:nowrap}
+#editor .repair-expected>.repair-unknown input{flex-shrink:0;margin:0!important}
+@media(max-width:600px){#editor .repair-expected{gap:8px}#editor .repair-expected>.repair-unknown{font-size:11px;gap:6px}}
