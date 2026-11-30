@@ -5,7 +5,7 @@ import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordE
 import {createWebBoard} from './webboard.js?v=20261120-access-policy';
 import './page-actions.js?v=20261115-compact-records';
 import {seedGroups} from './standby-seed.js';
-import {installStandbyBridge} from './standby-bridge.js?v=20261130-work-groups';
+import {installStandbyBridge} from './standby-bridge.js?v=20261130-category-import';
 import {installThaiDateTime} from './thai-datetime.js?v=20261114-no-short-weekday';
 installThaiDateTime(window);
 import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-settings.js?v=20261112-independent-save';
@@ -596,3 +596,5 @@ document.querySelector('#recent-updates').addEventListener('click',event=>{
   if(result==='existing')toast('กรุณาปิดหน้าแก้ไขเดิมก่อนเปิดรายการอื่น');
  }catch(error){toast('เปิดหน้าแก้ไขไม่สำเร็จ: '+error.message);}
 });
+
+
