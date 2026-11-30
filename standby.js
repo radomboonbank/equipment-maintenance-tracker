@@ -1,6 +1,8 @@
 (() => {
 'use strict';
 const groups=['ผู้บริหาร อปก','กคก-ส','กถก-ส','กสก-ส','กรก-ส','กบหก'];
+const storedGroupIndex=(key,record={})=>Number.isInteger(record.groupIndex)&&record.groupIndex>=0&&record.groupIndex<groups.length?record.groupIndex:Number(key.slice(1).split('-')[0]);
+const parseStoredGroup=value=>{const text=String(value||'').replace(/[.\s-]/g,'');return text==='กบหกส'?5:groups.findIndex(g=>g.replace(/[.\s-]/g,'')===text)};
 const channel=new BroadcastChannel('grid-standby-v1'),client=crypto.randomUUID(),pending=new Map();
 const overrides=new Map();
 let directoryClient=null,editorLoadVersion=0;
@@ -45,7 +47,7 @@ async function assignRequestedWorkGroups(){
  try{
   const updates=[...overrides.entries()].map(([key,entry])=>({
    key,...entry,
-   target: String(entry.row[5]||'').includes('สฟ.')?'Operatorสฟ.':key.startsWith('g0-')?'ผู้บริหาร':''
+   target: String(entry.row[5]||'').includes('สฟ.')?'Operatorสฟ.':storedGroupIndex(key,entry)===0?'ผู้บริหาร':''
   })).filter(entry=>entry.target&&entry.workGroup!==entry.target);
   for(const entry of updates){
    $('standby-status').textContent='กำลังบันทึกกลุ่มงานใน Firebase '+saved+' / '+updates.length+' รายการ';
@@ -59,10 +61,9 @@ async function assignRequestedWorkGroups(){
  }finally{importing=false;render();}
 }
 function entries(){
- const prefix='g'+groups.indexOf(group)+'-';
- return [...overrides.entries()].filter(([key])=>group==='ทั้งหมด'||key.startsWith(prefix))
-  .sort(([a],[b])=>Number(a.slice(1).split('-')[0])-Number(b.slice(1).split('-')[0])||Number(a.split('-')[1])-Number(b.split('-')[1]))
-  .map(([key,value])=>({key,row:value.row,revision:value.revision,workGroup:value.workGroup||''}));
+ return [...overrides.entries()].filter(([key,value])=>group==='ทั้งหมด'||storedGroupIndex(key,value)===groups.indexOf(group))
+  .sort(([a,av],[b,bv])=>storedGroupIndex(a,av)-storedGroupIndex(b,bv)||Number(a.split('-')[1])-Number(b.split('-')[1]))
+  .map(([key,value])=>({key,row:value.row,revision:value.revision,workGroup:value.workGroup||'',groupIndex:storedGroupIndex(key,value)}));
 }
 async function ensureImported(){
  if(!mayEdit||!ready||importing||importAttempted)return;
@@ -183,7 +184,7 @@ function planImport(book, xlsx) {
    // Different duties can share an employee ID. Resolve every source row before saving this ID.
    for(const input of inputs){
     const matches=records.filter(r=>(!input.order||input.order===r.row[0])&&
-     (input.groupIndex<0||r.key.startsWith('g'+input.groupIndex+'-')));
+     (input.groupIndex<0||storedGroupIndex(r.key,r)===input.groupIndex));
     const target=matches[0];
     if(matches.length!==1||(assignments.has(target)&&!sameValues(assignments.get(target),input.values))){
      ambiguous.push(id);assignments.clear();break;
@@ -192,8 +193,9 @@ function planImport(book, xlsx) {
    }
   }
   const ordersByGroup=new Map();
-  for(const {key,row} of records){
-   const groupName=groups[Number(key.slice(1).split('-')[0])];
+  for(const record of records){
+   const {key,row}=record;
+   const groupName=groups[storedGroupIndex(key,record)];
    if(!ordersByGroup.has(groupName))ordersByGroup.set(groupName,[]);
    ordersByGroup.get(groupName).push(row[0]);
   }
@@ -379,7 +381,7 @@ function showStandbyStoredData(key,record){
  const section=document.createElement('section');section.className='standby-firebase-data';
  const heading=document.createElement('h3');heading.textContent='ข้อมูลทั้งหมดที่จัดเก็บใน Firebase';section.append(heading);
  const list=document.createElement('dl');
- const labels={row:'ข้อมูลรายชื่อ',workGroup:'กลุ่มงาน',revision:'ครั้งที่แก้ไข',updatedAt:'วันเวลาบันทึกล่าสุด',updatedBy:'รหัสผู้บันทึกล่าสุด',updatedByName:'ชื่อผู้บันทึกล่าสุด',updatedByUsername:'บัญชีผู้บันทึกล่าสุด',createdAt:'วันเวลาสร้างรายการ',createdBy:'รหัสผู้สร้างรายการ',history:'ประวัติที่บันทึกไว้'};
+ const labels={row:'ข้อมูลรายชื่อ',groupIndex:'หมวดที่จัดเก็บ (ลำดับหมวด)',workGroup:'กลุ่มงาน',revision:'ครั้งที่แก้ไข',updatedAt:'วันเวลาบันทึกล่าสุด',updatedBy:'รหัสผู้บันทึกล่าสุด',updatedByName:'ชื่อผู้บันทึกล่าสุด',updatedByUsername:'บัญชีผู้บันทึกล่าสุด',createdAt:'วันเวลาสร้างรายการ',createdBy:'รหัสผู้สร้างรายการ',history:'ประวัติที่บันทึกไว้'};
  const add=(label,value)=>{const wrap=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;const v=standbyStoredValue(value);dd.textContent=v==null?'ไม่มีค่า':typeof v==='object'?JSON.stringify(v,null,2):String(v)===''?'เว้นว่าง':String(v);wrap.append(dt,dd);list.append(wrap)};
  add('ตำแหน่งเอกสาร','StandbyContacts/'+key);
  for(const [name,value] of Object.entries(record)){
@@ -409,9 +411,9 @@ async function openEditor(entry){
   if(!Array.isArray(stored.row)||stored.row.length!==7||stored.row.some(v=>typeof v!=='string'))throw Error('รูปแบบข้อมูลรายชื่อใน Firebase ไม่ถูกต้อง');
   if(!mayEdit)throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูลแล้ว');
   overrides.set(entry.key,stored);
-  const latest={key:entry.key,row:[...stored.row],revision:stored.revision,workGroup:stored.workGroup||''};
+  const latest={key:entry.key,row:[...stored.row],revision:stored.revision,workGroup:stored.workGroup||'',groupIndex:storedGroupIndex(entry.key,stored)};
   editing={...latest,group};
-  $('standby-edit-title').textContent='แก้ไขข้อมูล · '+groups[Number(entry.key.slice(1).split('-')[0])];
+  $('standby-edit-title').textContent='แก้ไขข้อมูล · '+groups[latest.groupIndex];
   const fields=$('standby-edit-fields');
   visibleFields.forEach(i=>{
    const wrap=document.createElement('label');wrap.textContent=labels[i];
@@ -430,7 +432,7 @@ async function openEditor(entry){
    label.append(input,document.createTextNode(value||'ยังไม่ระบุ'));workGroupField.append(label);
   }
   $('standby-work-group-slot').replaceChildren(workGroupField);
-  $('standby-stored-category').value=groups[Number(entry.key.slice(1).split('-')[0])]||'ยังไม่ระบุ';
+  $('standby-stored-category').value=groups[latest.groupIndex]||'ยังไม่ระบุ';
   showStandbyStoredData(entry.key,stored);
   const history=await import('./record-history.js?v=20261130-full-firebase');
   if(loadVersion!==editorLoadVersion||!dialog.open)return;
@@ -464,11 +466,17 @@ form.addEventListener('submit',async e=>{
   const access=await request('session');
   if(!access.canEdit)throw Error('บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูล');
   const workGroup=new FormData(form).get('workGroup')||'';
-  const saved=await request('save',{key:record.key,row,workGroup,revision:record.revision},30000);
-  overrides.set(record.key,{row,workGroup:saved.workGroup,revision:saved.revision});
+  const groupIndex=parseStoredGroup($('standby-stored-category').value);
+  if(groupIndex<0)throw Error('กรุณาเลือกหมวดที่จัดเก็บจากรายชื่อหมวดที่มีอยู่');
+  if(groupIndex!==record.groupIndex&&access.canMoveCategory!==true)throw Error('กรุณารีเฟรชแท็บหลักและเข้าสู่ระบบใหม่ก่อนย้ายหมวด');
+  const saved=await request('save',{key:record.key,row,workGroup,groupIndex,revision:record.revision},30000);
+  if(!Number.isInteger(saved.groupIndex))saved.groupIndex=record.groupIndex;
+  overrides.set(record.key,{...overrides.get(record.key),row,workGroup:saved.workGroup,groupIndex:saved.groupIndex,revision:saved.revision});
+  const moved=saved.groupIndex!==record.groupIndex;
+  if(moved){group=groups[saved.groupIndex];search.value='';}
   editing=null;
   dialog.close();
-  $('standby-status').textContent='บันทึกข้อมูลออนไลน์แล้ว';
+  $('standby-status').textContent=moved?'บันทึกออนไลน์และย้ายรายชื่อไปหมวด '+groups[saved.groupIndex]+' แล้ว':'บันทึกข้อมูลออนไลน์แล้ว';
   render();
  }catch(error){
   message.textContent=error?.message||'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง';
@@ -484,7 +492,7 @@ function setEditorBusy(busy){
 $('standby-delete').addEventListener('click',async()=>{
  if(saving||!mayEdit||!editing)return;
  const {key,row,revision}=editing;
- const label=displayName(row[2])+' ('+row[1]+') กลุ่ม '+groups[Number(key.slice(1).split('-')[0])]+' ลำดับ '+row[0];
+ const label=displayName(row[2])+' ('+row[1]+') กลุ่ม '+groups[editing.groupIndex??storedGroupIndex(key)]+' ลำดับ '+row[0];
  if(!window.confirm('ยืนยันลบ '+label+' ออกจาก Firebase?'))return;
  const message=$('standby-edit-message');
  setEditorBusy(true);message.textContent='กำลังลบรายการจาก Firebase…';
