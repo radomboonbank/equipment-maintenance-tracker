@@ -1,9 +1,9 @@
 import {exportOnePage,canExportOnePage} from './one-page.js?v=20261126-red-headings';
 import {historyNote} from './record-history.js?v=20261115-no-work-status';
-import {eventClassificationHtml,setupEventClassification,serializeEventClassification} from './event-classification.js?v=20261115-breaker-thai';
+import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261130-event-primary-v2';
 import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261120-followup-layout';
 import {createWebBoard} from './webboard.js?v=20261120-access-policy';
-import './page-actions.js?v=20261130-all-table-search';
+import './page-actions.js?v=20261130-event-primary-v2';
 import {seedGroups} from './standby-seed.js';
 import {installStandbyBridge} from './standby-bridge.js?v=20261130-executive-category';
 import {installThaiDateTime} from './thai-datetime.js?v=20261114-no-short-weekday';
@@ -12,8 +12,8 @@ import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-s
 import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261130-all-table-search';
 import {encodeSeverityRecord,decodeSeverityRecord} from './severity-record.js?v=20261104-legacy-levels';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
-import {createConstructionStore} from './construction-store.js?v=20261112-highlight-access';
-import {createAlarmStore} from './alarm-store.js?v=20261112-highlight-access';
+import {createConstructionStore} from './construction-store.js?v=20261130-event-primary-v2';
+import {createAlarmStore} from './alarm-store.js?v=20261130-event-primary-v2';
 import {createLoginGuard,createPresence} from './presence.js?v=20261112-single-login';
 import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates} from './table-filters.js?v=20261029-date-order';
@@ -391,7 +391,7 @@ $('#record-form').onsubmit=async e=>{
  try{
   const f=new FormData(e.target),r=Object.fromEntries(Object.keys(fields).map(k=>[k,retiredRecordFields.has(k)?(editing?.[k]??(k==='status'?'pending':k==='priority'?'normal':'')):['date','due'].includes(k)?formDate(f,k):String(f.get(k)||(k==='criticality'?editing?.criticality:'')||'').trim()]));
   Object.assign(r,readStation(f),serializeEventClassification(String(f.get('eventPrimary')||''),String(f.get('eventSecondary')||''),editing||{}));
-  if(!editing&&r.eventPrimary!=='อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน')throw Error('หน้าแจ้งอุปกรณ์ชำรุดใช้เหตุการณ์หลัก อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน เท่านั้น');
+  if(!editing&&!faultPrimaryChoices.includes(r.eventPrimary))throw Error('กรุณาเลือกประเภทเหตุการณ์หลักของอุปกรณ์');
   if(r.eventType&&!eventTypes.includes(r.eventType))throw Error('กรุณาเลือกประเภทเหตุการณ์');
   if(r.criticality&&!Object.hasOwn(criticalities,r.criticality)&&!Object.hasOwn(legacyCriticalities,r.criticality))throw Error('กรุณาเลือกระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า');
   const criticalityAssessment=Object.fromEntries(Object.keys(assessmentFields).map(key=>[key,String(key==='effect'?(f.get('assessment-effect')||''):(editing?.criticalityAssessment?.[key]||'')).trim()]));
@@ -452,6 +452,7 @@ function showWorkspace(){updateLoginSession();idleSession.start();
  if(role!=='guest')unsubscribeAlarms=cloud.onSnapshot(cloud.collection(cloud.db,'AbnormalAlarm'),snap=>{if(gen!==generation)return;alarmData=snap.docs.map(d=>({...d.data(),id:d.id})).filter(d=>[1,2,3].includes(d.section));alarmState='ready';render()},error=>{if(gen!==generation)return;alarmData=[];alarmState='error';render();console.warn('Alarm data unavailable:',error.code)});
  constructionState=role==='guest'?'guest':'loading';
  if(role!=='guest')unsubscribeConstruction=cloud.onSnapshot(cloud.collection(cloud.db,'ConstructionProjects'),snap=>{if(gen!==generation)return;constructionData=snap.docs.map(d=>({...d.data(),id:d.id})).filter(d=>d.type==='construction');constructionState='ready';render();void updateReportTable()},error=>{if(gen!==generation)return;constructionData=[];constructionState='error';render();void updateReportTable();console.warn('Construction data unavailable:',error.code)});
+ void backfillEventPrimary({cloud,user,role,duty:memberDuty,displayName,username},toast).catch(error=>toast('ปรับประเภทเหตุการณ์เดิมไม่สำเร็จ: '+error.message));
  unsubscribe=cloud.onSnapshot(cloud.collection(cloud.db,'equipment'),snap=>{if(gen!==generation)return;data=snap.docs.map(d=>decodeSeverityRecord({...d.data(),id:d.id}));cloudReady=true;$('#mode').textContent='Firebase · เชื่อมต่อแล้ว';$('#notice').hidden=true;$('#notice').textContent='';render()},err=>{if(gen!==generation)return;cloudReady=false;data=[];render();$('#notice').hidden=false;$('#notice').textContent='โหลดข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อและสิทธิ์';toast(err.code==='permission-denied'?'ยังไม่ได้รับสิทธิ์อ่านฐานข้อมูล':err.message)});
 }
 $('#login').onsubmit=async e=>{

@@ -4,10 +4,12 @@ export const eventGroups={
  'Abnormal Alarm':['BESS ทริป','Winding Temp','หม้อแปลงไฟฟ้า','คาปาซิเตอร์แบงค์','Breaker','ระบบสื่อสาร','รีเลย์ระบบป้องกัน','อุปกรณ์ อื่นๆๆ'],
  'งานก่อสร้าง':['สถานีไฟฟ้า','สายส่งไฟฟ้า','หม้อแปลงไฟฟ้า','คาปาซิเตอร์แบงค์','Breaker','อุปกรณ์ อื่นๆๆ']
 };
+export const faultPrimaryChoices=['อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน','ปลด เพื่อลดความเสี่ยง','ปลด ลด Fault Level'];
+for(const name of faultPrimaryChoices.slice(1))eventGroups[name]=[...eventGroups[faultPrimaryChoices[0]]];
 const faults=['อุปกรณ์ขัดข้อง','งานบำรุงรักษาเกินกำหนด','ข้อจำกัด ระบบส่ง','Power Flow Control','งาน Switching Order'];
 export function validEventPair(primary,secondary){return Object.hasOwn(eventGroups,primary)&&eventGroups[primary].includes(secondary);}
 export function eventTypeFor(primary,secondary){
- if(primary==='อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน')return 'อุปกรณ์ขัดข้อง';
+ if(faultPrimaryChoices.includes(primary))return 'อุปกรณ์ขัดข้อง';
  if(primary==='Abnormal Alarm')return secondary==='Winding Temp'?'Winding Temp Alarm':'Abnormal Alarm';
  if(primary==='งานก่อสร้าง')return 'โครงการก่อสร้าง';
  return '';
@@ -18,8 +20,8 @@ export function readEventClassification(record={}){
  let category=String(record.category||'').split(' · ')[0];
  const aliases={'หม้อแปลง':'หม้อแปลงไฟฟ้า','คาปาซิเตอร์':'คาปาซิเตอร์แบงค์','รีเลย์':'รีเลย์ระบบป้องกัน','เบรคเกอร์':'Breaker','เซอร์กิตเบรกเกอร์':'Breaker','Disconnecting SW':'Breaker และ DS','อุปกรณ์ สฟ.':'อุปกรณ์ อื่นๆๆ','อุปกรณ์ภายใน สฟ.':'อุปกรณ์ อื่นๆๆ','อื่น ๆ':'อุปกรณ์ อื่นๆๆ','ยังไม่ระบุ / อื่น ๆ':'อุปกรณ์ อื่นๆๆ'};
  category=aliases[category]||category;
- if(primary==='อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน'&&category==='Breaker')category='Breaker และ DS';
- if(primary!=='อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน'&&category==='Breaker และ DS')category='Breaker';
+ if(faultPrimaryChoices.includes(primary)&&category==='Breaker')category='Breaker และ DS';
+ if(!faultPrimaryChoices.includes(primary)&&category==='Breaker และ DS')category='Breaker';
  if(record.eventType==='Winding Temp Alarm'&&primary==='Abnormal Alarm')category='Winding Temp';
  return {primary,secondary:validEventPair(primary,category)?category:''};
 }
@@ -31,9 +33,9 @@ export function serializeEventClassification(primary,secondary,previous={}){
 const radioHtml=(primary,selected='',disabled=false)=>(eventGroups[primary]||[]).map(label=>`<label><input type="radio" name="eventSecondary" value="${esc(label)}" required ${label===selected?'checked':''} ${disabled?'disabled':''}><span>${esc(label==='Breaker และ DS'?'เบรคเกอร์ หรือ ใบมีด':label)}</span></label>`).join('');
 export function eventClassificationHtml(record={}, {faultOnly=false}={}){
  const current=readEventClassification(record);
- const primary=faultOnly?'อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน':current.primary;
+ const primary=faultOnly?(faultPrimaryChoices.includes(current.primary)?current.primary:faultPrimaryChoices[0]):current.primary;
  const secondary=validEventPair(primary,current.secondary)?current.secondary:'';
- const primaryChoices=faultOnly?[primary]:Object.keys(eventGroups);
+ const primaryChoices=faultOnly?faultPrimaryChoices:Object.keys(eventGroups);
  return `<div class="event-classification wide" data-event-classification><fieldset class="event-type-field"><legend>เหตุการณ์หลัก</legend><div class="event-type-options" role="radiogroup" aria-label="เหตุการณ์หลัก" data-event-primary>${primaryChoices.map(label=>`<label><input type="radio" name="eventPrimary" value="${esc(label)}" required ${label===primary?'checked':''}><span>${esc(label)}</span></label>`).join('')}</div></fieldset><fieldset class="event-type-field"><legend>เหตุการณ์ย่อย (ชนิดของ อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน)</legend><div class="event-type-options" role="radiogroup" aria-label="เหตุการณ์ย่อย" data-event-secondary>${primary?radioHtml(primary,secondary):'<p class="event-choice-hint">เลือกเหตุการณ์หลักเพื่อแสดงเหตุการณ์ย่อย</p>'}</div></fieldset><input type="hidden" name="eventType" value="${esc(eventTypeFor(primary,secondary))}"></div>`;
 }
 export function setupEventClassification(root,{editable=true,onSubChange=()=>{}}={}){
@@ -45,4 +47,26 @@ export function setupEventClassification(root,{editable=true,onSubChange=()=>{}}
  choices.addEventListener('change',sync);
  primary.querySelectorAll('input').forEach(el=>el.disabled=!editable);
  choices.querySelectorAll('input').forEach(el=>el.disabled=!editable);
+}
+
+// Backfill explicit primary categories only; preserve eventType and all original business data.
+export async function backfillEventPrimary({cloud,user,role,duty,displayName,username},report=()=>{}){
+ if(!user||role!=='admin'||!['super admin','king admin'].includes(duty))return;
+ let saved=0,verified=0;
+ for(const name of ['equipment','AbnormalAlarm','ConstructionProjects']){
+  const snapshot=await cloud.getDocs(cloud.collection(cloud.db,name));
+  for(const item of snapshot.docs){
+   if(item.id==='_schema')continue;
+   const changed=await cloud.runTransaction(cloud.db,async tx=>{
+    const snap=await tx.get(item.ref);if(!snap.exists())return false;const r=snap.data();
+    const body=name==='equipment'?r:r.data;if(!body||typeof body!=='object')return false;
+    const inferred=name==='AbnormalAlarm'?'Abnormal Alarm':name==='ConstructionProjects'?'งานก่อสร้าง':readEventClassification(body).primary||'ยังไม่ระบุ';
+    if(body.eventPrimary)return false;
+    const patch=name==='equipment'?{eventPrimary:inferred}:{'data.eventPrimary':inferred};
+    tx.update(item.ref,{...patch,revision:(r.revision||0)+1,updatedBy:user.uid,updatedByName:displayName||username,updatedByUsername:username,updatedAt:cloud.serverTimestamp()});return true;
+   });
+   if(changed){saved++;const check=await cloud.getDocFromServer(item.ref);const r=check.data();if(!(name==='equipment'?r:r.data)?.eventPrimary)throw Error('ยืนยันประเภทเหตุการณ์ไม่ได้: '+name+'/'+item.id);verified++;}
+  }
+ }
+ report(`ปรับประเภทเหตุการณ์หลักใน Firebase แล้ว ${verified} รายการ`);return {saved,verified};
 }

@@ -51,7 +51,7 @@ export function createAlarmStore(getContext){
     const previousHighlight=previous?.data?.highlight===true;
     const highlight=typeof data.highlight==='boolean'?data.highlight:previousHighlight;
     if(highlight!==previousHighlight&&!(role==='admin'&&['super admin','king admin'].includes(duty)))throw Error('เฉพาะ Super Admin หรือ King Admin เท่านั้นที่เปลี่ยน highlight ได้');
-    const next={schemaVersion:1,section,type:['','general','bess','winding'][section],data:{...data,highlight},
+    const next={schemaVersion:1,section,type:['','general','bess','winding'][section],data:{...data,highlight,eventPrimary:"Abnormal Alarm"},
      createdBy:previous?.createdBy||user.uid,createdAt:previous?.createdAt||cloud.serverTimestamp(),
      updatedBy:user.uid,updatedByName:displayName||username,updatedByUsername:username,
      updatedAt:cloud.serverTimestamp(),revision:(previous?.revision||0)+1};

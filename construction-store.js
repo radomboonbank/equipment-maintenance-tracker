@@ -28,7 +28,7 @@ export function createConstructionStore(getContext){
     const previousHighlight=previous?.data?.highlight===true;
     const highlight=typeof data.highlight==='boolean'?data.highlight:previousHighlight;
     if(highlight!==previousHighlight&&!(role==='admin'&&['super admin','king admin'].includes(duty)))throw Error('เฉพาะ Super Admin หรือ King Admin เท่านั้นที่เปลี่ยน highlight ได้');
-    const savedData={...previous?.data,...data,highlight};
+    const savedData={...previous?.data,...data,highlight,eventPrimary:"งานก่อสร้าง"};
     const next={schemaVersion:1,type:'construction',data:savedData,
      createdBy:previous?.createdBy||user.uid,createdAt:previous?.createdAt||cloud.serverTimestamp(),
      updatedBy:user.uid,updatedByName:displayName||username,updatedByUsername:username,

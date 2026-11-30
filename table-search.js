@@ -18,6 +18,7 @@ export function installTableSearch(win=window){
  function rowsOf(table){return [...table.tBodies].flatMap(body=>[...body.rows]).filter(row=>!(row.cells.length===1&&row.cells[0].colSpan>1&&/ไม่พบ|ไม่มี|ยังโหลด|กำลังโหลด/.test(row.textContent)));}
  function rowText(row){return norm(row.textContent+' '+[...row.querySelectorAll('input,textarea,select')].map(el=>el.tagName==='SELECT'?el.selectedOptions[0]?.textContent:el.value).join(' '));}
  function bind(table){
+  if(table.matches('.followup-table')||table.querySelector('#followups'))return;
   if(table.querySelector('#standby-rows'))return; // Already has this exact layout and native counts.
   const wrap=table.parentElement.matches('.table-wrap,.wrap,.inventory-table-wrap')||table.id==='report-table'?table.parentElement:table;
   const scope=wrap.parentElement;
