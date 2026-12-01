@@ -157,6 +157,32 @@ export function highlightDetailPage(kind,record){
  return '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+' — CROD GRID CARE</title><style>@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap");*{box-sizing:border-box}body{margin:0;padding:28px;background:#f3f7fa;color:#193c50;font-family:"Noto Sans Thai",Tahoma,sans-serif}header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:24px}h1{font-size:26px;margin:6px 0}small{color:#087f85;letter-spacing:2px}button{font:inherit;font-weight:700;background:#087f85;color:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer;white-space:nowrap}button:hover,button:focus-visible{outline:4px solid #ef2929}section{background:#fff;border:1px solid #d7e5ea;border-radius:14px;padding:22px;margin:0 0 20px}h2{font-size:20px;margin:0 0 16px}dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}.field{min-width:0}dt{font-size:13px;color:#627c8c;margin-bottom:5px}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}@media(max-width:650px){body{padding:16px}dl{grid-template-columns:1fr}h1{font-size:22px}}</style></head><body><header><div><small>CROD GRID CARE</small><h1>'+esc(title)+'</h1>'+recordSaveStampHtml(record.saveStamp||record.data?.saveStamp,esc)+'</div><button type="button" id="close-highlight-detail" style="background:#087f83;color:#fff;border-color:#087f83;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap">ปิด <span aria-hidden="true">×</span></button></header><main>'+sections.map(([name,entries])=>'<section><h2>'+esc(name)+'</h2><dl>'+entries.map(([label,v])=>'<div class="field"><dt>'+esc(label)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl></section>').join('')+(kind==='equipment'?'':recordHistoryHtml(record))+'</main></body></html>';
 }
 
+const NEAR_TEXT_LIMIT=3500;
+export function nearTextLimitRecords(records,projects=[],alarmDocuments=[]){
+ const candidates=[];
+ const add=(label,fields)=>{
+  for(const [field,text] of fields){
+   if(typeof text==='string'&&text.length>=NEAR_TEXT_LIMIT&&text.length<=4000)candidates.push({record:label,field,text,length:text.length});
+  }
+ };
+ for(const r of records)add(r.code||r.equipment||r.id,[
+  ['สาเหตุ',r.cause],['อุปกรณ์',r.equipment],['ผลกระทบต่อระบบ',r.criticalityAssessment?.effect],
+  ['แนวทางแก้ไข',r.repairPlan?.approach],['ผู้รับผิดชอบแก้ไข',r.repairPlan?.responsible],
+  ...(r.followups||[]).map((f,i)=>['ติดตามครั้งที่ '+(i+1),f.details])
+ ]);
+ for(const a of storedAlarmRecords(alarmDocuments))for(const [field,value] of Object.entries(a.data||{}))add(a.id,[[field,value]]);
+ for(const p of projects.filter(x=>x.data)){
+  const d=p.data;
+  add(d.projectId||d.title||p.id,[['ขอบเขตงาน',d.scope],['รายละเอียดงาน',d.workDetails]]);
+ }
+ return candidates;
+}
+function nearTextLimitHtml(records,projects,alarmDocuments){
+ const rows=nearTextLimitRecords(records,projects,alarmDocuments);
+ if(!rows.length)return '';
+ return '<section class="grid-summary-panel" style="grid-column:1/-1"><header><h3>ข้อความใกล้ขีดจำกัด 4,000 ตัวอักษร</h3></header><p>แสดงข้อความตั้งแต่ 3,500 ตัวอักษรขึ้นไป</p><div class="table-wrap"><table><thead><tr><th>รายการ</th><th>ช่องข้อมูล</th><th>ความยาว</th><th>ข้อความ</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.record||'—')+'</td><td>'+esc(r.field)+'</td><td>'+r.length.toLocaleString('th-TH')+' / 4,000</td><td style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(r.text.slice(0,300))+(r.length>300?'…':'')+'</td></tr>').join('')+'</tbody></table></div></section>';
+}
+
 export function dashboardHtml(records,assessment=null,now=new Date(),projects=[],projectState='ready',alarmDocuments=[],alarmState='ready'){
  const {open,faults,construction,count}=sixPanelSummary(records);
  const alarmSummary=sixPanelSummary([...records,...storedAlarmRecords(alarmDocuments)]),alarms=alarmSummary.alarms;
@@ -176,7 +202,7 @@ export function dashboardHtml(records,assessment=null,now=new Date(),projects=[]
  panel(3,'สรุปงานก่อสร้าง',[...constructionCounts,['อื่น ๆ / ยังไม่ระบุ',otherConstruction,'#8d9baa']],constructionNote)+
  panel(4,'ระดับความสำคัญและผลกระทบต่อระบบไฟฟ้า',[['รุนแรงมาก',open.filter(r=>r.criticality==='extreme').length,'#ff0000'],['รุนแรง',open.filter(r=>r.criticality==='severe').length,'#ff6600'],['ปานกลาง',open.filter(r=>r.criticality==='moderate').length,'#ffff00'],['เล็กน้อย',open.filter(r=>r.criticality==='minor').length,'#00ee00'],['ยังไม่ประเมิน',open.filter(r=>!['extreme','severe','moderate','minor'].includes(r.criticality)).length,'#8d9baa']],`ทุกประเภทเหตุการณ์ รวม ${open.length} รายการ`).replace('class="grid-summary-panel"','class="grid-summary-panel grid-summary-combined"').replace('</header>','</header><div class="system-risk-reference"><a href="assets/n-1-n-2-dec-2569.png" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;max-width:100%;font-size:14px;font-weight:600;color:#087f83;text-decoration:none;line-height:1.5"><img src="assets/system-risk-warning.png" alt="" width="22" height="22" style="display:block;object-fit:contain;flex:0 0 22px"><span>N-1 , N-2 ประจำเดือน ธันวาคม 2569</span></a></div><div class="combined-assessments"><section><h4>ระดับความสำคัญอุปกรณ์</h4>').replace('</article>',`</section><section><h4>อุปกรณ์ที่มีผลกระทบต่อระบบ</h4>${bars([['มีรายละเอียดผลต่อระบบ',impact.length,'#57a7f5'],['ยังไม่ระบุผลต่อระบบ',open.length-impact.length,'#8d9baa']],4)}<p>นับรายการที่กรอกประเมินผลกระทบต่อระบบไฟฟ้า ยังไม่ใช่จำนวนที่ยืนยันว่ามีผลกระทบ</p></section></div></article>`)+
  panel(5,'ข้อจำกัด อปก.',constraintTypes.map((type,i)=>[type,constraintRecordsForType(records,type).length,['#f4a640','#57a7f5'][i]]),'จัดกลุ่มตามเหตุการณ์หลักที่บันทึกไว้')+
- `<article class="grid-summary-panel"><header><span class="grid-summary-number">6</span><h3>ข้อมูลอุปกรณ์ใน อปก.</h3></header>${inventoryTableHtml()}</article></div>`;
+ `<article class="grid-summary-panel"><header><span class="grid-summary-number">6</span><h3>ข้อมูลอุปกรณ์ใน อปก.</h3></header>${inventoryTableHtml()}</article>`+nearTextLimitHtml(records,projects,alarmDocuments)+'</div>';
 }
 
 const updateMillis=value=>{const raw=value?.toDate?.()||value;const ms=raw?new Date(raw).getTime():NaN;return Number.isFinite(ms)?ms:0};
