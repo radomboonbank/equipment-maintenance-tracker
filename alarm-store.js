@@ -1,4 +1,4 @@
-import {copyRecordData as copyData,sameRecordData as sameData} from './utils.js?v=20261130-audit';
+import {copyRecordData as copyData,sameRecordData as sameData,recordSaveStamp} from './utils.js?v=20261201-blue-stamp';
 // Stores one independently saved alarm section per Firestore document.
 const canModerate=({role,duty})=>role==='admin'&&['super admin','king admin'].includes(duty);
 export function createAlarmStore(getContext){
@@ -18,14 +18,18 @@ export function createAlarmStore(getContext){
   if(highlight!==previousHighlight&&!canModerate(current))throw Error('เฉพาะ Super Admin หรือ King Admin เท่านั้นที่เปลี่ยน highlight ได้');
   return {...data,highlight,eventPrimary:'Abnormal Alarm'};
  };
- const record=(context,section,data,previous)=>({
-  schemaVersion:1,section,type:['','general','bess','winding'][section],data,
+ const record=(context,section,data,previous,now)=>({
+  schemaVersion:1,section,type:['','general','bess','winding'][section],data:{...data,saveStamp:recordSaveStamp(context.username,now)},
   createdBy:previous?.createdBy||context.uid,createdAt:previous?.createdAt||context.cloud.serverTimestamp(),
   updatedBy:context.uid,updatedByName:context.displayName||context.username,updatedByUsername:context.username,
   updatedAt:context.cloud.serverTimestamp(),revision:(previous?.revision||0)+1
  });
  // A stable ID makes retrying an acknowledged-late create safe without overwriting edits.
- const sameCreate=(previous,section,data,uid)=>previous?.section===section&&previous.createdBy===uid&&previous.revision===1&&sameData(previous.data,data);
+ const sameCreate=(previous,section,data,uid)=>{
+  if(previous?.section!==section||previous.createdBy!==uid||previous.revision!==1)return false;
+  const {saveStamp,...saved}=previous.data;
+  return sameData(saved,data);
+ };
  return {
   canHighlight(){return canModerate(getContext())},
   canDelete(){const context=getContext();return !!context.user&&canModerate(context)},
@@ -43,7 +47,7 @@ export function createAlarmStore(getContext){
    });
   },
   async saveMany(section,rows,ids){
-   const context=writer(),{cloud,uid}=context;
+   const context=writer(),{cloud,uid}=context,now=new Date();
    if(section!==2||!Array.isArray(rows)||!rows.length||rows.length>20||!Array.isArray(ids)||ids.length!==rows.length||new Set(ids).size!==ids.length)throw Error('ชุดเหตุการณ์ไม่ถูกต้อง');
    if(ids.some(id=>typeof id!=='string'||!/^[A-Za-z0-9-]{1,100}$/.test(id)))throw Error('รหัสเหตุการณ์ไม่ถูกต้อง');
    const values=rows.map(copyData),refs=ids.map(id=>cloud.doc(cloud.db,'AbnormalAlarm',id));
@@ -54,14 +58,14 @@ export function createAlarmStore(getContext){
      const previous=snapshot.exists()?snapshot.data():null;
      const data=checkHighlight(current,null,values[i]);
      if(previous&&!sameCreate(previous,section,data,uid))throw Error('รายการเปลี่ยนแปลงหรือรหัสซ้ำ กรุณาเปิดรายการใหม่ก่อนบันทึก');
-     return previous?null:record(current,section,data,null);
+     return previous?null:record(current,section,data,null,now);
     });
     changes.forEach((next,i)=>{if(next)tx.set(refs[i],next)});
    });
    return ids;
   },
   async save(section,data,id,revision=0){
-   const context=writer(),{cloud,uid}=context;
+   const context=writer(),{cloud,uid}=context,now=new Date();
    if(![1,2,3].includes(section)||!Number.isInteger(revision)||revision<0)throw Error('รูปแบบข้อมูลไม่ถูกต้อง');
    if(id!==undefined&&(typeof id!=='string'||!/^[A-Za-z0-9-]{1,100}$/.test(id)))throw Error('รหัสเหตุการณ์ไม่ถูกต้อง');
    if(revision>0&&!id)throw Error('กรุณาเปิดรายการใหม่ก่อนบันทึก');
@@ -80,7 +84,7 @@ export function createAlarmStore(getContext){
      if(!canModerate(current))throw Error('เฉพาะ Super Admin หรือ King Admin เท่านั้นที่แก้ไขได้');
      if(previous.section!==section)throw Error('ประเภทข้อมูลไม่ตรงกับรายการเดิม');
     }
-    transaction.set(ref,record(current,section,nextData,previous));
+    transaction.set(ref,record(current,section,nextData,previous,now));
    });
    return ref.id;
   }

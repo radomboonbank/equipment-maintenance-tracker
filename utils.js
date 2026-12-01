@@ -8,6 +8,10 @@ export function recordSaveStamp(username,now=new Date()){
  const monthName=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'][Number(month)-1];
  return `${username}_${Number(day)}${monthName}${Number(year)+543}_${hour}${minute}`;
 }
+export const recordSaveStampStyle='color:#0078b5;white-space:nowrap';
+export function recordSaveStampHtml(stamp,escape){
+ return typeof stamp==='string'&&stamp?' <span class="record-save-stamp" style="'+recordSaveStampStyle+'">('+escape(stamp)+')</span>':'';
+}
 export function readDate(day,month,beYear){if(!day&&!month&&!beYear)return '';if(!day||!month||!beYear)throw Error('กรุณาระบุวัน เดือน และปีให้ครบ');const y=Number(beYear)-543,m=Number(month),d=Number(day);const check=new Date(Date.UTC(y,m-1,d));if(check.getUTCFullYear()!==y||check.getUTCMonth()!==m-1||check.getUTCDate()!==d)throw Error('วันที่ไม่ถูกต้อง โปรดตรวจวันและเดือน');return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
 export function normalizeTime(value){const m=String(value||'').match(/(\d{1,2})[.:](\d{2})/);return m&&Number(m[1])<24&&Number(m[2])<60?m[1].padStart(2,'0')+':'+m[2]:''}
 export const loginEmail=username=>`${username.toLowerCase()}@equipment-maintenance-tr-fdae3.firebaseapp.com`;

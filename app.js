@@ -9,20 +9,20 @@ import {installStandbyBridge} from './standby-bridge.js?v=20261130-audit';
 import {installThaiDateTime} from './thai-datetime.js?v=20261130-audit';
 installThaiDateTime(window);
 import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-settings.js?v=20261130-audit';
-import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261130-all-table-search';
+import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261201-blue-stamp';
 import {encodeSeverityRecord,decodeSeverityRecord} from './severity-record.js?v=20261104-legacy-levels';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
-import {createConstructionStore} from './construction-store.js?v=20261130-audit';
-import {createAlarmStore} from './alarm-store.js?v=20261130-audit';
+import {createConstructionStore} from './construction-store.js?v=20261201-blue-stamp';
+import {createAlarmStore} from './alarm-store.js?v=20261201-blue-stamp';
 import {createLoginGuard,createPresence} from './presence.js?v=20261112-single-login';
 import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates} from './table-filters.js?v=20261029-date-order';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261105-circuit';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261130-primary-grouping';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261201-blue-stamp';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261115-breaker-ds';
 import {rotateLogins,loginEntries,loginTime,publicLoginTime,nextLoginStat,rotatePublicLogins} from './login-history.js?v=20261115-logins20';
 'use strict';
-import {dateParts,dateText,stamp,recordSaveStamp,credential,loginEmail,readDate,normalizeTime,mergedEquipment} from './utils.js?v=20261201-save-stamp';
+import {dateParts,dateText,stamp,recordSaveStamp,recordSaveStampHtml,credential,loginEmail,readDate,normalizeTime,mergedEquipment} from './utils.js?v=20261201-blue-stamp';
 const $=s=>recordEditorDocument(document).querySelector(s)||document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const priorities={normal:'ปกติ',urgent:'เร่งด่วน',critical:'วิกฤต'};
 const eventTypes=['อุปกรณ์ขัดข้อง','Abnormal Alarm','Winding Temp Alarm','โครงการก่อสร้าง','งานบำรุงรักษาเกินกำหนด','ข้อจำกัด ระบบส่ง','งาน Switching Order'];
@@ -133,7 +133,7 @@ function showAllConstruction(existingTab){
 }
 async function updateReportTable(){
  const tab=reportTab;if(!tab||tab.closed)return;
- const {showConstructionRows}=await import('./construction-report.js?v=20261130-all-table-search');
+ const {showConstructionRows}=await import('./construction-report.js?v=20261201-blue-stamp');
  if(!user||role==='guest'||tab!==reportTab||tab.closed)return;
  try{
   if(!tab.document.querySelector('#report-table'))return;
@@ -152,10 +152,10 @@ async function importLinkedReport(gen){
  const key=new URLSearchParams(location.hash.slice(1)).get('report');
  if(!key||!user||!['admin','editor'].includes(role))return;
  try{
-  const {readConstructionReport}=await import('./construction-report.js?v=20261130-all-table-search');
+  const {readConstructionReport}=await import('./construction-report.js?v=20261201-blue-stamp');
   const records=await readConstructionReport(key);
   if(gen!==generation||!user||!['admin','editor'].includes(role))return;
-  const uid=user.uid, editorName=displayName||username, editorUsername=username;
+  const uid=user.uid, editorName=displayName||username, editorUsername=username,saveStamp=recordSaveStamp(username);
   await cloud.runTransaction(cloud.db,async tx=>{
    const refs=records.map(r=>cloud.doc(cloud.db,'ConstructionProjects',r.id));
    const existing=await Promise.all(refs.map(ref=>tx.get(ref)));
@@ -163,7 +163,7 @@ async function importLinkedReport(gen){
    records.forEach(({data},i)=>{
     if(existing[i].exists())return;
     const now=cloud.serverTimestamp();
-    tx.set(refs[i],{schemaVersion:1,type:'construction',data,revision:1,createdAt:now,updatedAt:now,createdBy:uid,updatedBy:uid,updatedByName:editorName,updatedByUsername:editorUsername});
+    tx.set(refs[i],{schemaVersion:1,type:'construction',data:{...data,saveStamp},revision:1,createdAt:now,updatedAt:now,createdBy:uid,updatedBy:uid,updatedByName:editorName,updatedByUsername:editorUsername});
    });
   });
   history.replaceState(null,'',location.pathname+'?view=construction');
@@ -243,7 +243,7 @@ function renderList(){
  page=Math.max(1,Math.min(page,Math.ceil(rows.length/12)||1));
  $('#count').textContent=rows.length;
  $('#rows').innerHTML=rows.slice((page-1)*12,page*12).map(record=>
-  `<tr><td><span class="event-date ${record.dateNeedsReview?'warning':''}">${esc(listDateLabel(record))}</span></td><td><strong>${esc(mergedEquipment(record))}</strong><small title="${esc(record.cause)}">${esc(record.cause||record.category||'—')}</small></td><td><span class="station-tag">${esc(record.station||'—')}</span></td><td>${criticalityBadge(record.criticality)}</td><td><button data-edit="${esc(record.id)}" aria-label="เปิดรายการ ${esc(record.code)}">เปิด →</button></td></tr>`
+  `<tr><td><span class="event-date ${record.dateNeedsReview?'warning':''}">${esc(listDateLabel(record))}</span></td><td><strong>${esc(mergedEquipment(record))}</strong><small title="${esc(record.cause)}">${esc(record.cause||record.category||'—')}${recordSaveStampHtml(record.saveStamp,esc)}</small></td><td><span class="station-tag">${esc(record.station||'—')}</span></td><td>${criticalityBadge(record.criticality)}</td><td><button data-edit="${esc(record.id)}" aria-label="เปิดรายการ ${esc(record.code)}">เปิด →</button></td></tr>`
  ).join('');
  $('#empty').hidden=rows.length>0;
  $('#range').textContent=rows.length?`${(page-1)*12+1}–${Math.min(page*12,rows.length)} จาก ${rows.length} รายการ`:'0 รายการ';
@@ -256,7 +256,7 @@ function renderList(){
 
 for(const sel of ['#search','#event-filter','#station','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
 $('.table-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)edit(data.find(r=>r.id===b.dataset.edit))});
-$('#gen-dispatch-nav').onclick=()=>openGenDispatchReference(cloud,()=>({user,role,duty:memberDuty}));
+$('#gen-dispatch-nav').onclick=()=>openGenDispatchReference(cloud,()=>({user,role,duty:memberDuty,username}));
 
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{page=1;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));renderList()});
 $('#prev').onclick=()=>{page--;renderList()};$('#next').onclick=()=>{page++;renderList()};
@@ -541,7 +541,7 @@ function reportHtml(records) {
  const rows=[...records].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(a.station||'').localeCompare(String(b.station||''),'th'));
  return `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>CROD GRID CARE - รายการเหตุการณ์ทั้งหมด</title><style>
  @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Tahoma,"Noto Sans Thai",sans-serif;color:#173540;margin:24px;font-size:11pt;line-height:1.6}h1{font-size:19pt;margin:0;color:#087f83}p{margin:4px 0 18px;color:#536b75}.toolbar{display:flex;align-items:center;gap:18px;padding:16px;background:#edf7f7;margin-bottom:24px}button{background:#087f83;color:white;border:0;border-radius:8px;padding:12px 20px;font:inherit;cursor:pointer}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #afc6ca;padding:9px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#e3f1f1;font-weight:bold}tbody tr:nth-child(even){background:#f5f9fa}thead{display:table-header-group}tr{break-inside:avoid}col:nth-child(1){width:14%}col:nth-child(2){width:15%}col:nth-child(3){width:25%}col:nth-child(4){width:30%}col:nth-child(5){width:16%}@media print{body{margin:0;font-size:10pt}.toolbar{display:none}th,td{padding:7px 8px}h1{font-size:17pt}}
- </style></head><body><div class="toolbar"><button id="print-report">พิมพ์ / บันทึกเป็น PDF</button><span>เลือกปลายทาง “บันทึกเป็น PDF” และกระดาษ A4 แนวนอน</span></div><h1>CROD GRID CARE</h1><p>รายการเหตุการณ์ทั้งหมด · ${rows.length} รายการ · ออกรายงาน ${esc(dateText(new Date().toISOString()))}</p><table><colgroup><col><col><col><col><col></colgroup><thead><tr><th>วันที่เกิดเหตุการณ์ (พ.ศ.)</th><th>สถานีไฟฟ้าแรงสูง</th><th>ชนิดของอุปกรณ์ที่ชำรุด</th><th>สาเหตุ ที่ ปลด</th><th>ระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(dateLabel(r))}</td><td>${esc(r.station||'—')}</td><td>${esc(r.category||'—')}</td><td>${esc(r.cause||'—')}</td><td>${esc(levels[r.criticality]||'ยังไม่ประเมิน')}</td></tr>`).join('')}</tbody></table></body></html>`;
+ </style></head><body><div class="toolbar"><button id="print-report">พิมพ์ / บันทึกเป็น PDF</button><span>เลือกปลายทาง “บันทึกเป็น PDF” และกระดาษ A4 แนวนอน</span></div><h1>CROD GRID CARE</h1><p>รายการเหตุการณ์ทั้งหมด · ${rows.length} รายการ · ออกรายงาน ${esc(dateText(new Date().toISOString()))}</p><table><colgroup><col><col><col><col><col></colgroup><thead><tr><th>วันที่เกิดเหตุการณ์ (พ.ศ.)</th><th>สถานีไฟฟ้าแรงสูง</th><th>ชนิดของอุปกรณ์ที่ชำรุด</th><th>สาเหตุ ที่ ปลด</th><th>ระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(dateLabel(r))}</td><td>${esc(r.station||'—')}</td><td>${esc(r.category||'—')}</td><td>${esc(r.cause||'—')}${recordSaveStampHtml(r.saveStamp,esc)}</td><td>${esc(levels[r.criticality]||'ยังไม่ประเมิน')}</td></tr>`).join('')}</tbody></table></body></html>`;
 }
 $('#export-pdf').onclick=()=>{
  if(!cloudReady||!data.length){toast('ยังไม่มีข้อมูลสำหรับส่งออก');return}
@@ -585,7 +585,7 @@ $('#dashboard').addEventListener('click',e=>{
  const constraint=button.dataset.summaryKind==='constraint';
  const rows=(constraint?constraintRecordsForType(data,type):construction?constructionRecordsForType(data,constructionData,type):assessment?assessmentRecordsForType(data,type):alarm?alarmRecordsForType([...data,...storedAlarmRecords(alarmData)],type):faultRecordsForType(data,type)).sort(compareEventDates).map(r=>({
   editId:canEdit()?((r.id.startsWith('alarm:')||r.id.startsWith('construction:'))?r.id:'equipment:'+r.id):'',
-  date:dateLabel(r),station:r.station,category:r.category,equipment:mergedEquipment(r),cause:[r.cause,r.saveStamp].filter(Boolean).join(' '),
+  date:dateLabel(r),station:r.station,category:r.category,equipment:mergedEquipment(r),cause:r.cause,saveStamp:r.saveStamp,
   criticality:({...criticalities,...legacyCriticalities})[r.criticality]||'ยังไม่ประเมิน'
  }));
  const page=window.open('','_blank');

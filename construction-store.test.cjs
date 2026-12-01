@@ -59,6 +59,7 @@ test('construction create initializes audit fields and preserves highlight restr
  assert.equal(f.stored.revision,1);
  assert.equal(f.stored.createdBy,'admin-a');
  assert.equal(f.stored.data.highlight,false);
+ assert.match(f.stored.data.saveStamp,/^a_\d{1,2}[a-z]{3}\d{4}_\d{4}$/);
  const restricted=await fixture(existing());restricted.context.role='editor';restricted.context.duty='cac term';
  await assert.rejects(restricted.store.save({highlight:true},'x',2),/เฉพาะ Super Admin/);
  assert.equal(restricted.writes,0);

@@ -69,6 +69,7 @@ test('double create callbacks using the same ID commit only one record',async()=
  assert.deepEqual(results,['stable-create-id','stable-create-id']);
  assert.equal(first.db.commits,1);
  assert.equal(first.db.get('stable-create-id').revision,1);
+ assert.match(first.db.get('stable-create-id').data.saveStamp,/^admin_\d{1,2}[a-z]{3}\d{4}_\d{4}$/);
 });
 
 test('a late create acknowledgement can be retried without increasing revision',async()=>{

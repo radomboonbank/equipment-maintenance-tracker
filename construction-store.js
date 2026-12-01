@@ -1,5 +1,5 @@
 // Stores a construction project with server timestamps and editor attribution.
-import {copyRecordData,sameRecordData} from './utils.js?v=20261130-audit';
+import {copyRecordData,sameRecordData,recordSaveStamp} from './utils.js?v=20261201-blue-stamp';
 export function createConstructionStore(getContext){
  const checkSession=(uid,role,duty)=>{
   const current=getContext();
@@ -24,7 +24,7 @@ export function createConstructionStore(getContext){
   async save(data,id,revision=0){
    const {cloud,user,role,duty,username,displayName}=getContext();
    if(!cloud||!user||!['admin','editor'].includes(role))throw Error('กรุณาเข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์บันทึก');
-   const submitted=copyRecordData(data);
+   const submitted=copyRecordData(data),saveStamp=recordSaveStamp(username);
    if(!Number.isSafeInteger(revision)||revision<0||revision>0&&!id)throw Error('กรุณาเปิดรายการใหม่เพื่อโหลดรุ่นข้อมูลก่อนบันทึก');
    if(id!==undefined&&id!==null&&(typeof id!=='string'||!/^[A-Za-z0-9-]{1,100}$/.test(id)))throw Error('รหัสรายการไม่ถูกต้อง');
    const ref=id?cloud.doc(cloud.db,'ConstructionProjects',id):cloud.doc(cloud.collection(cloud.db,'ConstructionProjects'));
@@ -36,10 +36,10 @@ export function createConstructionStore(getContext){
     const previousHighlight=revision>0&&previous?.data?.highlight===true;
     const highlight=typeof submitted.highlight==='boolean'?submitted.highlight:previousHighlight;
     if(highlight!==previousHighlight&&!(role==='admin'&&['super admin','king admin'].includes(duty)))throw Error('เฉพาะ Super Admin หรือ King Admin เท่านั้นที่เปลี่ยน highlight ได้');
-    const savedData={...previous?.data,...submitted,highlight,eventPrimary:"งานก่อสร้าง"};
+    const savedData={...previous?.data,...submitted,highlight,saveStamp,eventPrimary:"งานก่อสร้าง"};
     if(revision===0&&previous){
      const createData={...submitted,highlight,eventPrimary:'งานก่อสร้าง'};
-     if(previous.revision===1&&previous.createdBy===user.uid&&sameRecordData(previous.data,createData))return;
+     if(previous.revision===1&&previous.createdBy===user.uid&&sameRecordData({...previous.data,saveStamp:undefined},createData))return;
      throw Error('รายการเปลี่ยนแปลงหรือรหัสซ้ำ กรุณาเปิดรายการใหม่ก่อนบันทึก');
     }
     const next={schemaVersion:1,type:'construction',data:savedData,

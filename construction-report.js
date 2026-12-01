@@ -1,5 +1,7 @@
 import './project-abbreviations.js?v=20261115-table-actions';
 import {mountRecordHistory} from './record-history.js?v=20261114-record-history';
+import {recordSaveStampStyle} from './utils.js?v=20261201-blue-stamp';
+
 export async function readConstructionReport(keyText){
  const bytes=value=>Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
  const key=await crypto.subtle.importKey('raw',bytes(keyText),'AES-GCM',false,['decrypt']);
@@ -118,6 +120,14 @@ export function showConstructionRows(doc, records, openEditor) {
  render();
 }
 
+function appendSaveStamp(doc,element,stamp){
+ if(!stamp)return;
+ const span=doc.createElement('span');
+ span.style.cssText=recordSaveStampStyle;
+ span.textContent='('+stamp+')';
+ element.append(' ',span);
+}
+
 function renderRows(doc,records,openEditor,total){
  const body=doc.querySelector('tbody'),rows=doc.createDocumentFragment();
  const details=doc.querySelector('dialog');
@@ -126,13 +136,14 @@ function renderRows(doc,records,openEditor,total){
   for(const [key] of fields.slice(0,10)){
    const cell=tr.insertCell();
    cell.textContent=key==='plannedEndDate' ? shortDate(record.data[key]) || '—' : record.data[key]??'—';
+   if(key==='title')appendSaveStamp(doc,cell,record.data.saveStamp);
   }
   const action=doc.createElement('button');action.textContent=openEditor?'แก้ไข':'ดูรายละเอียด';
   action.onclick=openEditor ? ()=>openEditor(record) : ()=>{
    const list=details.querySelector('dl');list.replaceChildren();
    for(const [key,label] of fields){
-    const value=record.data[key];if(value==null||value==='')continue;
-    const dt=doc.createElement('dt'),dd=doc.createElement('dd');dt.textContent=label;dd.textContent=value;list.append(dt,dd);
+    const value=record.data[key];if((value==null||value==='')&&!(key==='scope'&&record.data.saveStamp))continue;
+    const dt=doc.createElement('dt'),dd=doc.createElement('dd');dt.textContent=label;dd.textContent=value||'—';if(key==='scope')appendSaveStamp(doc,dd,record.data.saveStamp);list.append(dt,dd);
    }
    mountRecordHistory(details,record);
    details.showModal();
