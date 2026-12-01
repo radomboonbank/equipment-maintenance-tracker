@@ -17,7 +17,7 @@ import {createAlarmStore} from './alarm-store.js?v=20261201-blue-stamp';
 import {createLoginGuard,createPresence} from './presence.js?v=20261112-single-login';
 import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates} from './table-filters.js?v=20261029-date-order';
-import {stationControl,setupStation,readStation} from './station-control.js?v=20261105-circuit';
+import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
 import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261201-system-control';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
 import {rotateLogins,loginEntries,loginTime,publicLoginTime,nextLoginStat,rotatePublicLogins} from './login-history.js?v=20261115-logins20';
@@ -26,7 +26,7 @@ import {dateParts,dateText,stamp,recordSaveStamp,recordSaveStampHtml,credential,
 const $=s=>recordEditorDocument(document).querySelector(s)||document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const priorities={normal:'ปกติ',urgent:'เร่งด่วน',critical:'วิกฤต'};
 const eventTypes=['อุปกรณ์ขัดข้อง','Abnormal Alarm','Winding Temp Alarm','โครงการก่อสร้าง','งานบำรุงรักษาเกินกำหนด','ข้อจำกัด ระบบส่ง','งาน Switching Order'];
-const fields={code:'รหัสอุปกรณ์ชำรุด',date:'วันที่ได้รับแจ้งอุปกรณ์ชำรุด (พ.ศ.)',time:'เวลาที่ได้รับแจ้งอุปกรณ์ชำรุด',station:'สถานีไฟฟ้าแรงสูง',eventType:'ประเภทเหตุการณ์',category:'ชนิดอุปกรณ์',equipment:'อุปกรณ์ที่ชำรุด (อุปกรณ์ที่ OFF)',cause:'สาเหตุ ที่ ปลด (OFF)',criticality:'ระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า',owner:'ผู้รับผิดชอบแก้ไข',reporter:'ผู้แจ้ง',receiver:'พนักงานศูนย์ ผู้รับเรื่อง',due:'คาดการณ์กำหนดการแก้ไข (พ.ศ.)',priority:'ความเร่งด่วน'};
+const fields={code:'รหัสอุปกรณ์ชำรุด',date:'วันที่ได้รับแจ้งอุปกรณ์ชำรุด (พ.ศ.)',time:'เวลาที่ได้รับแจ้งอุปกรณ์ชำรุด',station:'สถานีไฟฟ้าแรงสูง',eventType:'ประเภทเหตุการณ์',category:'ชนิดอุปกรณ์',equipment:'อุปกรณ์ที่ชำรุด (อุปกรณ์ที่ OFF)',cause:'สาเหตุ ที่ ปลด (OFF) หรือ รายละเอียด',criticality:'ระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า',owner:'ผู้รับผิดชอบแก้ไข',reporter:'ผู้แจ้ง',receiver:'พนักงานศูนย์ ผู้รับเรื่อง',due:'คาดการณ์กำหนดการแก้ไข (พ.ศ.)',priority:'ความเร่งด่วน'};
 const retiredRecordFields=new Set(['owner','reporter','receiver','due','priority']);
 let data=[],notes=[],page=1,editing=null,creationCode=null,cloud=null,unsubscribe=null,user=null,cloudReady=false,busy=false;
 
@@ -329,14 +329,13 @@ function criticalityControl(value='') {
 
 const assessmentFields={scope:['1. ขอบเขตผลกระทบ','เฉพาะอุปกรณ์ / สถานี / หลายสถานีหรือระบบหลัก'],replacement:['2. ระบบหรืออุปกรณ์ทดแทน','มีและรองรับได้ / มีแต่มีข้อจำกัด / ไม่มี'],effect:['3. ผลต่อระบบ','กระทบการส่งจ่ายไฟอย่างไร และที่ใด'],measures:['4. มาตรการรองรับเหตุการณ์','คืออะไร อย่างไร']};
 function assessmentControl(value={}) {
- return `<fieldset class="assessment-field wide"><legend>ประเมินผลกระทบต่อระบบไฟฟ้า</legend><p id="assessment-requirement" class="assessment-requirement" aria-live="polite"></p><label for="assessment-effect">ประเมินผลกระทบต่อระบบไฟฟ้า<textarea id="assessment-effect" name="assessment-effect" maxlength="4000" rows="5">${esc(value?.effect)}</textarea></label></fieldset>`;
+ return `<fieldset class="assessment-field wide"><legend>ประเมินผลกระทบต่อระบบไฟฟ้า</legend><textarea id="assessment-effect" name="assessment-effect" aria-label="ประเมินผลกระทบต่อระบบไฟฟ้า" maxlength="4000" rows="5">${esc(value?.effect)}</textarea></fieldset>`;
 }
 function setupAssessment() {
  const update=()=>{
   const required=false;
   recordEditorDocument(document).querySelectorAll('[name^="assessment-"]').forEach(el=>el.required=required);
   $('.assessment-field').classList.toggle('requires-assessment',required);
-  $('#assessment-requirement').textContent=required?'ระดับสูง: ต้องกรอกผลประเมินให้ครบทั้ง 4 ข้อ':'กรอกผลประเมินเพิ่มเติมได้ตามข้อมูลที่มี';
  };
  recordEditorDocument(document).querySelectorAll('#fields [name="criticality"]').forEach(el=>el.addEventListener('change',update));update();
 }
