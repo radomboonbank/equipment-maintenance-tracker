@@ -4,7 +4,7 @@ export const eventGroups={
  'Abnormal Alarm':['BESS ทริป','Winding Temp','หม้อแปลงไฟฟ้า','คาปาซิเตอร์แบงค์','Breaker','ระบบสื่อสาร','รีเลย์ระบบป้องกัน','อุปกรณ์ อื่นๆๆ'],
  'งานก่อสร้าง':['สถานีไฟฟ้า','สายส่งไฟฟ้า','หม้อแปลงไฟฟ้า','คาปาซิเตอร์แบงค์','Breaker','อุปกรณ์ อื่นๆๆ']
 };
-export const faultPrimaryChoices=['อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน','ปลด เพื่อลดความเสี่ยง','ปลด ลด Fault Level'];
+export const faultPrimaryChoices=['อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน','ปลด เพื่อลดความเสี่ยง','ปลด ลด Fault Level','ปลด เพื่อ ควบคุมระบบ'];
 for(const name of faultPrimaryChoices.slice(1))eventGroups[name]=[...eventGroups[faultPrimaryChoices[0]]];
 const faults=['อุปกรณ์ขัดข้อง','งานบำรุงรักษาเกินกำหนด','ข้อจำกัด ระบบส่ง','Power Flow Control','งาน Switching Order'];
 export function validEventPair(primary,secondary){return Object.hasOwn(eventGroups,primary)&&eventGroups[primary].includes(secondary);}
@@ -36,16 +36,25 @@ export function eventClassificationHtml(record={}, {faultOnly=false}={}){
  const primary=faultOnly?(faultPrimaryChoices.includes(current.primary)?current.primary:faultPrimaryChoices[0]):current.primary;
  const secondary=validEventPair(primary,current.secondary)?current.secondary:'';
  const primaryChoices=faultOnly?faultPrimaryChoices:Object.keys(eventGroups);
- return `<div class="event-classification wide" data-event-classification><fieldset class="event-type-field"><legend>เหตุการณ์หลัก</legend><div class="event-type-options" role="radiogroup" aria-label="เหตุการณ์หลัก" data-event-primary>${primaryChoices.map(label=>`<label><input type="radio" name="eventPrimary" value="${esc(label)}" required ${label===primary?'checked':''}><span>${esc(label)}</span></label>`).join('')}</div></fieldset><fieldset class="event-type-field"><legend>เหตุการณ์ย่อย (ชนิดของ อุปกรณ์ชำรุด : อุปกรณ์ไม่พร้อมใช้งาน : อุปกรณ์ปลดลดความเสี่ยง)</legend><div class="event-type-options" role="radiogroup" aria-label="เหตุการณ์ย่อย" data-event-secondary>${primary?radioHtml(primary,secondary):'<p class="event-choice-hint">เลือกเหตุการณ์หลักเพื่อแสดงเหตุการณ์ย่อย</p>'}</div></fieldset><input type="hidden" name="eventType" value="${esc(eventTypeFor(primary,secondary))}"></div>`;
+ return `<div class="event-classification wide" data-event-classification><fieldset class="event-type-field"><legend>เหตุการณ์หลัก</legend><div class="event-type-options" role="radiogroup" aria-label="เหตุการณ์หลัก" data-event-primary>${primaryChoices.filter(label=>label!=='ปลด เพื่อ ควบคุมระบบ').map(label=>`<label><input type="radio" name="eventPrimary" value="${esc(label)}" required ${label===primary?'checked':''}><span>${esc(label)}</span></label>`).join('')}${primaryChoices.includes('ปลด เพื่อ ควบคุมระบบ')?`<label><input type="checkbox" name="eventPrimary" value="ปลด เพื่อ ควบคุมระบบ" ${primary==='ปลด เพื่อ ควบคุมระบบ'?'checked':''}><span>ปลด เพื่อ ควบคุมระบบ</span></label>`:''}</div></fieldset><fieldset class="event-type-field"><legend>เหตุการณ์ย่อย (ชนิดของ อุปกรณ์ชำรุด : อุปกรณ์ไม่พร้อมใช้งาน : อุปกรณ์ปลดลดความเสี่ยง)</legend><div class="event-type-options" role="radiogroup" aria-label="เหตุการณ์ย่อย" data-event-secondary>${primary?radioHtml(primary,secondary):'<p class="event-choice-hint">เลือกเหตุการณ์หลักเพื่อแสดงเหตุการณ์ย่อย</p>'}</div></fieldset><input type="hidden" name="eventType" value="${esc(eventTypeFor(primary,secondary))}"></div>`;
 }
 export function setupEventClassification(root,{editable=true,onSubChange=()=>{}}={}){
  if(!root)return;
  const primary=root.querySelector('[data-event-primary]'),choices=root.querySelector('[data-event-secondary]'),legacy=root.querySelector('[name="eventType"]');
  const primaryValue=()=>primary.querySelector('[name="eventPrimary"]:checked')?.value||'';
+ const updatePrimaryRequired=()=>primary.querySelectorAll('input[type="radio"]').forEach(input=>input.required=!primary.querySelector('input[type="checkbox"]:checked'));
  const sync=()=>{const sub=choices.querySelector('[name="eventSecondary"]:checked')?.value||'';legacy.value=eventTypeFor(primaryValue(),sub);if(sub)onSubChange(sub);};
- primary.addEventListener('change',()=>{choices.innerHTML=primaryValue()?radioHtml(primaryValue(),'',!editable):'<p class="event-choice-hint">เลือกเหตุการณ์หลักเพื่อแสดงเหตุการณ์ย่อย</p>';sync();});
+ primary.addEventListener('change',event=>{
+  if(event.target.type==='checkbox'){
+   if(event.target.checked)primary.querySelectorAll('input[type="radio"]').forEach(input=>{input.checked=false});
+   else{const first=primary.querySelector('input[type="radio"]');if(first)first.checked=true;}
+  }else primary.querySelectorAll('input[type="checkbox"]').forEach(input=>{input.checked=false});
+  updatePrimaryRequired();
+  choices.innerHTML=primaryValue()?radioHtml(primaryValue(),'',!editable):'<p class="event-choice-hint">เลือกเหตุการณ์หลักเพื่อแสดงเหตุการณ์ย่อย</p>';sync();
+ });
  choices.addEventListener('change',sync);
  primary.querySelectorAll('input').forEach(el=>el.disabled=!editable);
+ updatePrimaryRequired();
  choices.querySelectorAll('input').forEach(el=>el.disabled=!editable);
 }
 
