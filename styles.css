@@ -464,11 +464,13 @@ aside .brand-logo{width:100%;height:auto;aspect-ratio:2.55;object-fit:cover;obje
 .event-classification .event-type-options label{min-width:0;margin:0;align-items:center}
 .event-classification .event-type-options span{min-width:0;overflow-wrap:break-word}
 .event-classification .event-choice-hint{grid-column:1/-1;margin:0;color:#627c8c}
+.event-classification [data-event-primary]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.event-classification [data-event-primary] input[type="checkbox"]{width:18px;height:18px;min-height:0;flex:0 0 18px;margin:0;accent-color:#00858c}
 @media(max-width:850px){.event-classification .event-type-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.event-classification .event-type-options{grid-template-columns:minmax(0,1fr)}}
 
-/* Eight equipment subevents: four columns, two rows on desktop. */
-.event-classification [data-event-secondary]{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* Ten equipment subevents: five columns, two rows on desktop. */
+.event-classification [data-event-secondary]{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:850px){.event-classification [data-event-secondary]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.event-classification [data-event-secondary]{grid-template-columns:minmax(0,1fr)}}
 
