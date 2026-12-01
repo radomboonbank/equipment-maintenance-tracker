@@ -22,7 +22,7 @@ import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,c
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261115-breaker-ds';
 import {rotateLogins,loginEntries,loginTime,publicLoginTime,nextLoginStat,rotatePublicLogins} from './login-history.js?v=20261115-logins20';
 'use strict';
-import {dateParts,dateText,stamp,credential,loginEmail,readDate,normalizeTime,mergedEquipment} from './utils.js?v=20261130-audit';
+import {dateParts,dateText,stamp,recordSaveStamp,credential,loginEmail,readDate,normalizeTime,mergedEquipment} from './utils.js?v=20261201-save-stamp';
 const $=s=>recordEditorDocument(document).querySelector(s)||document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const priorities={normal:'ปกติ',urgent:'เร่งด่วน',critical:'วิกฤต'};
 const eventTypes=['อุปกรณ์ขัดข้อง','Abnormal Alarm','Winding Temp Alarm','โครงการก่อสร้าง','งานบำรุงรักษาเกินกำหนด','ข้อจำกัด ระบบส่ง','งาน Switching Order'];
@@ -444,7 +444,7 @@ $('#record-form').onsubmit=async e=>{
   const closure=editing?.closure||{date:'',time:'',reporter:'',mobile:'',details:'',follower:''};
   const now=new Date(),at=now.toISOString(),code=editing?.code||(creationCode??=stamp(now));
   // Retain the legacy wire value only for the existing Firebase schema; it has no UI or filtering role.
-  const next={...editing,...r,status:editing?.status||'pending',code,id:editing?.id||code,highlight:canHighlight()?f.has('highlight'):editing?.highlight===true,criticalityAssessment,repairPlan,followups,closure,history:[...(editing?.history||[]),{at,by:username,displayName:displayName||username,note:!editing?'สร้างรายการ':'บันทึกข้อมูล'}],updatedAt:at,revision:(editing?.revision||0)+1,...(!editing?{createdAt:at,dateNeedsReview:false}:{})};
+  const next={...editing,...r,status:editing?.status||'pending',code,id:editing?.id||code,highlight:canHighlight()?f.has('highlight'):editing?.highlight===true,criticalityAssessment,repairPlan,followups,closure,history:[...(editing?.history||[]),{at,by:username,displayName:displayName||username,note:!editing?'สร้างรายการ':'บันทึกข้อมูล'}],updatedAt:at,saveStamp:recordSaveStamp(username,now),revision:(editing?.revision||0)+1,...(!editing?{createdAt:at,dateNeedsReview:false}:{})};
   if(editing?.breaker){next.originalBreaker=editing.originalBreaker||editing.breaker;next.breaker='';}
   if(r.equipment.length>4000)throw Error('ข้อมูลอุปกรณ์ยาวเกิน 4,000 ตัวอักษร กรุณาปรับข้อความก่อนบันทึก');
   if(editing?.time&&editing.time!==r.time&&!editing.originalTime)next.originalTime=editing.time;
@@ -585,7 +585,7 @@ $('#dashboard').addEventListener('click',e=>{
  const constraint=button.dataset.summaryKind==='constraint';
  const rows=(constraint?constraintRecordsForType(data,type):construction?constructionRecordsForType(data,constructionData,type):assessment?assessmentRecordsForType(data,type):alarm?alarmRecordsForType([...data,...storedAlarmRecords(alarmData)],type):faultRecordsForType(data,type)).sort(compareEventDates).map(r=>({
   editId:canEdit()?((r.id.startsWith('alarm:')||r.id.startsWith('construction:'))?r.id:'equipment:'+r.id):'',
-  date:dateLabel(r),station:r.station,category:r.category,equipment:mergedEquipment(r),cause:r.cause,
+  date:dateLabel(r),station:r.station,category:r.category,equipment:mergedEquipment(r),cause:[r.cause,r.saveStamp].filter(Boolean).join(' '),
   criticality:({...criticalities,...legacyCriticalities})[r.criticality]||'ยังไม่ประเมิน'
  }));
  const page=window.open('','_blank');
