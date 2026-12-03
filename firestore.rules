@@ -361,14 +361,15 @@ service cloud.firestore {
     && d.schemaVersion == 2 && d.type == 'gen-dispatch'
     && d.rowOrder is int && d.rowOrder > 0
     && v is map && v.keys().hasAll(['date','region','code','plant','mw','connection','kvControl','note'])
-    && v.keys().hasOnly(['date','region','code','plant','mw','connection','kvControl','note','phone','egatConnection','peaCenter'])
+    && v.keys().hasOnly(['date','region','code','plant','mw','connection','kvControl','note','phone','egatConnection','peaCenter','province'])
+    && (!('province' in v) || (v.province is string && v.province.size() <= 100))
     && (!('peaCenter' in v) || (v.peaCenter is string && v.peaCenter.size() <= 100))
     && (!('egatConnection' in v) || (v.egatConnection is string && v.egatConnection.size() <= 2000))
     && (!('phone' in v) || (v.phone is string && v.phone.size() <= 250))
     && v.date is string && v.date.size() <= 30
     && v.region is string && v.region.size() <= 100
     && v.code is string && v.code.size() <= 100
-    && v.plant is string && v.plant.size() <= 500
+    && v.plant is string && v.plant.size() > 0 && v.plant.size() <= 500
     && (v.mw == null || (v.mw is number && v.mw >= 0))
     && v.connection is string && v.connection.size() <= 2000
     && v.kvControl in ['','มี','ไม่มี','On','Off','ยังไม่มี kV Control']
