@@ -11,7 +11,7 @@ function fixture(){
   canExportOnePage:()=>true,canEdit:()=>true,
   dashboardHtml:()=>{dashboardRenders++;return 'dashboard';},
   sixPanelSummary:records=>{summaryRenders++;return {faults:records,alarms:[],open:[],construction:[]};},
-  storedAlarmRecords:()=>[],latestUpdatesHtml:()=>'',openGenDispatchReference(){},edit(){},
+  storedAlarmRecords:()=>[],latestUpdatesHtml:()=>'',openGenDispatchReference(){},installSppImport(){},edit(){},
   document:{querySelectorAll:selector=>selector==='[data-view]'?views:[]}
  };
  const source=fs.readFileSync(require.resolve('./app.js'),'utf8');

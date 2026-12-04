@@ -10,6 +10,7 @@ import {installThaiDateTime} from './thai-datetime.js?v=20261130-audit';
 installThaiDateTime(window);
 import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-settings.js?v=20261130-audit';
 import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261203-plant-province';
+import {installSppImport} from './spp-json-import.js?v=20261204';
 import {encodeSeverityRecord,decodeSeverityRecord} from './severity-record.js?v=20261104-legacy-levels';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
 import {createConstructionStore} from './construction-store.js?v=20261201-blue-stamp';
@@ -257,6 +258,7 @@ function renderList(){
 for(const sel of ['#search','#event-filter','#station','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
 $('.table-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)edit(data.find(r=>r.id===b.dataset.edit))});
 $('#gen-dispatch-nav').onclick=()=>openGenDispatchReference(cloud,()=>({user,role,duty:memberDuty,username}));
+installSppImport(()=>cloud,()=>({user,role,duty:memberDuty,username}));
 
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{page=1;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));renderList()});
 $('#prev').onclick=()=>{page--;renderList()};$('#next').onclick=()=>{page++;renderList()};
