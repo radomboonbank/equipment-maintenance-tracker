@@ -37,7 +37,7 @@ test('searching, filtering and paging update the table without rebuilding dashbo
  f.$('#station').value=f.$('#station').innerHTML.match(/value="([^"]+)">BBG: บ้านบึง/)[1];f.$('#station').handlers.change();
  assert.equal(f.$('#count').textContent,12);assert.equal(f.$('#next').disabled,true);
  f.$('#location-search').value='SR1';f.$('#location-search').handlers.input();
- assert.equal(f.$('#station').value,'');
+ assert.equal(f.$('#station').value,f.$('#station').innerHTML.match(/value="([^"]+)">SR1: สระบุรี/)[1]);
  assert.doesNotMatch(f.$('#station').innerHTML,/BBG: บ้านบึง/);
  assert.match(f.$('#station').innerHTML,/SR1: สระบุรี/);
  assert.equal(f.$('#count').textContent,13);
@@ -48,6 +48,21 @@ test('searching, filtering and paging update the table without rebuilding dashbo
  assert.equal(f.$('#count').textContent,25);
  assert.equal(f.dashboardRenders,1);assert.equal(f.summaryRenders,2);
 });
+test('an exact code or Thai location name selects AY2 automatically',async()=>{
+ const f=await fixture();
+ f.context.data.push({id:'25',station:'AY2',equipment:'AY2 equipment'},{id:'26',station:'AY2 – SR1',equipment:'AY2 line'});
+ f.render();
+ for(const query of ['ay2','อยุธยา 2']){
+  f.$('#location-search').value=query;
+  f.$('#location-search').handlers.input();
+  const option=f.$('#station').innerHTML.match(/value="([^"]+)">AY2: อยุธยา 2/);
+  assert.equal(f.$('#station').value,option[1]);
+  assert.equal(f.$('#count').textContent,2);
+ }
+ f.$('#location-search').value='อยุธยา';f.$('#location-search').handlers.input();
+ assert.equal(f.$('#station').value,'');
+});
+
 test('a new data snapshot still rebuilds summaries and preserves the active search',async()=>{
  const f=await fixture();f.render();f.$('#search').value='missing';f.$('#search').handlers.input();
  assert.equal(f.$('#empty').hidden,false);

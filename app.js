@@ -295,8 +295,16 @@ function renderList(){
 }
 
 $('#location-search').addEventListener('input',()=>{
- $('#station').value='';
+ const select=$('#station');
+ select.value='';
  renderLocationOptions();
+ const query=locationSearchKey($('#location-search').value);
+ if(query){
+  const entries=[...locationByValue];
+  const codes=entries.filter(([, [code]])=>locationSearchKey(code)===query);
+  const matches=codes.length?codes:entries.filter(([, [,name]])=>locationSearchKey(name)===query);
+  if(matches.length===1)select.value=matches[0][0];
+ }
  page=1;
  renderList();
 });
