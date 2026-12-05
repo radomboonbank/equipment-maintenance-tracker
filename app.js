@@ -227,9 +227,10 @@ for(const [code,name] of locationByValue.values()){
 let extraLocations=[];
 let autoLocationValue='';
 let keyboardLocationValue='';
+let locationSearchText='';
 function renderLocationOptions(){
  const select=$('#station'),selected=select.value;
- const query=locationSearchKey($('#location-search').value);
+ const query=locationSearchKey(locationSearchText);
  const matches=entry=>entry.value===selected||locationSearchKey(entry.text).includes(query);
  const groups=[...locationGroups,{name:'สถานที่อื่นในทะเบียน',entries:extraLocations}]
   .map(({name,entries})=>({name,entries:entries.filter(matches)}))
@@ -248,7 +249,7 @@ function filtered(){
  const selected=value===autoLocationValue||value===keyboardLocationValue?'':value;
  const location=locationByValue.get(selected);
  const filters={eventType:$('#event-filter').value,equipmentType:$('#equipment-filter').value,station:location?'':selected,location};
- const locationQuery=selected?'':locationSearchKey($('#location-search').value);
+ const locationQuery=selected?'':locationSearchKey(locationSearchText);
  const catalogMatches=locationQuery?[...locationByValue.values()].filter(([code,name])=>
   locationSearchKey(name?code+': '+name:code).includes(locationQuery)
  ):[];
@@ -300,11 +301,12 @@ function renderList(){
  }else $('#empty').innerHTML='<strong>ยังไม่มีรายการในมุมมองนี้</strong><p>ยังไม่มีข้อมูลที่ตรงกับตัวกรอง</p>';
 }
 
-$('#location-search').addEventListener('input',()=>{
+$('#location-search').addEventListener('input',event=>{
+ locationSearchText=event.currentTarget.value;
  const select=$('#station');
  autoLocationValue=keyboardLocationValue=select.value='';
  renderLocationOptions();
- const query=locationSearchKey($('#location-search').value);
+ const query=locationSearchKey(locationSearchText);
  if(query){
   const entries=[...locationByValue];
   const codes=entries.filter(([, [code]])=>locationSearchKey(code)===query);
@@ -325,7 +327,7 @@ $('#location-search').addEventListener('input',()=>{
 function commitLocation(){
  const selected=$('#station').value;
  const entry=locationByValue.get(selected);
- if(selected)$('#location-search').value=entry?entry.filter(Boolean).join(': '):selected;
+ $('#location-search').value=entry?entry.filter(Boolean).join(': '):selected||locationSearchText;
  autoLocationValue=keyboardLocationValue='';
  renderLocationOptions();
  page=1;

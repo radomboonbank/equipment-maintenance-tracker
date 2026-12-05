@@ -4,7 +4,7 @@ async function fixture(){
  const {matchesListFilters,locationSearchKey,matchesEventLocation}=await import('./table-filters.js');
  const {eventLocations}=await import('./event-locations.js');
  const elements=new Map(),views=[];let dashboardRenders=0,summaryRenders=0;
- const element=()=>({value:'',dataset:{},handlers:{},hidden:false,disabled:false,textContent:'',innerHTML:'',classList:{toggle(){}},closest(){return this;},addEventListener(name,callback){this.handlers[name]=callback;}});
+ const element=()=>({value:'',dataset:{},handlers:{},hidden:false,disabled:false,textContent:'',innerHTML:'',classList:{toggle(){}},closest(){return this;},addEventListener(name,callback){this.handlers[name]=(event={})=>callback({...event,currentTarget:this});}});
  const $=selector=>{if(!elements.has(selector))elements.set(selector,element());return elements.get(selector);};
  const context={$,data:Array.from({length:25},(_,index)=>({id:String(index),code:String(index),station:index%2?'BBG':'SR1',equipment:'equipment '+index,cause:'cause'})),fields:{code:'code',station:'station',equipment:'equipment',cause:'cause'},page:1,
   cloudReady:true,cloud:{},role:'admin',memberDuty:'super admin',user:{uid:'admin'},constructionData:[],constructionState:'ready',alarmData:[],alarmState:'ready',
@@ -91,6 +91,18 @@ test('a shared Thai station name keeps the query selected and shows both station
  assert.equal(select.size,1);
  assert.equal(f.$('#location-search').value,'PH2: ภาชี 2');
  assert.equal(f.$('#count').textContent,1);
+ assert.match(select.innerHTML,/PH: ภาชี<[/]option>/);
+ assert.match(select.innerHTML,/PH2: ภาชี 2/);
+ select.value=ph;select.handlers.change();
+ assert.equal(f.$('#location-search').value,'PH: ภาชี');
+ assert.match(f.$('#rows').innerHTML,/PH equipment/);
+ assert.doesNotMatch(f.$('#rows').innerHTML,/PH2 equipment/);
+ select.value=ph2;select.handlers.change();
+ assert.equal(f.$('#location-search').value,'PH2: ภาชี 2');
+ assert.match(f.$('#rows').innerHTML,/PH2 equipment/);
+ select.value='';select.handlers.change();
+ assert.equal(f.$('#location-search').value,'ภาชี');
+ assert.equal(f.$('#count').textContent,2);
  f.$('#location-search').value='';f.$('#location-search').handlers.input();
  assert.equal(select.value,'');
  assert.match(select.innerHTML,/<option value="">ทุกสถานที่/);
