@@ -158,6 +158,10 @@ export function createGenDispatchEvents(owner,plantsGetter,iconUrl,cloud,session
     close();
    }
    input.addEventListener('click',()=>{if(list.hidden)show();});
+   function exactMatches(query){
+    const byCode=options.filter(({code})=>searchKey(code)===query);
+    return byCode.length?byCode:options.filter(({plant})=>searchKey(plant)===query);
+   }
    function searchByInput(){
     clearTimeout(autoSelectTimer);
     selected=null;
@@ -165,11 +169,14 @@ export function createGenDispatchEvents(owner,plantsGetter,iconUrl,cloud,session
     show(input.value);
     const query=searchKey(input.value);
     if(!query)return;
-    const exact=options.filter(({code})=>searchKey(code)===query);
+    const exact=exactMatches(query);
     if(exact.length!==1)return;
     const index=options.indexOf(exact[0]);
-    const hasLongerCode=options.some(({code})=>searchKey(code)!==query&&searchKey(code).startsWith(query));
-    if(hasLongerCode)autoSelectTimer=setTimeout(()=>{if(searchKey(input.value)===query)choose(index);},350);
+    const hasLongerMatch=options.some(({code,plant})=>[code,plant].some(value=>{
+     const key=searchKey(value);
+     return key!==query&&key.startsWith(query);
+    }));
+    if(hasLongerMatch)autoSelectTimer=setTimeout(()=>{if(searchKey(input.value)===query)choose(index);},350);
     else choose(index);
    }
    input.addEventListener('input',event=>{if(!event.isComposing)searchByInput();});
@@ -182,7 +189,7 @@ export function createGenDispatchEvents(owner,plantsGetter,iconUrl,cloud,session
    updatePlantCode();
    input.addEventListener('blur',()=>{
     const query=searchKey(input.value);
-    const matches=options.filter(({code})=>query&&searchKey(code)===query);
+    const matches=query?exactMatches(query):[];
     if(!list.hidden&&!selected&&matches.length===1)choose(options.indexOf(matches[0]));
     else close();
    });

@@ -1,6 +1,6 @@
 import {mountRecordHistory} from './record-history.js?v=20261114-record-history';
 import {createGenDispatchEventStore} from './gen-dispatch-event-store.js?v=20261201-blue-stamp';
-import {createGenDispatchEvents,sppFontFaces} from './gen-dispatch-events.js?v=20261205-event-plant-autocode';
+import {createGenDispatchEvents,sppFontFaces} from './gen-dispatch-events.js?v=20261205-plant-name-and-sort';
 import {editIconUrl} from './edit-icons.js?v=20261115-dashboard-actions';
 const regions=['กลางบน','ตะวันออก'];
 const contractTypes=['Firm','Non-Firm'];
@@ -99,7 +99,9 @@ export function openGenDispatchReference(cloud,session){
 
  tableWindow.document.open();tableWindow.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>รายชื่อ SPP ที่ อปก. ดูแล — CROD GRID CARE</title><style>${sharedStyles}</style><style>*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#f3f7fa}.gen-dispatch-reference{width:100%;max-width:none;min-height:100vh;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:28px}.gen-dispatch-reference .work-draft-title h2{font-size:28px}@media (hover:hover){.gen-dispatch-reference .work-draft-title button:hover{outline:5px solid #dc2626;outline-offset:0}}.gen-dispatch-reference [data-filter-events]{display:inline-flex;align-items:center;gap:7px}.gen-dispatch-reference .work-draft-title :is(button,[data-filter-control]){height:44px;min-height:44px}.gen-dispatch-reference [data-filter-control]{width:auto;flex:0 0 auto;padding:8px 12px;border:1px solid #cbdde5;border-radius:10px;background:white;color:#193c50;font:inherit;font-weight:600}.gen-dispatch-reference table{font-size:14px;min-width:1350px}.gen-dispatch-reference .table-wrap{border:1px solid #dbe7ed;border-radius:14px;background:white}.gen-dispatch-reference th{font-size:13px}.gen-dispatch-reference td{padding:17px 12px}.gen-dispatch-reference [data-close-page]{flex-shrink:0;white-space:nowrap}.gen-dispatch-reference tbody td{vertical-align:middle;padding:9px 12px;line-height:1.5}.gen-dispatch-reference tbody td strong{margin:0}.gen-dispatch-reference .dispatch-edit-cell{position:sticky;right:0;z-index:1;background:#fff;box-shadow:-4px 0 8px #193c5008;min-width:60px;text-align:center;vertical-align:middle;padding:9px 12px}.gen-dispatch-reference tbody tr:nth-child(even) .dispatch-edit-cell{background:#f5fafc}.gen-dispatch-reference th:last-child{position:sticky;right:0;z-index:2;background:#f7f9fa;text-align:center}.gen-dispatch-reference .dispatch-edit-button{padding:4px 9px;background:transparent;border:1px solid transparent;border-radius:8px;color:#087f83;font:inherit;font-weight:600;white-space:nowrap}.dispatch-edit-button:enabled:hover{background:#e1f3f3;border-color:#8ac6c5}.dispatch-edit-button:focus-visible{outline:3px solid #087f83;outline-offset:2px}.dispatch-edit-button:disabled{opacity:.55}.gen-dispatch-reference .dispatch-mw{text-align:center;min-width:130px}.gen-dispatch-reference .dispatch-description{min-width:210px;max-width:380px;white-space:normal;overflow-wrap:anywhere}.gen-dispatch-reference .dispatch-control{text-align:center;white-space:nowrap}.gen-dispatch-reference .dispatch-status{display:inline-block;min-width:70px;padding:3px 10px;border-radius:999px;background:#e2e8f0;color:#475569;font-weight:700}.gen-dispatch-reference .dispatch-status[data-status="kV"]{background:#fee2e2;color:#b91c1c}.gen-dispatch-reference .dispatch-status[data-status="MV"]{background:#dbeafe;color:#1d4ed8}.gen-dispatch-reference .dispatch-status[data-status="Disable"]{background:#ffedd5;color:#b45309}.dispatch-news{display:inline-flex;margin-left:8px;align-items:center;vertical-align:middle}.dispatch-news img{display:block;width:28px;height:28px;object-fit:contain}.gen-dispatch-reference .work-draft-title{flex-wrap:wrap;gap:16px}.dispatch-title-group{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.dispatch-header-actions{display:flex;align-items:center;gap:12px}@media(min-width:1320px){.gen-dispatch-reference .work-draft-title,.gen-dispatch-reference .dispatch-title-group{flex-wrap:nowrap}.dispatch-title-group h2,.dispatch-title-group button,.dispatch-header-actions button{white-space:nowrap}}@media(max-width:780px){.gen-dispatch-reference .work-draft-title{flex-wrap:wrap}.dispatch-title-group,.dispatch-header-actions{flex-wrap:wrap;gap:12px}}@media(max-width:600px){.gen-dispatch-reference{padding:16px}.gen-dispatch-reference .work-draft-title h2{font-size:24px}}</style></head><body></body></html>`);tableWindow.document.close();
  const page=tableWindow.document.createElement('section');page.className='gen-dispatch-page gen-dispatch-reference work-draft-dialog';
- page.innerHTML=`<div class="work-draft-title"><div class="dispatch-title-group"><div><h2>รายชื่อ SPP ที่ อปก. ดูแล</h2></div><button type="button" data-show-events>แสดง SPP event</button><button type="button" data-filter-events aria-pressed="false" title="แสดงเฉพาะโรงไฟฟ้าที่มีเหตุการณ์"><img src="${filterIcon}" width="18" height="18" alt="">รฟ ที่มีเหตุการณ์</button><select data-filter-control aria-label="กรองตามสถานะ kV/MV"><option value="">kV/MV ทุกสถานะ</option>${controlStates.map(([label])=>`<option>${label}</option>`).join('')}</select><button type="button" data-kv-picture="east">kV-East</button><button type="button" data-kv-picture="north">kV-North</button></div><div class="dispatch-header-actions"><button type="button" class="primary" data-create-plant>+ โรงไฟฟ้า</button><button type="button" class="primary" data-create-event>+ SPP event</button><button type="button" class="primary" data-close-page style="background:#087f83;color:#fff;border-color:#087f83;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap">ปิด <span aria-hidden="true">×</span></button></div></div><div class="gen-dispatch-toolbar"><input type="search" placeholder="ค้นหารหัส โรงไฟฟ้า ภูมิภาค หรือจุดเชื่อมต่อ" aria-label="ค้นหา Gen Dispatch"></div><p role="status" data-load-status></p><div class="table-wrap"><table><thead><tr>${plantColumns.map(([,label,css=''])=>`<th scope="col" class="${css}">${label}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
+ page.innerHTML=`<div class="work-draft-title"><div class="dispatch-title-group"><div><h2>รายชื่อ SPP ที่ อปก. ดูแล</h2></div><button type="button" data-show-events>แสดง SPP event</button><button type="button" data-filter-events aria-pressed="false" title="แสดงเฉพาะโรงไฟฟ้าที่มีเหตุการณ์"><img src="${filterIcon}" width="18" height="18" alt="">รฟ ที่มีเหตุการณ์</button><select data-filter-control aria-label="กรองตามสถานะ kV/MV"><option value="">kV/MV ทุกสถานะ</option>${controlStates.map(([label])=>`<option>${label}</option>`).join('')}</select><button type="button" data-kv-picture="east">kV-East</button><button type="button" data-kv-picture="north">kV-North</button></div><div class="dispatch-header-actions"><button type="button" class="primary" data-create-plant>+ โรงไฟฟ้า</button><button type="button" class="primary" data-create-event>+ SPP event</button><button type="button" class="primary" data-close-page style="background:#087f83;color:#fff;border-color:#087f83;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap">ปิด <span aria-hidden="true">×</span></button></div></div><div class="gen-dispatch-toolbar"><input type="search" placeholder="ค้นหารหัส โรงไฟฟ้า ภูมิภาค หรือจุดเชื่อมต่อ" aria-label="ค้นหา Gen Dispatch"></div><p role="status" data-load-status></p><div class="table-wrap"><table><thead><tr>${plantColumns.map(([key,label,css=''])=>key==='edit'
+   ?`<th scope="col" class="${css}">${label}</th>`
+   :`<th scope="col" class="${css}"><button type="button" class="table-sort" data-plant-sort="${key}">${label}<span class="sort-mark" aria-hidden="true">↕</span></button></th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
  const search=page.querySelector('input'),status=page.querySelector('[data-load-status]');
  const controlFilter=page.querySelector('[data-filter-control]');
  const createPlantButton=page.querySelector('[data-create-plant]');createPlantButton.disabled=true;createPlantButton.onclick=()=>{if(ready&&canCreate())editor();};
@@ -120,6 +122,18 @@ export function openGenDispatchReference(cloud,session){
   }
  }
 
+ const sortButtons=[...page.querySelectorAll('[data-plant-sort]')];
+ const collator=new Intl.Collator('th',{numeric:true,sensitivity:'base'});
+ let sortKey='',sortDirection=1;
+ function comparePlants(a,b){
+  const left=sortKey==='kvControl'?plantControlCategory(a):a[sortKey];
+  const right=sortKey==='kvControl'?plantControlCategory(b):b[sortKey];
+  const leftBlank=left===null||left===undefined||left==='';
+  const rightBlank=right===null||right===undefined||right==='';
+  if(leftBlank||rightBlank)return Number(leftBlank)-Number(rightBlank);
+  const order=typeof left==='number'&&typeof right==='number'?left-right:collator.compare(String(left),String(right));
+  return order*sortDirection;
+ }
  const render=()=>{
   if(!ready)return;
   const namesWithEvents=new Set(eventRows.flatMap(event=>[event.plant,...(Array.isArray(event.subEvents)?event.subEvents.map(child=>child.plant):[])]).map(plantKey).filter(Boolean));
@@ -130,6 +144,7 @@ export function openGenDispatchReference(cloud,session){
    &&(!q||plantControlCategory(row).toLocaleLowerCase('th').includes(q)
     ||searchKeys.some(key=>String(row[key]??'').toLocaleLowerCase('th').includes(q)))
   );
+  if(sortKey)rows.sort(comparePlants);
   Object.assign(page.querySelector('table').dataset,{searchTotal:String(records.length),searchMatched:String(rows.length)});
   page.querySelector('tbody').innerHTML=rows.map(row=>`<tr>${plantColumns.map(([key,,css=''])=>
    `<td class="${css}">${plantCell(row,key,namesWithEvents)}</td>`
@@ -138,6 +153,25 @@ export function openGenDispatchReference(cloud,session){
   const total=rows.reduce((sum,row)=>sum+(row.mw??0),0).toLocaleString('th-TH');
   status.textContent=`${rows.length} รายการ · MW สัญญารวม${missing?'ที่ระบุ':''} ${total} MW${missing?' · ไม่ระบุ MW สัญญา '+missing+' รายการ':''}`;
  };
+ for(const button of sortButtons){
+  button.onclick=()=>{
+   const key=button.dataset.plantSort;
+   sortDirection=sortKey===key?-sortDirection:1;
+   sortKey=key;
+   for(const other of sortButtons){
+    const th=other.closest('th');
+    const marker=other.querySelector('.sort-mark');
+    if(other===button){
+     th.setAttribute('aria-sort',sortDirection===1?'ascending':'descending');
+     marker.textContent=sortDirection===1?'↑':'↓';
+    }else{
+     th.removeAttribute('aria-sort');
+     marker.textContent='↕';
+    }
+   }
+   render();
+  };
+ }
  function editor(row=null){
   const creating=!row,allowed=()=>creating?canCreate():canEdit();
   if(!allowed()||!ready)return;row=creating?Object.fromEntries(fields.map(([key])=>[key,key==='mw'?null:''])):{...row};
