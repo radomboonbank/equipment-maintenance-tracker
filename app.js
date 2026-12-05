@@ -226,6 +226,7 @@ for(const [code,name] of locationByValue.values()){
 }
 let extraLocations=[];
 let autoLocationValue='';
+let keyboardLocationValue='';
 function renderLocationOptions(){
  const select=$('#station'),selected=select.value;
  const query=locationSearchKey($('#location-search').value);
@@ -239,12 +240,12 @@ function renderLocationOptions(){
  ).join('');
  select.innerHTML=`<option value="">${query?'ตามคำค้น':'ทุกสถานที่'}</option>`+(options||'<option disabled>ไม่พบสถานที่ที่ค้นหา</option>');
  select.value=(locationByValue.has(selected)||extraLocations.some(entry=>entry.value===selected))?selected:'';
- select.size=query&&!select.value&&matchCount>1?Math.min(9,1+groups.length+matchCount):1;
+ select.size=query&&(!select.value||select.value===keyboardLocationValue)&&matchCount>1?Math.min(9,1+groups.length+matchCount):1;
 }
 function filtered(){
  const query=$('#search').value.toLowerCase().trim();
  const value=$('#station').value;
- const selected=value===autoLocationValue?'':value;
+ const selected=value===autoLocationValue||value===keyboardLocationValue?'':value;
  const location=locationByValue.get(selected);
  const filters={eventType:$('#event-filter').value,equipmentType:$('#equipment-filter').value,station:location?'':selected,location};
  const locationQuery=selected?'':locationSearchKey($('#location-search').value);
@@ -301,7 +302,7 @@ function renderList(){
 
 $('#location-search').addEventListener('input',()=>{
  const select=$('#station');
- autoLocationValue=select.value='';
+ autoLocationValue=keyboardLocationValue=select.value='';
  renderLocationOptions();
  const query=locationSearchKey($('#location-search').value);
  if(query){
@@ -321,11 +322,36 @@ $('#location-search').addEventListener('input',()=>{
  page=1;
  renderList();
 });
-$('#station').addEventListener('change',()=>{
- autoLocationValue='';
+function commitLocation(){
+ autoLocationValue=keyboardLocationValue='';
  renderLocationOptions();
  page=1;
  renderList();
+}
+$('#station').addEventListener('change',commitLocation);
+$('#station').addEventListener('pointerdown',()=>{
+ if(keyboardLocationValue){
+  keyboardLocationValue=$('#station').value='';
+ }
+});
+$('#location-search').addEventListener('keydown',event=>{
+ const select=$('#station');
+ if(event.isComposing||select.size<=1)return;
+ if(event.key==='Enter'&&keyboardLocationValue){
+  event.preventDefault();
+  commitLocation();
+ }else if(event.key==='Escape'&&keyboardLocationValue){
+  event.preventDefault();
+  keyboardLocationValue=select.value='';
+ }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+  const options=Array.from(select.options).filter(option=>option.value&&!option.disabled);
+  if(!options.length)return;
+  event.preventDefault();
+  const current=options.findIndex(option=>option.value===keyboardLocationValue);
+  const step=event.key==='ArrowDown'?1:-1;
+  const next=current<0?(step>0?0:options.length-1):Math.max(0,Math.min(options.length-1,current+step));
+  keyboardLocationValue=select.value=options[next].value;
+ }
 });
 for(const sel of ['#search','#event-filter','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
 $('.table-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)edit(data.find(r=>r.id===b.dataset.edit))});
