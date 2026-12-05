@@ -36,6 +36,11 @@ test('searching, filtering and paging update the table without rebuilding dashbo
  assert.doesNotMatch(f.$('#station').innerHTML,/SR1: สระบุรี/);
  f.$('#station').value=f.$('#station').innerHTML.match(/value="([^"]+)">BBG: บ้านบึง/)[1];f.$('#station').handlers.change();
  assert.equal(f.$('#count').textContent,12);assert.equal(f.$('#next').disabled,true);
+ f.$('#location-search').value='SR1';f.$('#location-search').handlers.input();
+ assert.equal(f.$('#station').value,'');
+ assert.doesNotMatch(f.$('#station').innerHTML,/BBG: บ้านบึง/);
+ assert.match(f.$('#station').innerHTML,/SR1: สระบุรี/);
+ assert.equal(f.$('#count').textContent,25);
  assert.equal(f.dashboardRenders,1);assert.equal(f.summaryRenders,2);
 });
 test('a new data snapshot still rebuilds summaries and preserves the active search',async()=>{

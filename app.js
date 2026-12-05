@@ -285,7 +285,13 @@ function renderList(){
  }else $('#empty').innerHTML='<strong>ยังไม่มีรายการในมุมมองนี้</strong><p>ยังไม่มีข้อมูลที่ตรงกับตัวกรอง</p>';
 }
 
-$('#location-search').addEventListener('input',renderLocationOptions);
+$('#location-search').addEventListener('input',()=>{
+ const select=$('#station');
+ const hadSelection=Boolean(select.value);
+ select.value='';
+ renderLocationOptions();
+ if(hadSelection){page=1;renderList();}
+});
 for(const sel of ['#search','#event-filter','#station','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
 $('.table-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)edit(data.find(r=>r.id===b.dataset.edit))});
 $('#gen-dispatch-nav').onclick=()=>openGenDispatchReference(cloud,()=>({user,role,duty:memberDuty,username}));
