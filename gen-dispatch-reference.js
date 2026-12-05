@@ -90,7 +90,8 @@ export function openGenDispatchReference(cloud,session){
  ];
  const searchKeys=[...new Set([...fields,...plantColumns.filter(([key])=>key!=='edit')].map(([key])=>key))];
  const valid=r=>r&&fields.every(([k])=>k==='mw'?(r[k]===null||typeof r[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0):(['phone','peaCenter','province'].includes(k)&&r[k]===undefined||typeof r[k]==='string'))&&controlStates.some(([,value])=>value===r.kvControl);
- let records=[],ready=false,stop=null,stopEvents=null,eventRows=[],eventsOnly=false;
+ let records=[],eventPlants=[],ready=false,stop=null,stopEvents=null,stopEventPlants=null,eventRows=[],eventsOnly=false;
+ let eventPlantsUnavailable=false;
  const canEdit=()=>{const c=session();return !!c.user&&c.role==='admin'&&['super admin','king admin'].includes(c.duty);};
  const canCreate=()=>{const c=session();return canEdit()||!!c.user&&c.role==='editor'&&c.duty==='cac term';};
  const tableWindow=window.open('','_blank');if(!tableWindow){window.alert('เปิด Gen Dispatch ไม่ได้ กรุณาอนุญาตป๊อปอัปสำหรับเว็บไซต์นี้ แล้วลองอีกครั้ง');return;}
@@ -117,7 +118,9 @@ export function openGenDispatchReference(cloud,session){
     const category=plantControlCategory(row);
     return `<span class="dispatch-status" data-status="${category}">${category}</span>`;
    }
-   case 'edit':return `<button type="button" class="dispatch-edit-button" data-edit-dispatch="${escape(row._rowId)}" aria-label="แก้ไข ${escape(row.code)}" ${canEdit()?'':'disabled'}>แก้ไข</button>`;
+   case 'edit':
+    if(row._eventPlant)return '<span title="ข้อมูลโรงไฟฟ้าจากทะเบียนเหตุการณ์" aria-label="รายการจากทะเบียนเหตุการณ์">—</span>';
+    return `<button type="button" class="dispatch-edit-button" data-edit-dispatch="${escape(row._rowId)}" aria-label="แก้ไข ${escape(row.code)}" ${canEdit()?'':'disabled'}>แก้ไข</button>`;
    default:return escape(row[key]??(key==='mw'?'-':''));
   }
  }
@@ -138,20 +141,26 @@ export function openGenDispatchReference(cloud,session){
   if(!ready)return;
   const namesWithEvents=new Set(eventRows.flatMap(event=>[event.plant,...(Array.isArray(event.subEvents)?event.subEvents.map(child=>child.plant):[])]).map(plantKey).filter(Boolean));
   const q=search.value.trim().toLocaleLowerCase('th');
-  const rows=records.filter(row=>
+  const codeKey=code=>String(code??'').trim().toUpperCase();
+  const registryCodes=new Set(records.map(row=>codeKey(row.code)));
+  const lastOrder=Math.max(0,...records.map(row=>Math.max(row.sourceOrder??0,row._rowOrder??0)));
+  const additional=eventPlants.filter(row=>!registryCodes.has(codeKey(row.code)))
+   .map((row,index)=>({...row,sourceOrder:lastOrder+index+1,_eventPlant:true}));
+  const allRows=[...records,...additional];
+  const rows=allRows.filter(row=>
    (!controlFilter.value||plantControlCategory(row)===controlFilter.value)
    &&(!eventsOnly||namesWithEvents.has(plantKey(row.plant)))
    &&(!q||plantControlCategory(row).toLocaleLowerCase('th').includes(q)
     ||searchKeys.some(key=>String(row[key]??'').toLocaleLowerCase('th').includes(q)))
   );
   if(sortKey)rows.sort(comparePlants);
-  Object.assign(page.querySelector('table').dataset,{searchTotal:String(records.length),searchMatched:String(rows.length)});
+  Object.assign(page.querySelector('table').dataset,{searchTotal:String(allRows.length),searchMatched:String(rows.length)});
   page.querySelector('tbody').innerHTML=rows.map(row=>`<tr>${plantColumns.map(([key,,css=''])=>
    `<td class="${css}">${plantCell(row,key,namesWithEvents)}</td>`
   ).join('')}</tr>`).join('')||`<tr><td colspan="${plantColumns.length}" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td></tr>`;
   const missing=rows.filter(row=>row.mw===null).length;
   const total=rows.reduce((sum,row)=>sum+(row.mw??0),0).toLocaleString('th-TH');
-  status.textContent=`${rows.length} รายการ · MW สัญญารวม${missing?'ที่ระบุ':''} ${total} MW${missing?' · ไม่ระบุ MW สัญญา '+missing+' รายการ':''}`;
+  status.textContent=`${rows.length} รายการ · MW สัญญารวม${missing?'ที่ระบุ':''} ${total} MW${missing?' · ไม่ระบุ MW สัญญา '+missing+' รายการ':''}${eventPlantsUnavailable?' · โหลดทะเบียนโรงไฟฟ้าเหตุการณ์ไม่สำเร็จ':''}`;
  };
  for(const button of sortButtons){
   button.onclick=()=>{
@@ -244,11 +253,22 @@ ${escape(row.note)}</textarea></label>`:key==='kvControl'?selectField(key,label,
   viewer.addEventListener('close',()=>viewer.remove(),{once:true});doc.body.append(viewer);viewer.showModal();
  });
  controlFilter.onchange=render;
- search.oninput=render;page.querySelector('[data-close-page]').onclick=()=>tableWindow.close();tableWindow.addEventListener('pagehide',()=>{stop?.();stop=null;stopEvents?.();stopEvents=null;},{once:true});tableWindow.document.body.append(page);
+ search.oninput=render;page.querySelector('[data-close-page]').onclick=()=>tableWindow.close();tableWindow.addEventListener('pagehide',()=>{stop?.();stop=null;stopEvents?.();stopEvents=null;stopEventPlants?.();stopEventPlants=null;},{once:true});tableWindow.document.body.append(page);
  status.textContent='กำลังโหลดข้อมูล Gen Dispatch จาก Firebase…';
  const failed=()=>{ready=false;createPlantButton.disabled=true;records=[];page.querySelector('tbody').innerHTML=`<tr><td colspan="${plantColumns.length}">ยังโหลดข้อมูลไม่ได้ กรุณาปิดตารางแล้วลองใหม่</td></tr>`;status.textContent='เชื่อมต่อ Gen Dispatch ไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตและสิทธิ์ Firebase';};
  if(!cloud){failed();return;}
- const eventStore=createGenDispatchEventStore(cloud,session);if(eventStore.canRead()){try{stopEvents=eventStore.listen(rows=>{eventRows=rows;render();},()=>{eventRows=[];render();});}catch{eventRows=[];render();}}
+ const eventStore=createGenDispatchEventStore(cloud,session);
+ if(eventStore.canRead()){
+  try{stopEvents=eventStore.listen(rows=>{eventRows=rows;render();},()=>{eventRows=[];render();});}catch{eventRows=[];render();}
+  const eventPlantsFailed=()=>{eventPlantsUnavailable=true;render();};
+  try{
+   stopEventPlants=cloud.onSnapshot(cloud.collection(cloud.db,'GenDispatchEventPlants'),snapshot=>{
+    eventPlants=snapshot.docs.map(doc=>doc.data().data).filter(row=>row?.code&&row.plant);
+    eventPlantsUnavailable=false;
+    render();
+   },eventPlantsFailed);
+  }catch{eventPlantsFailed();}
+ }
  try{stop=cloud.onSnapshot(cloud.query(cloud.collection(cloud.db,'GenDispatch'),cloud.orderBy('rowOrder')),snapshot=>{records=snapshot.docs.map(d=>({id:d.id,...d.data()})).filter(d=>d.schemaVersion===2&&d.type==='gen-dispatch').map(d=>({...d.data,_audit:{createdAt:d.createdAt,createdBy:d.createdBy,updatedAt:d.updatedAt,updatedBy:d.updatedBy},_rowOrder:d.rowOrder,_rowId:d.id,_revision:d.revision}));ready=true;createPlantButton.disabled=!canCreate();render();},failed);}catch{failed();}
 }
 
