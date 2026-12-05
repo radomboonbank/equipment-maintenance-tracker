@@ -362,7 +362,7 @@ service cloud.firestore {
     && d.schemaVersion == 2 && d.type == 'gen-dispatch'
     && d.rowOrder is int && d.rowOrder > 0
     && v is map && v.keys().hasAll(['date','region','code','plant','mw','connection','kvControl','note'])
-    && v.keys().hasOnly(['date','region','code','plant','mw','connection','kvControl','note','phone','contactPhone','peaCenter','province',
+    && v.keys().hasOnly(['date','region','code','plant','mw','connection','kvControl','note','phone','peaCenter','province',
       'sourceOrder','contractType','measurementName','measurementId','sourceKvMv'])
     && (!('sourceOrder' in v) || (v.sourceOrder is int && v.sourceOrder > 0))
     && (!('contractType' in v) || (v.contractType is string && v.contractType.size() <= 250))
@@ -372,7 +372,6 @@ service cloud.firestore {
     && (!('province' in v) || (v.province is string && v.province.size() <= 100))
     && (!('peaCenter' in v) || (v.peaCenter is string && v.peaCenter.size() <= 100))
     && (!('phone' in v) || (v.phone is string && v.phone.size() <= 250))
-    && (!('contactPhone' in v) || (v.contactPhone is string && v.contactPhone.size() <= 250))
     && v.date is string && v.date.size() <= 30
     && v.region is string && v.region.size() <= 100
     && v.code is string && v.code.size() <= 100
