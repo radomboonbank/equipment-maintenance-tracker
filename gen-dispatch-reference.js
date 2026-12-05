@@ -2,7 +2,8 @@ import {mountRecordHistory} from './record-history.js?v=20261114-record-history'
 import {createGenDispatchEventStore} from './gen-dispatch-event-store.js?v=20261201-blue-stamp';
 import {createGenDispatchEvents,sppFontFaces} from './gen-dispatch-events.js?v=20261201-blue-stamp';
 import {editIconUrl} from './edit-icons.js?v=20261115-dashboard-actions';
-const regions=['กลางบน - หถก1&2','กลางบน - หถก3','กลางตะวันออก - หถก4&5&6'];
+const regions=['กลางบน','ตะวันออก'];
+const contractTypes=['Firm','Non-Firm'];
 const controlStates=[
  ['kV','On'],
  ['MV','MV'],
@@ -20,11 +21,6 @@ export function plantControlCategory(row){
   : row.sourceKvMv==='MV'))return 'MV';
  return 'ยังไม่มี';
 }
-const sourcePlantFields=[
- ['sourceOrder','ลำดับ'],['contractType','ประเภทสัญญา'],
- ['measurementName','MEANAME'],['measurementId','FK_MEASUREMENT'],
- ['sourceKvMv','kV-MV ต้นฉบับ'],['mvControl','MV Control'],
-];
 const plantColumns=[
  ['date','วันที่เริ่ม','dispatch-date thai-date-display'],['sourceOrder','ลำดับ'],
  ['region','ภูมิภาค/ศูนย์'],['contractType','ประเภทสัญญา'],['code','PNAME'],
@@ -75,12 +71,20 @@ export function openGenDispatchReference(cloud,session){
 
  const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function optionField(key,label,value){
-  const editable=key==='peaCenter';
-  const options=editable?peaCenters:regions;
-  return `<div class="center-field"><label for="edit-${key}">${label}</label><input id="edit-${key}" name="${key}" role="combobox" aria-controls="${key}-options" aria-expanded="false" autocomplete="off" ${editable?'aria-autocomplete="list"':'readonly placeholder="เลือกจากรายการ"'} value="${escape(value)}"><div id="${key}-options" class="center-options" role="listbox" aria-label="${label}" hidden>${options.map((name,i)=>`<div id="${key}-option-${i}" role="option">${escape(name)}</div>`).join('')}</div></div>`;
+  const options=peaCenters;
+  return `<div class="center-field"><label for="edit-${key}">${label}</label><input id="edit-${key}" name="${key}" role="combobox" aria-controls="${key}-options" aria-expanded="false" autocomplete="off" aria-autocomplete="list" value="${escape(value)}"><div id="${key}-options" class="center-options" role="listbox" aria-label="${label}" hidden>${options.map((name,i)=>`<div id="${key}-option-${i}" role="option">${escape(name)}</div>`).join('')}</div></div>`;
  }
- const fields=[['date','วันที่เริ่มประสานงานกับ อปก.'],['region','Zone ที่ตั้งของโรงไฟฟ้า'],['code','รหัสโรงไฟฟ้า (PNAME)'],['plant','ชื่อโรงไฟฟ้า'],['mw','MW สัญญา'],['phone','เบอร์ติดต่อ'],['connection','จุดเชื่อมต่อ/เส้นทาง'],['province','อยู่จังหวัด'],['egatConnection','จุดเชื่อมโยง กฟผ.'],['kvControl','สถานะ kV/MV'],['peaCenter','ศูนย์ กฟภ. ที่ประสานงาน'],['note','หมายเหตุ'],...sourcePlantFields];
- const valid=r=>r&&fields.every(([k])=>k==='sourceOrder'?r[k]===undefined||(Number.isSafeInteger(r[k])&&r[k]>0):k==='mw'?(r[k]===null||typeof r[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0):(['phone','egatConnection','peaCenter','province'].includes(k)&&r[k]===undefined||typeof r[k]==='string'))&&controlStates.some(([,value])=>value===r.kvControl);
+ function selectField(key,label,choices,value){
+  const current=String(value??'');
+  const placeholder=choices.some(([,option])=>option===current)?'':
+   `<option value="${escape(current)}" hidden selected>${current?escape(current):'เลือกจากรายการ'}</option>`;
+  return `<label for="edit-${key}">${label}<select id="edit-${key}" name="${key}">${placeholder}${choices.map(([name,option])=>
+   `<option value="${escape(option)}" ${option===current?'selected':''}>${escape(name)}</option>`
+  ).join('')}</select></label>`;
+ }
+ const fields=[['date','วันที่เริ่มประสานงานกับ อปก.'],['region','ภูมิภาค'],['code','PNAME'],['plant','ชื่อโรงไฟฟ้า'],['mw','MW สัญญา'],['phone','เบอร์ติดต่อ'],['connection','จุดเชื่อมต่อ/เส้นทาง'],['province','อยู่จังหวัด'],['egatConnection','จุดเชื่อมโยง กฟผ.'],['kvControl','kV-MV'],['peaCenter','ศูนย์ กฟภ. ที่ประสานงาน'],['note','หมายเหตุ'],['contractType','ประเภท'],['measurementName','MEANAME'],['measurementId','FK_MEASUREMENT']];
+ const searchKeys=[...new Set([...fields,...plantColumns.filter(([key])=>key!=='edit')].map(([key])=>key))];
+ const valid=r=>r&&fields.every(([k])=>k==='mw'?(r[k]===null||typeof r[k]==='number'&&Number.isFinite(r[k])&&r[k]>=0):(['phone','egatConnection','peaCenter','province'].includes(k)&&r[k]===undefined||typeof r[k]==='string'))&&controlStates.some(([,value])=>value===r.kvControl);
  let records=[],ready=false,stop=null,stopEvents=null,eventRows=[],eventsOnly=false;
  const canEdit=()=>{const c=session();return !!c.user&&c.role==='admin'&&['super admin','king admin'].includes(c.duty);};
  const canCreate=()=>{const c=session();return canEdit()||!!c.user&&c.role==='editor'&&c.duty==='cac term';};
@@ -123,7 +127,7 @@ export function openGenDispatchReference(cloud,session){
    (!controlFilter.value||plantControlCategory(row)===controlFilter.value)
    &&(!eventsOnly||namesWithEvents.has(plantKey(row.plant)))
    &&(!q||plantControlCategory(row).toLocaleLowerCase('th').includes(q)
-    ||fields.some(([key])=>String(row[key]??'').toLocaleLowerCase('th').includes(q)))
+    ||searchKeys.some(key=>String(row[key]??'').toLocaleLowerCase('th').includes(q)))
   );
   Object.assign(page.querySelector('table').dataset,{searchTotal:String(records.length),searchMatched:String(rows.length)});
   page.querySelector('tbody').innerHTML=rows.map(row=>`<tr>${plantColumns.map(([key,,css=''])=>
@@ -142,16 +146,15 @@ export function openGenDispatchReference(cloud,session){
   const win=tableWindow.open('','_blank');if(!win){status.textContent='เปิดหน้าแก้ไขไม่ได้ กรุณาอนุญาตป๊อปอัปสำหรับเว็บไซต์นี้ แล้วกดแก้ไขอีกครั้ง';return;}
   const tableTypography=tableWindow.getComputedStyle(page.querySelector('table')),editorFontFamily=tableTypography.fontFamily,editorFontSize=tableTypography.fontSize;
   win.document.open();win.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${creating?'เพิ่มโรงไฟฟ้า':'แก้ไข '+escape(row.code)} — Gen Dispatch</title><style>${sppFontFaces}.center-field{position:relative}.center-options{position:absolute;z-index:2;top:100%;left:0;right:0;background:white;border:1px solid #cbdde5;border-radius:9px;box-shadow:0 4px 14px #193c5020;overflow:hidden;font:inherit;font-family:"Noto Sans Thai",Tahoma,sans-serif}.center-field input[readonly]{cursor:pointer}.center-field:has(input[readonly])::after{content:"▾";position:absolute;right:14px;bottom:14px;pointer-events:none}.center-options [role=option]{padding:8px 14px;font-weight:400;cursor:pointer}.center-options [role=option]:hover,.center-options [aria-selected=true]{background:#e8f5f5}*{box-sizing:border-box}body{margin:0;font-family:${editorFontFamily};font-size:${editorFontSize};color:#193c50;background:#eef4f7}header{background:#102d3a;color:white;padding:20px max(24px,calc((100% - 1000px)/2));font-size:14px}main{max-width:1000px;margin:32px auto;padding:0 24px}h1{font-size:28px;margin:0 0 12px}p{line-height:1.7;color:#66808e}.card{padding:28px;background:white;border:1px solid #d7e5eb;border-radius:16px;margin-top:24px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:22px}label{display:block;font-size:14px;font-weight:600}.wide{grid-column:1/-1}input,textarea,select{display:block;width:100%;border:1px solid #cbdde5;background:#fbfdfe;border-radius:9px;padding:12px 14px;font-family:inherit;font-size:inherit;font-weight:400;color:#193c50;margin-top:9px}textarea{min-height:110px;resize:vertical}input:focus,textarea:focus,select:focus{outline:2px solid #49bcb7;outline-offset:1px}.hint{font-size:12px;color:#6d8491;font-weight:400;display:block;margin-top:8px}.actions{display:flex;justify-content:flex-end;gap:12px;margin-top:28px}button{font:inherit;font-weight:600;padding:12px 20px;border-radius:9px;border:1px solid #c8dce5;background:white;color:#244c60;cursor:pointer}.primary{background:#087f83;border-color:#087f83;color:white}.primary:hover{background:#066a6e}.delete-record{margin-right:auto;color:#d94c40}.delete-record:hover{background:#fff1ef;border-color:#e7b5af}#edit-status{min-height:24px;white-space:pre-wrap}#edit-status[data-error]{color:#b42318}#edit-status[data-success]{color:#08734f}@media(max-width:620px){.fields{grid-template-columns:1fr}.wide{grid-column:auto}main{margin-top:24px;padding:0 16px}.card{padding:20px}.actions{flex-wrap:wrap}.actions button{flex:1}}</style></head><body><header>CROD GRID CARE / Gen Dispatch / แก้ไขข้อมูล</header><main><h1>${creating?'เพิ่มโรงไฟฟ้า SPP':'แก้ไข ข้อมูล SPP'}</h1><form class="card" id="dispatch-edit-form"><div class="fields">${fields.map(([key,label])=>key==='note'?`<label class="wide" for="edit-note">${label}<textarea id="edit-note" name="note" maxlength="2000">
-${escape(row.note)}</textarea></label>`:key==='kvControl'?`<label for="edit-kvControl">${label}<select id="edit-kvControl" name="kvControl">${controlStates.map(([name,value])=>`<option value="${value}" ${name===plantControlCategory(row)?'selected':''}>${name}</option>`).join('')}</select></label>`:['region','peaCenter'].includes(key)?optionField(key,label,row[key]):`<label class="${['egatConnection','note'].includes(key)?'wide':''}" for="edit-${key}">${label}<input id="edit-${key}" name="${key}" ${key==='date'?'data-thai-date-format="short"':''} type="${['mw','sourceOrder'].includes(key)?'number':key==='phone'?'tel':'text'}" ${key==='mw'?'min="0" step="any"':key==='sourceOrder'?'min="1" step="1"':''} value="${escape(row[key])}">${key==='mw'?'<span class="hint">เว้นว่างเมื่อไม่ระบุ MW สัญญา</span>':''}</label>`).join('')}</div><p id="edit-status" role="status" aria-live="polite"></p><div class="actions"><button type="button" class="delete-record" id="delete-gen-dispatch">ลบรายการ</button><button type="button" id="back-to-table" style="background:#087f83;color:#fff;border-color:#087f83;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap">ปิด <span aria-hidden="true">×</span></button><button type="submit" class="primary">บันทึกข้อมูล</button></div></form></main></body></html>`);win.document.close();
+${escape(row.note)}</textarea></label>`:key==='kvControl'?selectField(key,label,controlStates,controlStates.find(([name])=>name===plantControlCategory(row))[1])
+  :key==='region'||key==='contractType'?selectField(key,label,(key==='region'?regions:contractTypes).map(option=>[option,option]),row[key])
+  :key==='peaCenter'?optionField(key,label,row[key]):`<label class="${['egatConnection','note'].includes(key)?'wide':''}" for="edit-${key}">${label}<input id="edit-${key}" name="${key}" ${key==='date'?'data-thai-date-format="short"':''} type="${key==='mw'?'number':key==='phone'?'tel':'text'}" ${key==='mw'?'min="0" step="any"':''} value="${escape(row[key])}">${key==='mw'?'<span class="hint">เว้นว่างเมื่อไม่ระบุ MW สัญญา</span>':''}</label>`).join('')}</div><p id="edit-status" role="status" aria-live="polite"></p><div class="actions"><button type="button" class="delete-record" id="delete-gen-dispatch">ลบรายการ</button><button type="button" id="back-to-table" style="background:#087f83;color:#fff;border-color:#087f83;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap">ปิด <span aria-hidden="true">×</span></button><button type="submit" class="primary">บันทึกข้อมูล</button></div></form></main></body></html>`);win.document.close();
   const form=win.document.querySelector('form'),message=win.document.querySelector('#edit-status');
   form.elements.namedItem('plant').required=true;
-  form.elements.namedItem('sourceOrder').required=!creating&&row.sourceOrder!==undefined;
   if(!creating)mountRecordHistory(form,row);
   if(creating){win.document.querySelector('#delete-gen-dispatch').hidden=true;}
-  for(const key of ['region','peaCenter']){
-   bindOptions(form.elements.namedItem(key),win.document.getElementById(key+'-options'));
-  }
-  const limits={date:30,region:100,code:100,plant:500,connection:2000,egatConnection:2000,note:2000,phone:250,peaCenter:100,province:100,contractType:250,measurementName:500,measurementId:250,sourceKvMv:100,mvControl:100};for(const [key,max] of Object.entries(limits))form.elements.namedItem(key).maxLength=max;
+  bindOptions(form.elements.namedItem('peaCenter'),win.document.getElementById('peaCenter-options'));
+  const limits={date:30,region:100,code:100,plant:500,connection:2000,egatConnection:2000,note:2000,phone:250,peaCenter:100,province:100,contractType:250,measurementName:500,measurementId:250};for(const [key,max] of Object.entries(limits))form.elements.namedItem(key).maxLength=max;
   win.document.querySelector('#back-to-table').onclick=()=>{win.close();tableWindow.focus();};
   win.document.querySelector('#delete-gen-dispatch').onclick=async()=>{
    if(busy)return;delete message.dataset.success;delete message.dataset.error;
@@ -165,10 +168,8 @@ ${escape(row.note)}</textarea></label>`:key==='kvControl'?`<label for="edit-kvCo
   form.onsubmit=async e=>{e.preventDefault();if(busy||!form.reportValidity())return;delete message.dataset.success;delete message.dataset.error;
    const actor=session();if(!allowed()||actor.user?.uid!==openedUid){message.dataset.error='true';message.textContent='กรุณาเข้าสู่ระบบด้วยบัญชี Super Admin แล้วเปิดหน้าแก้ไขใหม่';return;}
    const data=Object.fromEntries(fields.map(([k])=>[k,form.elements.namedItem(k).value.trim()]));data.mw=data.mw===''?null:Number(data.mw);
-   if(data.sourceOrder==='')delete data.sourceOrder;
-   else data.sourceOrder=Number(data.sourceOrder);
    if(!data.plant){message.dataset.error='true';message.textContent='กรุณากรอกชื่อโรงไฟฟ้า';return;}
-   if(!valid(data)){message.dataset.error='true';message.textContent='กรุณาตรวจลำดับ กำลังผลิต และสถานะ kV/MV';return;}
+   if(!valid(data)){message.dataset.error='true';message.textContent='กรุณาตรวจกำลังผลิตและสถานะ kV-MV';return;}
    busy=true;const buttons=[...form.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);message.textContent='กำลังบันทึกข้อมูลลง Firebase…';
    try{if(creating){
     await cloud.runTransaction(cloud.db,async transaction=>{
