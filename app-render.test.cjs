@@ -89,10 +89,16 @@ test('a shared Thai station name keeps the query selected and shows both station
  press('ArrowUp');assert.equal(select.value,ph2);
  press('Enter');
  assert.equal(select.size,1);
+ assert.equal(f.$('#location-search').value,'PH2: ภาชี 2');
  assert.equal(f.$('#count').textContent,1);
+ f.$('#location-search').value='';f.$('#location-search').handlers.input();
+ assert.equal(select.value,'');
+ assert.match(select.innerHTML,/<option value="">ทุกสถานที่/);
+ assert.equal(f.$('#count').textContent,27);
  f.$('#location-search').value='ภาชี2';f.$('#location-search').handlers.input();
  assert.equal(f.$('#station').value,f.$('#station').innerHTML.match(/value="([^"]+)">PH2: ภาชี 2/)[1]);
  assert.equal(f.$('#count').textContent,1);
+ press('Enter');assert.equal(f.$('#location-search').value,'PH2: ภาชี 2');
 });
 
 test('a new data snapshot still rebuilds summaries and preserves the active search',async()=>{

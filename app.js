@@ -323,6 +323,9 @@ $('#location-search').addEventListener('input',()=>{
  renderList();
 });
 function commitLocation(){
+ const selected=$('#station').value;
+ const entry=locationByValue.get(selected);
+ if(selected)$('#location-search').value=entry?entry.filter(Boolean).join(': '):selected;
  autoLocationValue=keyboardLocationValue='';
  renderLocationOptions();
  page=1;
@@ -336,11 +339,14 @@ $('#station').addEventListener('pointerdown',()=>{
 });
 $('#location-search').addEventListener('keydown',event=>{
  const select=$('#station');
- if(event.isComposing||select.size<=1)return;
- if(event.key==='Enter'&&keyboardLocationValue){
+ if(event.isComposing)return;
+ if(event.key==='Enter'&&(keyboardLocationValue||autoLocationValue)){
   event.preventDefault();
   commitLocation();
- }else if(event.key==='Escape'&&keyboardLocationValue){
+  return;
+ }
+ if(select.size<=1)return;
+ if(event.key==='Escape'&&keyboardLocationValue){
   event.preventDefault();
   keyboardLocationValue=select.value='';
  }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
