@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 
 async function fixture(){
- const {matchesListFilters,locationSearchKey}=await import('./table-filters.js');
+ const {matchesListFilters,locationSearchKey,matchesEventLocation}=await import('./table-filters.js');
  const {eventLocations}=await import('./event-locations.js');
  const elements=new Map(),views=[];let dashboardRenders=0,summaryRenders=0;
  const element=()=>({value:'',dataset:{},handlers:{},hidden:false,disabled:false,textContent:'',innerHTML:'',classList:{toggle(){}},closest(){return this;},addEventListener(name,callback){this.handlers[name]=callback;}});
@@ -9,7 +9,7 @@ async function fixture(){
  const context={$,data:Array.from({length:25},(_,index)=>({id:String(index),code:String(index),station:index%2?'BBG':'SR1',equipment:'equipment '+index,cause:'cause'})),fields:{code:'code',station:'station',equipment:'equipment',cause:'cause'},page:1,
   cloudReady:true,cloud:{},role:'admin',memberDuty:'super admin',user:{uid:'admin'},constructionData:[],constructionState:'ready',alarmData:[],alarmState:'ready',
   esc:String,recordSaveStampHtml:()=>'',mergedEquipment:record=>record.equipment,criticalityBadge:()=>'',listDateLabel:()=>'',compareTableRows:(a,b)=>Number(a.id)-Number(b.id),
-  matchesListFilters,locationSearchKey,eventLocations,
+  matchesListFilters,locationSearchKey,matchesEventLocation,eventLocations,
   canExportOnePage:()=>true,canEdit:()=>true,
   dashboardHtml:()=>{dashboardRenders++;return 'dashboard';},
   sixPanelSummary:records=>{summaryRenders++;return {faults:records,alarms:[],open:[],construction:[]};},
@@ -40,6 +40,11 @@ test('searching, filtering and paging update the table without rebuilding dashbo
  assert.equal(f.$('#station').value,'');
  assert.doesNotMatch(f.$('#station').innerHTML,/BBG: บ้านบึง/);
  assert.match(f.$('#station').innerHTML,/SR1: สระบุรี/);
+ assert.equal(f.$('#count').textContent,13);
+ assert.doesNotMatch(f.$('#rows').innerHTML,/BBG/);
+ f.$('#location-search').value='not found';f.$('#location-search').handlers.input();
+ assert.equal(f.$('#count').textContent,0);
+ f.$('#location-search').value='';f.$('#location-search').handlers.input();
  assert.equal(f.$('#count').textContent,25);
  assert.equal(f.dashboardRenders,1);assert.equal(f.summaryRenders,2);
 });

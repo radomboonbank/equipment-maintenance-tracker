@@ -16,7 +16,7 @@ import {createConstructionStore} from './construction-store.js?v=20261201-blue-s
 import {createAlarmStore} from './alarm-store.js?v=20261201-blue-stamp';
 import {createLoginGuard,createPresence} from './presence.js?v=20261112-single-login';
 import {createMembersPage} from './members.js?v=20261130-all-table-search';
-import {matchesListFilters,compareEventDates,locationSearchKey} from './table-filters.js?v=20261205-event-location';
+import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-event-location';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
 import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261201-system-control';
@@ -234,7 +234,7 @@ function renderLocationOptions(){
   const rows=entries.filter(matches);
   return rows.length?`<optgroup label="${esc(name)}">${rows.map(({value,text})=>`<option value="${esc(value)}">${esc(text)}</option>`).join('')}</optgroup>`:'';
  }).join('');
- select.innerHTML='<option value="">ทุกสถานที่</option>'+(options||'<option disabled>ไม่พบสถานที่ที่ค้นหา</option>');
+ select.innerHTML=`<option value="">${query?'ตามคำค้น':'ทุกสถานที่'}</option>`+(options||'<option disabled>ไม่พบสถานที่ที่ค้นหา</option>');
  select.value=(locationByValue.has(selected)||extraLocations.some(entry=>entry.value===selected))?selected:'';
 }
 function filtered(){
@@ -242,7 +242,16 @@ function filtered(){
  const selected=$('#station').value;
  const location=locationByValue.get(selected);
  const filters={eventType:$('#event-filter').value,equipmentType:$('#equipment-filter').value,station:location?'':selected,location};
- return data.filter(record=>matchesListFilters(record,filters)&&(!query||listSearchFields.some(key=>
+ const locationQuery=selected?'':locationSearchKey($('#location-search').value);
+ const catalogMatches=locationQuery?[...locationByValue.values()].filter(([code,name])=>
+  locationSearchKey(name?code+': '+name:code).includes(locationQuery)
+ ):[];
+ const exactCodes=catalogMatches.filter(([code])=>locationSearchKey(code)===locationQuery);
+ const locations=exactCodes.length?exactCodes:catalogMatches;
+ return data.filter(record=>matchesListFilters(record,filters)&&(!locationQuery||
+  locations.some(entry=>matchesEventLocation(record,entry))||
+  (!exactCodes.length&&locationSearchKey(record.station).includes(locationQuery))
+ )&&(!query||listSearchFields.some(key=>
   String(key==='equipment'?mergedEquipment(record):record[key]||'').toLowerCase().includes(query)
  ))).sort(compareTableRows);
 }
@@ -286,11 +295,10 @@ function renderList(){
 }
 
 $('#location-search').addEventListener('input',()=>{
- const select=$('#station');
- const hadSelection=Boolean(select.value);
- select.value='';
+ $('#station').value='';
  renderLocationOptions();
- if(hadSelection){page=1;renderList();}
+ page=1;
+ renderList();
 });
 for(const sel of ['#search','#event-filter','#station','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
 $('.table-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)edit(data.find(r=>r.id===b.dataset.edit))});
