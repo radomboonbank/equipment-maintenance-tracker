@@ -304,8 +304,13 @@ $('#location-search').addEventListener('input',()=>{
  if(query){
   const entries=[...locationByValue];
   const codes=entries.filter(([, [code]])=>locationSearchKey(code)===query);
-  const matches=codes.length?codes:entries.filter(([, [,name]])=>locationSearchKey(name)===query);
-  if(matches.length===1)autoLocationValue=select.value=matches[0][0];
+  const matches=codes.length?codes:entries.filter(([, [code,name]])=>
+   locationSearchKey(name?code+': '+name:code).includes(query)
+  );
+  if(matches.length===1){
+   const [value,[,name]]=matches[0];
+   if(codes.length||locationSearchKey(name)===query)autoLocationValue=select.value=value;
+  }
  }
  page=1;
  renderList();

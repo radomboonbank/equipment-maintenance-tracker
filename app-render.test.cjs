@@ -63,13 +63,15 @@ test('an exact code or Thai location name selects AY2 automatically',async()=>{
  assert.equal(f.$('#station').value,'');
 });
 
-test('an automatic PH selection keeps PH2 in Thai name search results',async()=>{
+test('a shared Thai station name keeps the query selected and shows both stations',async()=>{
  const f=await fixture();
- f.context.data.push({id:'25',station:'PH2',equipment:'PH2 equipment'});
+ f.context.data.push({id:'25',station:'PH2',equipment:'PH2 equipment'},{id:'26',station:'PH',equipment:'PH equipment'});
  f.render();
  f.$('#location-search').value='ภาชี';f.$('#location-search').handlers.input();
- assert.equal(f.$('#station').value,f.$('#station').innerHTML.match(/value="([^"]+)">PH: ภาชี<\/option>/)[1]);
- assert.equal(f.$('#count').textContent,1);
+ assert.equal(f.$('#station').value,'');
+ assert.match(f.$('#station').innerHTML,/<option value="">ตามคำค้น/);
+ assert.equal(f.$('#count').textContent,2);
+ assert.match(f.$('#rows').innerHTML,/PH equipment/);
  assert.match(f.$('#rows').innerHTML,/PH2 equipment/);
  f.$('#location-search').value='ภาชี2';f.$('#location-search').handlers.input();
  assert.equal(f.$('#station').value,f.$('#station').innerHTML.match(/value="([^"]+)">PH2: ภาชี 2/)[1]);
