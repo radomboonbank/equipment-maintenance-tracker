@@ -285,6 +285,14 @@ service cloud.firestore {
   // Gen Dispatch: reviewed reference table, publicly readable like the published table.
   match /GenDispatchEventPlants/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
+   allow update: if superAdmin()
+    && resource.data.schemaVersion == 1 && resource.data.type == 'gen-dispatch-event-plant'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data','updatedBy','updatedAt','revision'])
+    && genDispatchPlantDataValid(request.resource.data.data)
+    && request.resource.data.data.diff(resource.data.data).removedKeys().size() == 0
+    && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
+    && request.resource.data.revision is int
+    && request.resource.data.revision == resource.data.get('revision', 0) + 1;
   }
   match /GenDispatchEvents/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
@@ -364,7 +372,14 @@ service cloud.firestore {
     && d.keys().hasOnly(['schemaVersion','type','rowOrder','data','createdBy','createdAt','updatedBy','updatedAt','revision'])
     && d.schemaVersion == 2 && d.type == 'gen-dispatch'
     && d.rowOrder is int && d.rowOrder > 0
-    && v is map && v.keys().hasAll(['date','region','code','plant','mw','connection','kvControl','note'])
+    && genDispatchPlantDataValid(v)
+    && d.createdBy is string && d.createdAt is timestamp
+    && d.updatedBy == request.auth.uid && d.updatedAt == request.time
+    && d.revision is int && d.revision > 0;
+  }
+
+  function genDispatchPlantDataValid(v) {
+   return v is map && v.keys().hasAll(['date','region','code','plant','mw','connection','kvControl','note'])
     && v.keys().hasOnly(['date','region','code','plant','mw','connection','kvControl','note','phone','peaCenter','province',
       'sourceOrder','contractType','measurementName','measurementId','sourceKvMv'])
     && (!('sourceOrder' in v) || (v.sourceOrder is int && v.sourceOrder > 0))
@@ -382,10 +397,7 @@ service cloud.firestore {
     && (v.mw == null || (v.mw is number && v.mw >= 0))
     && v.connection is string && v.connection.size() <= 2000
     && v.kvControl in ['','มี','ไม่มี','On','Off','MV','ยังไม่มี kV Control']
-    && v.note is string && v.note.size() <= 2000
-    && d.createdBy is string && d.createdAt is timestamp
-    && d.updatedBy == request.auth.uid && d.updatedAt == request.time
-    && d.revision is int && d.revision > 0;
+    && v.note is string && v.note.size() <= 2000;
   }
 
   // Web board: private to existing members; posting follows editor privileges.
