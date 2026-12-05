@@ -9,7 +9,7 @@ import {installStandbyBridge} from './standby-bridge.js?v=20261130-audit';
 import {installThaiDateTime} from './thai-datetime.js?v=20261130-audit';
 installThaiDateTime(window);
 import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-settings.js?v=20261130-audit';
-import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261205-spp-egat-connection';
+import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261205-spp-contact-phone';
 import {encodeSeverityRecord,decodeSeverityRecord} from './severity-record.js?v=20261104-legacy-levels';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
 import {createConstructionStore} from './construction-store.js?v=20261201-blue-stamp';

@@ -11,8 +11,8 @@ export function parsePlantDatabase(input){
   const raw=source['MW สัญญา'],mw=raw===null||String(raw).trim()===''?null:Number(raw);
   if(mw!==null&&(!Number.isFinite(mw)||mw<0))throw Error('MW สัญญาไม่ถูกต้อง: '+code);
   const control=text('kV-MV');
-  const data={date:'',region:text('ภูมิภาค/ศูนย์'),code,plant:text('ชื่อโรงไฟฟ้า'),mw,province:text('อยู่จังหวัด'),phone:text('เบอร์โทรศัพท์'),connection:text('จุดเชื่อมต่อ/เส้นทาง'),egatConnection:text('จ่ายเข้า สฟ.'),peaCenter:text('ศูนย์ กฟภ.'),kvControl:control==='kV'?'On':control==='Disable'?'Off':'',note:['ลำดับ','ประเภทสัญญา','MEANAME','FK_MEASUREMENT','kV-MV','MV Control'].map(h=>h+': '+text(h)).join('\n')};
-  const limits={date:30,region:100,code:100,plant:500,province:100,phone:250,connection:2000,egatConnection:2000,peaCenter:100,note:2000};
+  const data={date:'',region:text('ภูมิภาค/ศูนย์'),code,plant:text('ชื่อโรงไฟฟ้า'),mw,province:text('อยู่จังหวัด'),phone:text('เบอร์โทรศัพท์'),connection:text('จุดเชื่อมต่อ/เส้นทาง')||text('จ่ายเข้า สฟ.'),peaCenter:text('ศูนย์ กฟภ.'),kvControl:control==='kV'?'On':control==='Disable'?'Off':'',note:['ลำดับ','ประเภทสัญญา','MEANAME','FK_MEASUREMENT','kV-MV'].map(h=>h+': '+text(h)).join('\n')};
+  const limits={date:30,region:100,code:100,plant:500,province:100,phone:250,connection:2000,peaCenter:100,note:2000};
   if(!data.plant||Object.entries(limits).some(([k,max])=>data[k].length>max))throw Error('ชื่อโรงไฟฟ้าว่างหรือข้อมูลยาวเกินกำหนด: '+code);
   return {id:'spp-'+encodeURIComponent(code.toUpperCase()),rowOrder:index+1,data};
  });
