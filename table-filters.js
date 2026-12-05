@@ -8,7 +8,7 @@ export function matchesListFilters(record,filters={}) {
 }
 
 export function locationSearchKey(value){
- return String(value??'').normalize('NFC').toLocaleLowerCase('th').trim().replace(/\s+/g,' ');
+ return String(value??'').normalize('NFC').toLocaleLowerCase('th').replace(/\s+/g,'');
 }
 
 export function matchesEventLocation(record,[code,name]){

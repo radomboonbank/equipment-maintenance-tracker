@@ -52,7 +52,7 @@ test('an exact code or Thai location name selects AY2 automatically',async()=>{
  const f=await fixture();
  f.context.data.push({id:'25',station:'AY2',equipment:'AY2 equipment'},{id:'26',station:'AY2 – SR1',equipment:'AY2 line'});
  f.render();
- for(const query of ['ay2','อยุธยา 2']){
+ for(const query of ['ay2','อยุธยา 2','อยุธยา2']){
   f.$('#location-search').value=query;
   f.$('#location-search').handlers.input();
   const option=f.$('#station').innerHTML.match(/value="([^"]+)">AY2: อยุธยา 2/);
@@ -61,6 +61,19 @@ test('an exact code or Thai location name selects AY2 automatically',async()=>{
  }
  f.$('#location-search').value='อยุธยา';f.$('#location-search').handlers.input();
  assert.equal(f.$('#station').value,'');
+});
+
+test('an automatic PH selection keeps PH2 in Thai name search results',async()=>{
+ const f=await fixture();
+ f.context.data.push({id:'25',station:'PH2',equipment:'PH2 equipment'});
+ f.render();
+ f.$('#location-search').value='ภาชี';f.$('#location-search').handlers.input();
+ assert.equal(f.$('#station').value,f.$('#station').innerHTML.match(/value="([^"]+)">PH: ภาชี<\/option>/)[1]);
+ assert.equal(f.$('#count').textContent,1);
+ assert.match(f.$('#rows').innerHTML,/PH2 equipment/);
+ f.$('#location-search').value='ภาชี2';f.$('#location-search').handlers.input();
+ assert.equal(f.$('#station').value,f.$('#station').innerHTML.match(/value="([^"]+)">PH2: ภาชี 2/)[1]);
+ assert.equal(f.$('#count').textContent,1);
 });
 
 test('a new data snapshot still rebuilds summaries and preserves the active search',async()=>{

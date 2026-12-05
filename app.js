@@ -16,7 +16,7 @@ import {createConstructionStore} from './construction-store.js?v=20261201-blue-s
 import {createAlarmStore} from './alarm-store.js?v=20261201-blue-stamp';
 import {createLoginGuard,createPresence} from './presence.js?v=20261112-single-login';
 import {createMembersPage} from './members.js?v=20261130-all-table-search';
-import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-event-location';
+import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
 import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261201-system-control';
@@ -225,6 +225,7 @@ for(const [code,name] of locationByValue.values()){
  if(name.trim())catalogLabels.add(locationSearchKey(name));
 }
 let extraLocations=[];
+let autoLocationValue='';
 function renderLocationOptions(){
  const select=$('#station'),selected=select.value;
  const query=locationSearchKey($('#location-search').value);
@@ -239,7 +240,8 @@ function renderLocationOptions(){
 }
 function filtered(){
  const query=$('#search').value.toLowerCase().trim();
- const selected=$('#station').value;
+ const value=$('#station').value;
+ const selected=value===autoLocationValue?'':value;
  const location=locationByValue.get(selected);
  const filters={eventType:$('#event-filter').value,equipmentType:$('#equipment-filter').value,station:location?'':selected,location};
  const locationQuery=selected?'':locationSearchKey($('#location-search').value);
@@ -296,19 +298,24 @@ function renderList(){
 
 $('#location-search').addEventListener('input',()=>{
  const select=$('#station');
- select.value='';
+ autoLocationValue=select.value='';
  renderLocationOptions();
  const query=locationSearchKey($('#location-search').value);
  if(query){
   const entries=[...locationByValue];
   const codes=entries.filter(([, [code]])=>locationSearchKey(code)===query);
   const matches=codes.length?codes:entries.filter(([, [,name]])=>locationSearchKey(name)===query);
-  if(matches.length===1)select.value=matches[0][0];
+  if(matches.length===1)autoLocationValue=select.value=matches[0][0];
  }
  page=1;
  renderList();
 });
-for(const sel of ['#search','#event-filter','#station','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
+$('#station').addEventListener('change',()=>{
+ autoLocationValue='';
+ page=1;
+ renderList();
+});
+for(const sel of ['#search','#event-filter','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
 $('.table-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)edit(data.find(r=>r.id===b.dataset.edit))});
 $('#gen-dispatch-nav').onclick=()=>openGenDispatchReference(cloud,()=>({user,role,duty:memberDuty,username}));
 
