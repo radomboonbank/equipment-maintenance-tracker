@@ -621,3 +621,10 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .filters.equipment-list-filters{grid-template-columns:2fr 1fr 1fr}
 .event-location-filter{grid-column:1/-1;display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;min-width:0}
 @media(max-width:700px){.filters.equipment-list-filters{grid-template-columns:1fr 1fr}.equipment-list-filters #search{grid-column:1/-1}.event-location-filter{grid-template-columns:1fr}}
+
+/* Share the former fifth dashboard cell between constraints and repair history. */
+.grid-summary-stack{display:grid;grid-template-rows:repeat(2,minmax(min-content,1fr));gap:20px;min-width:0}
+.grid-summary-stack > .grid-summary-panel:first-child{background:#f1f8f5;border-color:#d6e8de}
+.grid-summary-stack > .grid-summary-panel:nth-child(2){background:#f3faf9;border-color:#d5e6e3}
+.grid-summary-stack > .grid-summary-panel:hover{background:#e5f7e9;border-color:#36a9f4}
+@media(max-width:650px){.grid-summary-stack{grid-template-rows:auto auto;gap:14px}}
