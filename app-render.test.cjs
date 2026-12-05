@@ -70,9 +70,14 @@ test('a shared Thai station name keeps the query selected and shows both station
  f.$('#location-search').value='ภาชี';f.$('#location-search').handlers.input();
  assert.equal(f.$('#station').value,'');
  assert.match(f.$('#station').innerHTML,/<option value="">ตามคำค้น/);
+ assert.equal(f.$('#station').size,4);
  assert.equal(f.$('#count').textContent,2);
  assert.match(f.$('#rows').innerHTML,/PH equipment/);
  assert.match(f.$('#rows').innerHTML,/PH2 equipment/);
+ f.$('#station').value=f.$('#station').innerHTML.match(/value="([^"]+)">PH2: ภาชี 2/)[1];
+ f.$('#station').handlers.change();
+ assert.equal(f.$('#station').size,1);
+ assert.equal(f.$('#count').textContent,1);
  f.$('#location-search').value='ภาชี2';f.$('#location-search').handlers.input();
  assert.equal(f.$('#station').value,f.$('#station').innerHTML.match(/value="([^"]+)">PH2: ภาชี 2/)[1]);
  assert.equal(f.$('#count').textContent,1);

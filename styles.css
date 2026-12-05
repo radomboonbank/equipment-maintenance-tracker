@@ -619,5 +619,5 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 @media(max-width:600px){#editor .repair-expected-row{gap:8px}#editor .repair-expected-row>.repair-unknown{font-size:10px;gap:6px}}
 
 .filters.equipment-list-filters{grid-template-columns:2fr 1fr 1fr}
-.event-location-filter{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;min-width:0}
+.event-location-filter{grid-column:1/-1;display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;min-width:0}
 @media(max-width:700px){.filters.equipment-list-filters{grid-template-columns:1fr 1fr}.equipment-list-filters #search{grid-column:1/-1}.event-location-filter{grid-template-columns:1fr}}

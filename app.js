@@ -230,13 +230,16 @@ function renderLocationOptions(){
  const select=$('#station'),selected=select.value;
  const query=locationSearchKey($('#location-search').value);
  const matches=entry=>entry.value===selected||locationSearchKey(entry.text).includes(query);
- const groups=[...locationGroups,{name:'สถานที่อื่นในทะเบียน',entries:extraLocations}];
- const options=groups.map(({name,entries})=>{
-  const rows=entries.filter(matches);
-  return rows.length?`<optgroup label="${esc(name)}">${rows.map(({value,text})=>`<option value="${esc(value)}">${esc(text)}</option>`).join('')}</optgroup>`:'';
- }).join('');
+ const groups=[...locationGroups,{name:'สถานที่อื่นในทะเบียน',entries:extraLocations}]
+  .map(({name,entries})=>({name,entries:entries.filter(matches)}))
+  .filter(group=>group.entries.length);
+ const matchCount=groups.reduce((sum,group)=>sum+group.entries.length,0);
+ const options=groups.map(({name,entries})=>
+  `<optgroup label="${esc(name)}">${entries.map(({value,text})=>`<option value="${esc(value)}">${esc(text)}</option>`).join('')}</optgroup>`
+ ).join('');
  select.innerHTML=`<option value="">${query?'ตามคำค้น':'ทุกสถานที่'}</option>`+(options||'<option disabled>ไม่พบสถานที่ที่ค้นหา</option>');
  select.value=(locationByValue.has(selected)||extraLocations.some(entry=>entry.value===selected))?selected:'';
+ select.size=query&&!select.value&&matchCount>1?Math.min(9,1+groups.length+matchCount):1;
 }
 function filtered(){
  const query=$('#search').value.toLowerCase().trim();
@@ -309,7 +312,10 @@ $('#location-search').addEventListener('input',()=>{
   );
   if(matches.length===1){
    const [value,[,name]]=matches[0];
-   if(codes.length||locationSearchKey(name)===query)autoLocationValue=select.value=value;
+   if(codes.length||locationSearchKey(name)===query){
+    autoLocationValue=select.value=value;
+    select.size=1;
+   }
   }
  }
  page=1;
@@ -317,6 +323,7 @@ $('#location-search').addEventListener('input',()=>{
 });
 $('#station').addEventListener('change',()=>{
  autoLocationValue='';
+ renderLocationOptions();
  page=1;
  renderList();
 });
