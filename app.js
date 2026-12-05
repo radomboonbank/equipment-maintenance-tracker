@@ -16,7 +16,8 @@ import {createConstructionStore} from './construction-store.js?v=20261201-blue-s
 import {createAlarmStore} from './alarm-store.js?v=20261201-blue-stamp';
 import {createLoginGuard,createPresence} from './presence.js?v=20261112-single-login';
 import {createMembersPage} from './members.js?v=20261130-all-table-search';
-import {matchesListFilters,compareEventDates} from './table-filters.js?v=20261029-date-order';
+import {matchesListFilters,compareEventDates,locationSearchKey} from './table-filters.js?v=20261205-event-location';
+import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
 import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261201-system-control';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
@@ -210,9 +211,37 @@ document.querySelectorAll('[data-sort]').forEach(button=>button.addEventListener
  page=1;renderList();
 }));
 const listSearchFields=[...Object.keys(fields),'eventPrimary','eventSecondary'];
+const locationByValue=new Map();
+const locationGroups=eventLocations.map(({name,entries},groupIndex)=>({
+ name,entries:entries.map((entry,entryIndex)=>{
+  const value='catalog:'+groupIndex+':'+entryIndex;
+  locationByValue.set(value,entry);
+  return {value,text:entry.filter(Boolean).join(': ')};
+ })
+}));
+const catalogLabels=new Set(locationGroups.flatMap(({entries})=>entries.map(entry=>locationSearchKey(entry.text))));
+for(const [code,name] of locationByValue.values()){
+ catalogLabels.add(locationSearchKey(code));
+ if(name.trim())catalogLabels.add(locationSearchKey(name));
+}
+let extraLocations=[];
+function renderLocationOptions(){
+ const select=$('#station'),selected=select.value;
+ const query=locationSearchKey($('#location-search').value);
+ const matches=entry=>entry.value===selected||locationSearchKey(entry.text).includes(query);
+ const groups=[...locationGroups,{name:'สถานที่อื่นในทะเบียน',entries:extraLocations}];
+ const options=groups.map(({name,entries})=>{
+  const rows=entries.filter(matches);
+  return rows.length?`<optgroup label="${esc(name)}">${rows.map(({value,text})=>`<option value="${esc(value)}">${esc(text)}</option>`).join('')}</optgroup>`:'';
+ }).join('');
+ select.innerHTML='<option value="">ทุกสถานที่</option>'+(options||'<option disabled>ไม่พบสถานที่ที่ค้นหา</option>');
+ select.value=(locationByValue.has(selected)||extraLocations.some(entry=>entry.value===selected))?selected:'';
+}
 function filtered(){
  const query=$('#search').value.toLowerCase().trim();
- const filters={eventType:$('#event-filter').value,equipmentType:$('#equipment-filter').value,station:$('#station').value};
+ const selected=$('#station').value;
+ const location=locationByValue.get(selected);
+ const filters={eventType:$('#event-filter').value,equipmentType:$('#equipment-filter').value,station:location?'':selected,location};
  return data.filter(record=>matchesListFilters(record,filters)&&(!query||listSearchFields.some(key=>
   String(key==='equipment'?mergedEquipment(record):record[key]||'').toLowerCase().includes(query)
  ))).sort(compareTableRows);
@@ -224,8 +253,10 @@ function render(){
  for(const id of ['#add','#add-abnormal']){$(id).hidden=false;$(id).disabled=!canEdit();}
  if($('#add-construction'))$('#add-construction').disabled=!user||role==='guest';
  document.querySelectorAll('[data-work-draft]').forEach(button=>button.hidden=!canEdit());
- const station=$('#station').value;
- $('#station').innerHTML='<option value="">ทุกสถานี</option>'+[...new Set(data.map(record=>record.station).filter(Boolean))].sort().map(value=>`<option ${value===station?'selected':''}>${esc(value)}</option>`).join('');
+ extraLocations=[...new Set(data.map(record=>record.station).filter(Boolean))]
+  .filter(station=>!catalogLabels.has(locationSearchKey(station)))
+  .sort((a,b)=>a.localeCompare(b,'th')).map(value=>({value,text:value}));
+ renderLocationOptions();
  const summary=sixPanelSummary(data),savedAlarms=storedAlarmRecords(alarmData);
  const alarmSummary=sixPanelSummary([...data,...savedAlarms]),projectCount=constructionData.filter(project=>project.data).length;
  $('#stats').innerHTML=`<div class="summary-total"><span class="summary-caption">สรุปรายการในระบบ</span><div><strong>${data.length+savedAlarms.length+projectCount}</strong><span>เหตุการณ์ทั้งหมด</span></div><small>ข้อมูลที่โหลดแล้ว</small></div><dl class="summary-breakdown"><div><dt>อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน</dt><dd>${summary.faults.length}<span>รายการ</span></dd></div><div><dt>Abnormal Alarm <small>รวม Winding Temp</small></dt><dd>${alarmSummary.alarms.length+alarmSummary.open.filter(record=>record.eventType==='Winding Temp Alarm').length}<span>รายการ</span></dd></div><div><dt>งานก่อสร้าง</dt><dd>${summary.construction.length+projectCount}<span>รายการ</span></dd></div></dl>`;
@@ -254,6 +285,7 @@ function renderList(){
  }else $('#empty').innerHTML='<strong>ยังไม่มีรายการในมุมมองนี้</strong><p>ยังไม่มีข้อมูลที่ตรงกับตัวกรอง</p>';
 }
 
+$('#location-search').addEventListener('input',renderLocationOptions);
 for(const sel of ['#search','#event-filter','#station','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
 $('.table-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)edit(data.find(r=>r.id===b.dataset.edit))});
 $('#gen-dispatch-nav').onclick=()=>openGenDispatchReference(cloud,()=>({user,role,duty:memberDuty,username}));
