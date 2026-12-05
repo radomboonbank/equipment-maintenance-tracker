@@ -1,6 +1,6 @@
 import {mountRecordHistory} from './record-history.js?v=20261114-record-history';
 import {createGenDispatchEventStore} from './gen-dispatch-event-store.js?v=20261201-blue-stamp';
-import {createGenDispatchEvents,sppFontFaces} from './gen-dispatch-events.js?v=20261205-noto-plant-menu';
+import {createGenDispatchEvents,sppFontFaces} from './gen-dispatch-events.js?v=20261205-event-plant-pname';
 import {editIconUrl} from './edit-icons.js?v=20261115-dashboard-actions';
 const regions=['กลางบน','ตะวันออก'];
 const contractTypes=['Firm','Non-Firm'];
