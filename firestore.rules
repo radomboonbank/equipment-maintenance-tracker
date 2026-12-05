@@ -283,6 +283,9 @@ service cloud.firestore {
     && exists(path) && get(path).data.revision == q.revision;
   }
   // Gen Dispatch: reviewed reference table, publicly readable like the published table.
+  match /GenDispatchEventPlants/{id} {
+   allow read: if account() && role() in ['admin','editor','viewer'];
+  }
   match /GenDispatchEvents/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
    allow create: if (id == '_schema' && superAdmin()
