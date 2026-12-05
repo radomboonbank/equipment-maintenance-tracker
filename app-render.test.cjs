@@ -7,7 +7,7 @@ async function fixture(){
  const element=()=>({value:'',dataset:{},handlers:{},hidden:false,disabled:false,textContent:'',innerHTML:'',classList:{toggle(){}},closest(){return this;},addEventListener(name,callback){this.handlers[name]=(event={})=>callback({...event,currentTarget:this});}});
  const $=selector=>{if(!elements.has(selector))elements.set(selector,element());return elements.get(selector);};
  const context={$,data:Array.from({length:25},(_,index)=>({id:String(index),code:String(index),station:index%2?'BBG':'SR1',equipment:'equipment '+index,cause:'cause'})),fields:{code:'code',station:'station',equipment:'equipment',cause:'cause'},page:1,
-  cloudReady:true,cloud:{},role:'admin',memberDuty:'super admin',user:{uid:'admin'},constructionData:[],constructionState:'ready',alarmData:[],alarmState:'ready',
+  repairHistoryData:[],repairHistoryState:'ready',cloudReady:true,cloud:{},role:'admin',memberDuty:'super admin',user:{uid:'admin'},constructionData:[],constructionState:'ready',alarmData:[],alarmState:'ready',
   esc:String,recordSaveStampHtml:()=>'',mergedEquipment:record=>record.equipment,criticalityBadge:()=>'',listDateLabel:()=>'',compareTableRows:(a,b)=>Number(a.id)-Number(b.id),
   matchesListFilters,locationSearchKey,matchesEventLocation,eventLocations,
   canExportOnePage:()=>true,canEdit:()=>true,

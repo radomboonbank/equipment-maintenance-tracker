@@ -170,9 +170,64 @@ service cloud.firestore {
   }
   match /equipment/{id} {
    allow read: if true;
-   allow create: if editor() && valid() && highlightCreate(request.resource.data) && request.resource.data.id == id && request.resource.data.revision == 1;
-   allow update: if superAdmin() && valid() && highlightUpdate(request.resource.data,resource.data) && request.resource.data.id == resource.data.id && request.resource.data.code == resource.data.code && request.resource.data.revision == resource.data.revision + 1;
-   allow delete: if superAdmin();
+   allow create: if request.resource.data.get('repairArchiveId', '') == '' && editor() && valid() && highlightCreate(request.resource.data) && request.resource.data.id == id && request.resource.data.revision == 1;
+   allow update: if resource.data.get('repairArchiveId', '') == '' && request.resource.data.get('repairArchiveId', '') == '' && superAdmin() && valid() && highlightUpdate(request.resource.data,resource.data) && request.resource.data.id == resource.data.id && request.resource.data.code == resource.data.code && request.resource.data.revision == resource.data.revision + 1;
+   allow update: if superAdmin() && equipmentRepairTransition(id);
+   allow delete: if superAdmin() && resource.data.get('repairArchiveId', '') == '';
+  }
+  function equipmentRepairTransition(id) {
+   let before=resource.data;
+   let after=request.resource.data;
+   let oldId=before.get('repairArchiveId', '');
+   let newId=after.get('repairArchiveId', '');
+   let historyId=newId != '' ? newId : oldId;
+   let h=getAfter(/databases/$(database)/documents/EquipmentRepairHistory/$(historyId)).data;
+   return after.diff(before).affectedKeys().hasOnly(['repairArchiveId','status','revision','updatedAt'])
+    && after.revision == before.revision + 1 && after.updatedAt is string
+    && h.sourceId == id
+    && ((oldId == '' && newId != '' && after.status == 'resolved'
+       && h.state == 'archived' && h.record == before && h.sourceRevision == before.revision
+       && h.archivedBy == request.auth.uid && h.archivedAt == request.time)
+     || (oldId != '' && newId == '' && after.status == h.record.status
+       && h.state == 'restored' && before.revision == h.sourceRevision + 1
+       && h.restoredBy == request.auth.uid && h.restoredAt == request.time));
+  }
+  match /EquipmentRepairHistory/{id} {
+   allow read: if account() && role() in ['admin','editor','viewer'];
+   allow create: if superAdmin() && ((id == '_schema'
+    && request.resource.data.keys().hasOnly(['schemaVersion','type'])
+    && request.resource.data.schemaVersion == 1 && request.resource.data.type == 'equipment-repair-history-schema')
+    || (id != '_schema' && repairHistoryCreate(id)));
+   allow update: if id != '_schema' && superAdmin() && repairHistoryRestore(id);
+  }
+  function repairHistoryCreate(id) {
+   let h=request.resource.data;
+   let source=/databases/$(database)/documents/equipment/$(h.sourceId);
+   return h.keys().hasAll(['schemaVersion','type','sourceId','sourceRevision','record','repairedDate','note','state','revision','archivedBy','archivedByName','archivedAt'])
+    && h.keys().hasOnly(['schemaVersion','type','sourceId','sourceRevision','record','repairedDate','note','state','revision','archivedBy','archivedByName','archivedAt'])
+    && h.schemaVersion == 1 && h.type == 'equipment-repair-history'
+    && h.sourceId is string && h.sourceRevision is int && h.sourceRevision > 0
+    && id == h.sourceId + '__' + string(h.sourceRevision + 1)
+    && h.record == get(source).data && h.sourceRevision == get(source).data.revision
+    && get(source).data.get('repairArchiveId', '') == ''
+    && getAfter(source).data.repairArchiveId == id && getAfter(source).data.status == 'resolved'
+    && getAfter(source).data.revision == h.sourceRevision + 1
+    && h.repairedDate is string && h.repairedDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+    && h.note is string && h.note.size() <= 4000
+    && h.state == 'archived' && h.revision == 1
+    && h.archivedBy == request.auth.uid && h.archivedAt == request.time
+    && h.archivedByName is string && h.archivedByName.size() <= 250;
+  }
+  function repairHistoryRestore(id) {
+   let h=request.resource.data;
+   let source=/databases/$(database)/documents/equipment/$(h.sourceId);
+   return h.diff(resource.data).affectedKeys().hasOnly(['state','revision','restoredBy','restoredAt'])
+    && resource.data.state == 'archived' && h.state == 'restored'
+    && h.revision == resource.data.revision + 1
+    && h.restoredBy == request.auth.uid && h.restoredAt == request.time
+    && get(source).data.repairArchiveId == id && get(source).data.revision == h.sourceRevision + 1
+    && getAfter(source).data.repairArchiveId == '' && getAfter(source).data.revision == h.sourceRevision + 2
+    && getAfter(source).data.status == h.record.status;
   }
   match /DatabaseLogin/{uid} {
    allow get: if (request.auth != null && request.auth.uid == uid) || superAdmin();
