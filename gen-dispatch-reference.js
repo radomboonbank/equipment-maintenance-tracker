@@ -23,7 +23,7 @@ export function plantControlCategory(row){
 }
 const plantColumns=[
  ['sourceOrder','ลำดับ'],
- ['region','ภูมิภาค/ศูนย์'],['contractType','ประเภทสัญญา'],['code','PNAME'],
+ ['region','ภูมิภาค'],['contractType','ประเภท'],['code','PNAME'],
  ['plant','ชื่อโรงไฟฟ้า','dispatch-description'],['mw','MW สัญญา','dispatch-mw'],
  ['kvControl','kV-MV','dispatch-control'],
  ['province','อยู่จังหวัด'],['phone','เบอร์โทรศัพท์'],
