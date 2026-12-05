@@ -628,3 +628,10 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .grid-summary-stack > .grid-summary-panel:nth-child(2){background:#f3faf9;border-color:#d5e6e3}
 .grid-summary-stack > .grid-summary-panel:hover{background:#e5f7e9;border-color:#36a9f4}
 @media(max-width:650px){.grid-summary-stack{grid-template-rows:auto auto;gap:14px}}
+
+.work-closure{display:flex;flex-wrap:wrap;align-items:end;gap:16px;margin-top:24px;padding:20px;border:1px solid #c9e2e2;border-radius:12px;background:#f3faf9}
+.work-closure label{display:grid;gap:8px;flex:1 1 220px}
+.work-closure input{width:100%;font-size:16px;min-height:44px}
+.work-closure button{min-height:44px;font-size:16px}
+.work-closure small{flex-basis:100%;color:#557185;font-size:14px}
+@media(max-width:650px){.work-closure{padding:16px}.work-closure button{width:100%}}
