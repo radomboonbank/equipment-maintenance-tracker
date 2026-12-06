@@ -641,3 +641,22 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .work-closure .time-picker-24 select{flex:1;min-width:0;min-height:44px;font-size:16px}
 
 .work-closure .closure-actions{display:grid;gap:12px;align-self:center}.work-closure .closure-complete{display:flex;align-items:center;gap:10px;flex:none;font-weight:700}.work-closure .closure-complete input{width:20px;height:20px;min-height:20px;margin:0;accent-color:#087f83}.work-closure .closure-actions button{justify-self:start}
+
+/* Compact follow-up rows and single-row completion controls. */
+#editor .followup-when .be-calendar-display{font-size:12px!important;line-height:20px;height:44px;min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#editor .followup-when .be-calendar-toggle{height:44px;min-height:44px;padding:8px 12px}
+#editor .followup-when .time-picker-24 select,#editor .followup-when .thai-time-controls select{font-size:14px;height:44px;min-height:44px}
+#editor .followup-table textarea{height:96px;min-height:96px;resize:vertical}
+#editor .work-closure{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);align-items:end;gap:14px;position:relative;padding:40px 20px 32px}
+#editor .work-closure .closure-actions{display:flex;align-items:center;gap:12px;align-self:end;min-height:44px}
+#editor .work-closure .closure-complete{font-size:12px;white-space:nowrap}
+#editor .work-closure .closure-actions button{font-size:12px;min-height:44px;padding:8px}
+#editor .work-closure .closure-date-field>span{display:none}
+#editor .work-closure .thai-date-summary{font-size:12px;margin:0 0 8px}
+#editor .work-closure .be-calendar{margin:0}
+#editor .work-closure .be-calendar button{font-size:13px!important;height:44px;min-height:44px;line-height:20px}
+#editor .work-closure .be-calendar-display{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#editor .work-closure .closure-time-field>span{font-size:13px}
+#editor .work-closure .time-picker-24 select{font-size:14px;height:44px;min-height:44px}
+#editor .work-closure [data-closure-message]{position:absolute;right:20px;top:12px;font-size:12px;text-align:right}
+@media(max-width:760px){#editor .work-closure{grid-template-columns:1fr;padding:20px;gap:14px}#editor .work-closure [data-closure-message]{position:static;text-align:left}#editor .work-closure .closure-actions button{width:auto}}
