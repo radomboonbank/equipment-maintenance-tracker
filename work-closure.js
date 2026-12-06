@@ -10,6 +10,7 @@ export function setupWorkClosure(root,closure={},editable=false,dateControl){
  root.querySelector('[data-closure-time]').innerHTML='<input type="time" step="60" name="closure-time" aria-label="เวลาปิดงาน (24 ชั่วโมง)">';
  const time=root.querySelector('[name="closure-time"]'),button=root.querySelector('[data-closure-now]');
  time.value=closure.time||'';
+ root.querySelector('[name="closure-complete"]').checked=false;
  for(const control of root.querySelectorAll('input,select,button'))control.disabled=!editable;
  button.onclick=()=>{
   if(button.disabled)return;

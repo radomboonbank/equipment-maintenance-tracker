@@ -639,3 +639,5 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .work-closure .closure-date-field,.work-closure .closure-time-field{display:grid;gap:8px;flex:1 1 260px;min-width:0}
 .work-closure .time-picker-24{width:100%;display:flex;align-items:center;gap:12px}
 .work-closure .time-picker-24 select{flex:1;min-width:0;min-height:44px;font-size:16px}
+
+.work-closure .closure-actions{display:grid;gap:12px;align-self:center}.work-closure .closure-complete{display:flex;align-items:center;gap:10px;flex:none;font-weight:700}.work-closure .closure-complete input{width:20px;height:20px;min-height:20px;margin:0;accent-color:#087f83}.work-closure .closure-actions button{justify-self:start}

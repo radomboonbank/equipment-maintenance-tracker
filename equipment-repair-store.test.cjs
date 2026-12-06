@@ -53,3 +53,18 @@ test('dashboard distinguishes unavailable history from an empty collection',asyn
  assert.match(dashboardHtml([],null,new Date(),[],'ready',[],'ready',[],'error'),/โหลดประวัติไม่สำเร็จ/);
  const {repairHistoryDetails}=await import('./equipment-repair-history.js');assert.match(repairHistoryDetails({record:{equipment:'x',cause:'<script>bad</script>'}}),/&lt;script&gt;/);
 });
+
+test('saving before completion archives the latest form values and closure timestamp',async()=>{
+ const f=await fixture();
+ const {saveEquipmentWithTelegram}=await import('./telegram-settings.js');
+ const next={...f.original,revision:5,closure:{date:'2026-12-06',time:'09:41',reporter:'',mobile:'',details:'',follower:''},followups:[{details:'latest update'}]};
+ await saveEquipmentWithTelegram(f.cloud,'equipment/test',f.original,next,value=>value,{uid:'admin'},()=>{});
+ await f.store.complete(next,{date:next.closure.date,note:'completed'});
+ const entry=f.entry('test__6');
+ assert.deepEqual(entry.record.closure,next.closure);
+ assert.deepEqual(entry.record.followups,next.followups);
+ assert.equal(f.docs.get('equipment/test').repairArchiveId,'test__6');
+ await f.store.restore(entry);
+ assert.equal(f.docs.get('equipment/test').repairArchiveId,'');
+ assert.deepEqual(f.docs.get('equipment/test').closure,next.closure);
+});
