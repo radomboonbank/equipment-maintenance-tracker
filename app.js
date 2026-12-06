@@ -1,10 +1,10 @@
-import {setupWorkClosure,readWorkClosure} from './work-closure.js?v=20261206-closure-time';
+import {setupWorkClosure,readWorkClosure} from './work-closure.js?v=20261206-closure-picker';
 import {createEquipmentRepairStore,canManageRepairs} from './equipment-repair-store.js?v=20261206-repair-history';
 import {openRepairCompletion,openRepairHistory} from './equipment-repair-history.js?v=20261206-repair-history';
 import {exportOnePage,canExportOnePage} from './one-page.js?v=20261126-red-headings';
 import {historyNote} from './record-history.js?v=20261115-no-work-status';
 import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261201-control-radio-busbar';
-import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261206-closure-time';
+import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261206-closure-picker';
 import {createWebBoard} from './webboard.js?v=20261130-audit';
 import './page-actions.js?v=20261130-audit';
 import {seedGroups} from './standby-seed.js';
@@ -488,7 +488,7 @@ function edit(r,show=true){
  setupAssessment();
  $('#legacy-tracking').textContent=r?.tracking?'ข้อมูลติดตามเดิม: '+r.tracking:'';
  $('#followups').innerHTML=Array.from({length:3},(_,i)=>{const v=r?.followups?.[i]||{};return `<tr><td><span class="followup-number">ครั้งที่ ${i+1}</span><button type="button" class="followup-now" data-followup-now="${i}" aria-label="เติมเวลาปัจจุบัน ครั้ง ${i+1}">เวลาปัจจุบัน</button></td><td><div class="followup-when">${dateControl('follow-'+i,v.date)}<input type="time" step="60" name="follow-${i}-time" aria-label="เวลาติดตาม ครั้ง ${i+1}" value="${esc(v.time)}"></div></td>`+['informant','details'].map((k,j)=>`<td>${k==='details'?`<textarea name="follow-${i}-${k}" maxlength="4000" aria-label="${['ชื่อผู้ให้ข้อมูล','รายละเอียด'][j]} ครั้ง ${i+1}">${esc(v[k])}</textarea>`:`<input name="follow-${i}-${k}" ${k==='mobile'?'type="tel" inputmode="tel"':''} maxlength="250" aria-label="${['ชื่อผู้ให้ข้อมูล','รายละเอียด'][j]} ครั้ง ${i+1}" value="${esc(v[k])}">`}</td>`).join('')+'</tr>'}).join('');
- setupWorkClosure($('#work-closure'),r?.closure||{},canEdit());
+ setupWorkClosure($('#work-closure'),r?.closure||{},canEdit(),dateControl);
  const authors = historyNames(data);
  $('#history').innerHTML=(r?.history||[]).slice().reverse().map(h=>`<div class="history-item">${esc(historyNote(h.note).replace(/แก้ปีวันที่ตามผู้ดูแล: 19\d{2}-\d{2}-\d{2} → พ.ศ. (25\d{2})-(\d{2})-(\d{2}) \(คงวันและเดือนเดิม\)/,'ตรวจแก้ปีวันที่เป็น $3/$2/$1 พ.ศ. (เก็บค่าต้นฉบับไว้แล้ว)'))}<small><time class="thai-date-display">${esc(dateText(h.at?.toDate?.()?.toISOString() || h.at))}</time> · ${esc(historyAuthor(h,authors))}</small></div>`).join('');
  recordEditorDocument(document).querySelectorAll('#fields input,#fields textarea,#fields select,#followups input,#followups textarea,#followups select').forEach(el=>el.disabled=!canEdit());

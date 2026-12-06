@@ -5,22 +5,31 @@ export function closureNow(now=new Date()){
  return {date:`${parts.day}/${parts.month}/${parts.year}`,time:`${parts.hour}:${parts.minute}`};
 }
 
-export function setupWorkClosure(root,closure={},editable=false){
- const date=root.querySelector('[name="closure-date"]'),time=root.querySelector('[name="closure-time"]'),button=root.querySelector('[data-closure-now]');
- const [y,m,d]=String(closure.date||'').split('-');
- date.value=y&&m&&d?`${d}/${m}/${Number(y)+543}`:'';
+export function setupWorkClosure(root,closure={},editable=false,dateControl){
+ root.querySelector('[data-closure-date]').innerHTML=dateControl('closure',closure.date||'');
+ root.querySelector('[data-closure-time]').innerHTML='<input type="time" step="60" name="closure-time" aria-label="เวลาปิดงาน (24 ชั่วโมง)">';
+ const time=root.querySelector('[name="closure-time"]'),button=root.querySelector('[data-closure-now]');
  time.value=closure.time||'';
- for(const control of [date,time,button])control.disabled=!editable;
+ for(const control of root.querySelectorAll('input,select,button'))control.disabled=!editable;
  button.onclick=()=>{
   if(button.disabled)return;
-  const current=closureNow();date.value=current.date;time.value=current.time;
+  const current=closureNow(),parts=current.date.split('/'),EventType=root.ownerDocument.defaultView.Event;
+  ['day','month','year'].forEach((part,i)=>{const control=root.querySelector(`[name="closure-${part}"]`);control.value=String(Number(parts[i]));control.dispatchEvent(new EventType('change',{bubbles:true}));});
+  time.value=current.time;
+  const group=time.nextElementSibling;
+  if(group?.classList.contains('time-picker-24')){
+   const controls=group.querySelectorAll('select'),values=current.time.split(':');
+   controls[0].value=values[0];controls[1].value=values[1];controls[0].dispatchEvent(new EventType('change',{bubbles:true}));
+  }
+  time.dispatchEvent(new EventType('change',{bubbles:true}));
   root.querySelector('[data-closure-message]').textContent='กรอกวันเวลาปัจจุบันแล้ว กด “บันทึกข้อมูล” เพื่อบันทึก';
  };
  root.querySelector('[data-closure-message]').textContent='แก้ไขวันเวลาได้ แล้วกด “บันทึกข้อมูล”';
 }
 
 export function readWorkClosure(form,previous={}){
- const date=String(form.get('closure-date')||'').trim(),time=String(form.get('closure-time')||'').trim();
+ const selected=['day','month','year'].map(part=>form.get('closure-'+part)||'');
+ const date=form.has('closure-day')?(selected.some(Boolean)?selected.join('/'):''):String(form.get('closure-date')||'').trim(),time=String(form.get('closure-time')||'').trim();
  let iso='';
  if(date){
   const match=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(date);

@@ -635,3 +635,7 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .work-closure button{min-height:44px;font-size:16px}
 .work-closure small{flex-basis:100%;color:#557185;font-size:14px}
 @media(max-width:650px){.work-closure{padding:16px}.work-closure button{width:100%}}
+
+.work-closure .closure-date-field,.work-closure .closure-time-field{display:grid;gap:8px;flex:1 1 260px;min-width:0}
+.work-closure .time-picker-24{width:100%;display:flex;align-items:center;gap:12px}
+.work-closure .time-picker-24 select{flex:1;min-width:0;min-height:44px;font-size:16px}
