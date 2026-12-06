@@ -660,3 +660,7 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #editor .work-closure .time-picker-24 select{font-size:14px;height:44px;min-height:44px}
 #editor .work-closure [data-closure-message]{position:absolute;right:20px;top:12px;font-size:12px;text-align:right}
 @media(max-width:760px){#editor .work-closure{grid-template-columns:1fr;padding:20px;gap:14px}#editor .work-closure [data-closure-message]{position:static;text-align:left}#editor .work-closure .closure-actions button{width:auto}}
+
+#editor .followup-table textarea{box-sizing:border-box;min-height:0;resize:none}
+#editor .work-closure .thai-date-summary,#editor .work-closure .closure-time-field>span,#editor .work-closure [data-closure-message]{display:none!important}
+#editor .work-closure{padding-top:24px;padding-bottom:24px}

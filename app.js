@@ -1,10 +1,10 @@
-import {setupWorkClosure,readWorkClosure} from './work-closure.js?v=20261206-compact-closure';
+import {setupWorkClosure,readWorkClosure} from './work-closure.js?v=20261206-align-details';
 import {createEquipmentRepairStore,canManageRepairs} from './equipment-repair-store.js?v=20261206-repair-history';
 import {openRepairCompletion,openRepairHistory} from './equipment-repair-history.js?v=20261206-repair-history';
 import {exportOnePage,canExportOnePage} from './one-page.js?v=20261126-red-headings';
 import {historyNote} from './record-history.js?v=20261115-no-work-status';
 import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261201-control-radio-busbar';
-import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261206-compact-closure';
+import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261206-align-details';
 import {createWebBoard} from './webboard.js?v=20261130-audit';
 import './page-actions.js?v=20261130-audit';
 import {seedGroups} from './standby-seed.js';

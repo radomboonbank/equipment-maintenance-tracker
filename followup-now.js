@@ -16,3 +16,16 @@
   input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));
  });
 })();
+
+// Keep each details box aligned with its own date/time controls.
+(() => {
+ const watched=new WeakSet();
+ const bind=()=>document.querySelectorAll('.followup-when').forEach(when=>{
+  if(watched.has(when))return;
+  const details=when.closest('tr')?.querySelector('textarea');if(!details)return;
+  watched.add(when);
+  const align=()=>{if(when.offsetHeight)details.style.height=when.offsetHeight+'px';};
+  new ResizeObserver(align).observe(when);align();
+ });
+ new MutationObserver(bind).observe(document.documentElement,{childList:true,subtree:true});bind();
+})();
