@@ -49,7 +49,7 @@ test('invalid repair dates and oversized notes never start a write',async()=>{
 test('dashboard distinguishes unavailable history from an empty collection',async()=>{
  const {dashboardHtml}=await import('./dashboard.js');
  const html=dashboardHtml([],null,new Date(),[],'ready',[],'ready',[{state:'archived'},{state:'restored'}],'ready');
- assert.match(html,/ประวัติ อุปกรณ์ที่แก้ไขแล้ว/);assert.match(html,/เก็บประวัติแล้ว 2 ครั้ง/);
+ assert.match(html,/ประวัติ อุปกรณ์ที่แก้ไขแล้ว/);assert.doesNotMatch(html,/เก็บประวัติแล้ว/);assert.match(html,/data-repair-history[^>]*data-fault-type="แก้ไขแล้ว \/ อยู่ในประวัติ"/);
  assert.match(dashboardHtml([],null,new Date(),[],'ready',[],'ready',[],'error'),/โหลดประวัติไม่สำเร็จ/);
  const {repairHistoryDetails}=await import('./equipment-repair-history.js');assert.match(repairHistoryDetails({record:{equipment:'x',cause:'<script>bad</script>'}}),/&lt;script&gt;/);
 });
