@@ -664,3 +664,5 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #editor .followup-table textarea{box-sizing:border-box;min-height:0;resize:none}
 #editor .work-closure .thai-date-summary,#editor .work-closure .closure-time-field>span,#editor .work-closure [data-closure-message]{display:none!important}
 #editor .work-closure{padding-top:24px;padding-bottom:24px}
+
+#editor .work-closure{border:3px solid #176847}

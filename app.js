@@ -1,10 +1,10 @@
-import {setupWorkClosure,readWorkClosure} from './work-closure.js?v=20261206-align-details';
+import {setupWorkClosure,readWorkClosure} from './work-closure.js?v=20261206-closure-border';
 import {createEquipmentRepairStore,canManageRepairs} from './equipment-repair-store.js?v=20261206-repair-history';
 import {openRepairCompletion,openRepairHistory} from './equipment-repair-history.js?v=20261206-repair-history';
 import {exportOnePage,canExportOnePage} from './one-page.js?v=20261126-red-headings';
 import {historyNote} from './record-history.js?v=20261115-no-work-status';
 import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261201-control-radio-busbar';
-import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261206-align-details';
+import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261206-closure-border';
 import {createWebBoard} from './webboard.js?v=20261130-audit';
 import './page-actions.js?v=20261130-audit';
 import {seedGroups} from './standby-seed.js';
@@ -452,10 +452,10 @@ function setupAssessment() {
  recordEditorDocument(document).querySelectorAll('#fields [name="criticality"]').forEach(el=>el.addEventListener('change',update));update();
 }
 function repairPlanControl(record={}) {
- const plan=record.repairPlan||{};
+ const plan=record.repairPlan||{},unknown=plan.expectedDateUnknown??(!record.id&&!plan.expectedDate&&!record.due);
  let approach=plan.approach??record.solution??'';
  if(!Object.hasOwn(plan,'operatorName')&&plan.schedule?.trim()&&plan.schedule.trim()!==approach.trim())approach+=(approach?'\n\n':'')+'แผนดำเนินการเดิม: '+plan.schedule;
- return `<fieldset class="repair-plan-field wide"><legend>แผนงานซ่อมแซมแก้ไข</legend><div class="form-grid"><label for="repair-approach">1. แนวทางการแก้ไข (แผนดำเนินการแก้ไข)<textarea id="repair-approach" name="repair-approach" maxlength="8000">${esc(approach)}</textarea></label><label for="repair-responsible">2. ผู้รับผิดชอบ การแก้ไข (ชื่อ และเบอร์มือถือ)<textarea id="repair-responsible" name="repair-responsible" maxlength="4000">${esc(plan.responsible??record.owner??'')}</textarea></label><fieldset class="repair-operator"><legend>3. ข้อมูล Operator สฟ.</legend><div class="repair-operator-row">${[['operatorName','Operator สฟ.'],['operatorId','เลขประจำตัว'],['operatorMobile','เบอร์มือถือ']].map(([key,label])=>`<label>${label}<input name="repair-${key}" maxlength="250" ${key==='operatorMobile'?'type="tel" inputmode="tel"':''} value="${esc(plan[key]||'')}"></label>`).join('')}</div></fieldset><fieldset class="repair-expected"><legend>4. วันที่คาดว่าจะแก้ไขเสร็จ</legend><div class="repair-expected-row"><label class="repair-date-control"><span class="repair-control-caption">วันที่ (พ.ศ.)</span>${dateControl('repair-expected',plan.expectedDateUnknown?'':(plan.expectedDate??record.due??''))}</label><label class="repair-unknown"><input type="checkbox" name="repair-unknown" ${plan.expectedDateUnknown?'checked':''}>ยังไม่ทราบกำหนดการแก้ไข</label></div></fieldset></div></fieldset>`;
+ return `<fieldset class="repair-plan-field wide"><legend>แผนงานซ่อมแซมแก้ไข</legend><div class="form-grid"><label for="repair-approach">1. แนวทางการแก้ไข (แผนดำเนินการแก้ไข)<textarea id="repair-approach" name="repair-approach" maxlength="8000">${esc(approach)}</textarea></label><label for="repair-responsible">2. ผู้รับผิดชอบ การแก้ไข (ชื่อ และเบอร์มือถือ)<textarea id="repair-responsible" name="repair-responsible" maxlength="4000">${esc(plan.responsible??record.owner??'')}</textarea></label><fieldset class="repair-operator"><legend>3. ข้อมูล Operator สฟ.</legend><div class="repair-operator-row">${[['operatorName','Operator สฟ.'],['operatorId','เลขประจำตัว'],['operatorMobile','เบอร์มือถือ']].map(([key,label])=>`<label>${label}<input name="repair-${key}" maxlength="250" ${key==='operatorMobile'?'type="tel" inputmode="tel"':''} value="${esc(plan[key]||'')}"></label>`).join('')}</div></fieldset><fieldset class="repair-expected"><legend>4. วันที่คาดว่าจะแก้ไขเสร็จ</legend><div class="repair-expected-row"><label class="repair-date-control"><span class="repair-control-caption">วันที่ (พ.ศ.)</span>${dateControl('repair-expected',unknown?'':(plan.expectedDate??record.due??''))}</label><label class="repair-unknown"><input type="checkbox" name="repair-unknown" ${unknown?'checked':''}>ยังไม่ทราบกำหนดการแก้ไข</label></div></fieldset></div></fieldset>`;
 }
 function setupRepairPlan(){
  const unknown=$('[name="repair-unknown"]');
@@ -557,7 +557,7 @@ $('#record-form').onsubmit=async e=>{
   const followups=Array.from({length:3},(_,i)=>({date:formDate(f,'follow-'+i),...Object.fromEntries(['time','informant','mobile','details','follower'].map(k=>[k,String(k==='mobile'?(editing?.followups?.[i]?.mobile||''):k==='follower'?(editing?.followups?.[i]?.follower||''):(f.get('follow-'+i+'-'+k)||'')).trim()]))}));
   const closure=readWorkClosure(f,editing?.closure||{}),completeWork=f.has('closure-complete');
   if(completeWork&&!canManageRepairs(repairSession()))throw Error('เฉพาะ Super Admin และ King Admin เท่านั้นที่ปิดงานได้');
-  if(completeWork&&(!closure.date||!closure.time))throw Error('กรุณาระบุวันที่และเวลาปิดงาน หรือกด “เวลาปัจจุบัน”');
+  if(completeWork&&(!closure.date||!closure.time))throw Error('กรุณาระบุวันที่และเวลาปิดงาน');
   const now=new Date(),at=now.toISOString(),code=editing?.code||(creationCode??=stamp(now));
   // Retain the legacy wire value only for the existing Firebase schema; it has no UI or filtering role.
   const next={...editing,...r,status:editing?.status||'pending',code,id:editing?.id||code,highlight:canHighlight()?f.has('highlight'):editing?.highlight===true,criticalityAssessment,repairPlan,followups,closure,history:[...(editing?.history||[]),{at,by:username,displayName:displayName||username,note:!editing?'สร้างรายการ':'บันทึกข้อมูล'}],updatedAt:at,saveStamp:recordSaveStamp(username,now),revision:(editing?.revision||0)+1,...(!editing?{createdAt:at,dateNeedsReview:false}:{})};
