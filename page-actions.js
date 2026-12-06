@@ -1,4 +1,4 @@
-import {installTableSearch} from './table-search.js?v=20261130-audit';
+import {installTableSearch} from './table-search.js?v=20261206-close-autofill';
 import './brand-icons.js?v=20261115-orange-favicon';
 import './record-history.js?v=20261114-record-history';
 const responsiveStylesUrl = new URL('./responsive.css?v=20261115-compact-records', import.meta.url).href;

@@ -10,7 +10,20 @@ export function setupWorkClosure(root,closure={},editable=false,dateControl){
  root.querySelector('[data-closure-time]').innerHTML='<input type="time" step="60" name="closure-time" aria-label="เวลาปิดงาน (24 ชั่วโมง)">';
  const time=root.querySelector('[name="closure-time"]');
  time.value=closure.time||'';
- root.querySelector('[name="closure-complete"]').checked=false;
+ const complete=root.querySelector('[name="closure-complete"]');
+ complete.checked=false;
+ complete.onchange=()=>{
+  if(!complete.checked||complete.disabled)return;
+  const current=closureNow(),parts=current.date.split('/'),EventType=root.ownerDocument.defaultView.Event;
+  ['day','month','year'].forEach((part,i)=>{const control=root.querySelector(`[name="closure-${part}"]`);control.value=String(Number(parts[i]));control.dispatchEvent(new EventType('change',{bubbles:true}));});
+  time.value=current.time;
+  const group=time.nextElementSibling;
+  if(group?.classList.contains('time-picker-24')){
+   const controls=group.querySelectorAll('select'),values=current.time.split(':');
+   controls[0].value=values[0];controls[1].value=values[1];controls[0].dispatchEvent(new EventType('change',{bubbles:true}));
+  }
+  time.dispatchEvent(new EventType('change',{bubbles:true}));
+ };
  for(const control of root.querySelectorAll('input,select,button'))control.disabled=!editable;
  root.querySelector('[data-closure-message]').textContent='แก้ไขวันเวลาได้ แล้วกด “บันทึกข้อมูล”';
 }
