@@ -682,10 +682,14 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #editor #capacitor-severity-field{min-width:0;margin:0;padding:12px 16px;border:1px solid #bcdde0;border-radius:10px;background:#fff}
 #editor #capacitor-severity-field[hidden]{display:none}
 #editor #capacitor-severity-field legend{font-size:14px;font-weight:600}
-#editor .capacitor-severity-options{display:flex;gap:12px;flex-wrap:wrap}
-#editor .capacitor-severity-options label{display:flex;align-items:center;gap:8px;padding:10px 16px;border:1px solid #d4e5e9;border-radius:8px;cursor:pointer}
+#editor .capacitor-severity-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%}
+#editor .capacitor-severity-options label{display:flex;align-items:center;justify-content:center;min-width:0;gap:8px;padding:10px 16px;border:1px solid #d4e5e9;border-radius:8px;cursor:pointer}
 #editor .capacitor-severity-options label:has(input:checked){background:#e2f4ee;border-color:#087f83}
 #editor .capacitor-severity-options input{width:18px;height:18px;margin:0;accent-color:#087f83}
 #editor #capacitor-severity-summary{margin:0 0 14px;color:#087f83;font-weight:600}
 
 @media(min-width:1100px){#editor .category-grid:has(#capacitor-severity-field:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(340px,1.2fr);align-items:end}}
+
+#editor:has(#capacitor-severity-field:not([hidden])) .severity-picks,
+#editor:has(#capacitor-severity-field:not([hidden])) .assessment-reference-card .criticality-unassessed{display:none}
+@media(max-width:420px){#editor .capacitor-severity-options{gap:6px}#editor .capacitor-severity-options label{padding:10px 4px;gap:4px;font-size:13px}}
