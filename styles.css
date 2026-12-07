@@ -666,3 +666,15 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #editor .work-closure{padding-top:24px;padding-bottom:24px}
 
 #editor .work-closure{border:3px solid #176847}
+
+/* Assessment references: preserve the severity selector and original reference image. */
+#editor .assessment-reference-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px;align-items:start}
+#editor .assessment-reference-card{min-width:0;padding:18px;background:#fff;border:1px solid #d4e5e9;border-radius:14px}
+#editor .assessment-reference-card h3{margin:0 0 16px;font-size:16px;line-height:1.5;color:#163e50}
+#editor .assessment-reference-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#editor .assessment-reference-heading a{font-size:13px;color:#087f83;text-decoration:underline;text-underline-offset:3px;margin-bottom:16px}
+#editor .capacitor-reference-preview{display:block;border:1px solid #e0e8ec;border-radius:8px;overflow:hidden;background:white;cursor:zoom-in}
+#editor .capacitor-reference-preview img{display:block;width:100%;height:auto}
+#editor .assessment-reference-note{font-size:13px;line-height:1.5;margin:12px 0 0;color:#587581}
+#editor .assessment-reference-card .criticality-unassessed{margin:12px 0 0}
+@media(max-width:1000px){#editor .assessment-reference-grid{grid-template-columns:1fr}#editor .assessment-reference-card{padding:14px}}
