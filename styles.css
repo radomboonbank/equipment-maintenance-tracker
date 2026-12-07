@@ -668,7 +668,7 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #editor .work-closure{border:3px solid #176847}
 
 /* Assessment references: preserve the severity selector and original reference image. */
-#editor .assessment-reference-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px;align-items:start}
+#editor .assessment-reference-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px;align-items:stretch}
 #editor .assessment-reference-card{min-width:0;padding:18px;background:#fff;border:1px solid #d4e5e9;border-radius:14px}
 #editor .assessment-reference-card h3{margin:0 0 16px;font-size:16px;line-height:1.5;color:#163e50}
 #editor .assessment-reference-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}

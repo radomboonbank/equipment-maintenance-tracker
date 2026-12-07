@@ -4,7 +4,7 @@ import {openRepairCompletion,openRepairHistory} from './equipment-repair-history
 import {exportOnePage,canExportOnePage} from './one-page.js?v=20261126-red-headings';
 import {historyNote} from './record-history.js?v=20261115-no-work-status';
 import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261201-control-radio-busbar';
-import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261207-capacitor-reference';
+import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261207-assessment-equal-height';
 import {createWebBoard} from './webboard.js?v=20261130-audit';
 import './page-actions.js?v=20261206-close-autofill';
 import {seedGroups} from './standby-seed.js';
