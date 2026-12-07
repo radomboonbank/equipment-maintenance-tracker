@@ -12,3 +12,12 @@ export function encodeSeverityRecord(record){
  }
  return stored;
 }
+
+export const capacitorSeverityLabels={urgent:'ด่วนที่สุด',moderate:'ปานกลาง',wait:'รอได้'};
+export function isCapacitorRecord(record){return String(record.category||'').split(' · ')[0]==='คาปาซิเตอร์แบงค์';}
+export function readCapacitorSeverity(category,value=''){
+ if(!isCapacitorRecord({category}))return '';
+ if(value&&!Object.hasOwn(capacitorSeverityLabels,value))throw Error('กรุณาเลือกระดับความเร่งด่วนของ Capacitor');
+ return value;
+}
+export function capacitorSeverityLabel(record){return isCapacitorRecord(record)?capacitorSeverityLabels[record.capacitorSeverity]||'':'';}

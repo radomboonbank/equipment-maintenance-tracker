@@ -4,7 +4,7 @@ import {openRepairCompletion,openRepairHistory} from './equipment-repair-history
 import {exportOnePage,canExportOnePage} from './one-page.js?v=20261126-red-headings';
 import {historyNote} from './record-history.js?v=20261115-no-work-status';
 import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261201-control-radio-busbar';
-import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261207-assessment-equal-height';
+import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261207-capacitor-severity';
 import {createWebBoard} from './webboard.js?v=20261130-audit';
 import './page-actions.js?v=20261206-close-autofill';
 import {seedGroups} from './standby-seed.js';
@@ -13,7 +13,7 @@ import {installThaiDateTime} from './thai-datetime.js?v=20261130-audit';
 installThaiDateTime(window);
 import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-settings.js?v=20261130-audit';
 import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261206-plant-admin-edit';
-import {encodeSeverityRecord,decodeSeverityRecord} from './severity-record.js?v=20261104-legacy-levels';
+import {encodeSeverityRecord,decodeSeverityRecord,capacitorSeverityLabels,readCapacitorSeverity,capacitorSeverityLabel} from './severity-record.js?v=20261207-capacitor-severity';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
 import {createConstructionStore} from './construction-store.js?v=20261201-blue-stamp';
 import {createAlarmStore} from './alarm-store.js?v=20261201-blue-stamp';
@@ -295,7 +295,7 @@ function renderList(){
  page=Math.max(1,Math.min(page,Math.ceil(rows.length/12)||1));
  $('#count').textContent=rows.length;
  $('#rows').innerHTML=rows.slice((page-1)*12,page*12).map(record=>
-  `<tr><td><span class="event-date ${record.dateNeedsReview?'warning':''}">${esc(listDateLabel(record))}</span></td><td><strong>${esc(mergedEquipment(record))}</strong><small title="${esc(record.cause)}">${esc(record.cause||record.category||'—')}${recordSaveStampHtml(record.saveStamp,esc)}</small></td><td><span class="station-tag">${esc(record.station||'—')}</span></td><td>${criticalityBadge(record.criticality)}</td><td><button data-edit="${esc(record.id)}" aria-label="เปิดรายการ ${esc(record.code)}">เปิด →</button></td></tr>`
+  `<tr><td><span class="event-date ${record.dateNeedsReview?'warning':''}">${esc(listDateLabel(record))}</span></td><td><strong>${esc(mergedEquipment(record))}</strong><small title="${esc(record.cause)}">${esc(record.cause||record.category||'—')}${recordSaveStampHtml(record.saveStamp,esc)}</small></td><td><span class="station-tag">${esc(record.station||'—')}</span></td><td>${capacitorSeverityLabel(record)?`<span class="badge">${esc(capacitorSeverityLabel(record))}</span>`:criticalityBadge(record.criticality)}</td><td><button data-edit="${esc(record.id)}" aria-label="เปิดรายการ ${esc(record.code)}">เปิด →</button></td></tr>`
  ).join('');
  $('#empty').hidden=rows.length>0;
  $('#range').textContent=rows.length?`${(page-1)*12+1}–${Math.min(page*12,rows.length)} จาก ${rows.length} รายการ`:'0 รายการ';
@@ -406,11 +406,11 @@ function dateControl(name,value=''){
 }
 function formDate(f,name){try{return readDate(f.get(name+'-day'),f.get(name+'-month'),f.get(name+'-year'))}catch(error){const label=name==='repair-expected'?'วันที่คาดว่าจะแก้ไขเสร็จ':name.startsWith('follow-')?'วันที่ติดตามครั้ง '+(Number(name.slice(7))+1):fields[name]||name;throw Error(label+': '+error.message)}}
 function eventTypeControl(record={},newRecord=false){return eventClassificationHtml(record,{faultOnly:newRecord});}
-function categoryControl(value='') {
+function categoryControl(value='',capacitorSeverity='') {
  const current=parseEquipmentCategory(value);
  const choices=equipmentTypes.map(type=>[type.name,type.name==='Breaker และ DS'?'เบรคเกอร์ หรือ ใบมีด หรือ เมนบัส':type.name]);
  if(current.legacy)choices.unshift(['__legacy__','ข้อมูลเดิม: '+current.legacy]);
- return `<fieldset class="equipment-category wide"><legend>รายละเอียดของ อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน</legend><p class="category-hint">เลือกชนิดอุปกรณ์ เพื่อแสดงชนิดย่อยและระดับแรงดันที่เกี่ยวข้อง</p><div class="category-grid"><label>ชนิดอุปกรณ์หลัก<select id="equipment-type" aria-label="ชนิดอุปกรณ์หลัก"><option value="">เลือกชนิดอุปกรณ์</option>${options(Object.fromEntries(choices),current.legacy?'__legacy__':current.name)}</select></label><label id="equipment-subtype-field" hidden>ชนิดอุปกรณ์ย่อย<select id="equipment-subtype" aria-label="ชนิดอุปกรณ์ย่อย"></select></label><label id="equipment-voltage-field" hidden>ระดับแรงดัน<select id="equipment-voltage" aria-label="ระดับแรงดัน"></select></label></div><input type="hidden" name="category" value="${esc(value)}"><p id="category-summary" class="category-summary" aria-live="polite"></p></fieldset>`;
+ return `<fieldset class="equipment-category wide"><legend>รายละเอียดของ อุปกรณ์ชำรุด/ไม่พร้อมใช้งาน</legend><p class="category-hint">เลือกชนิดอุปกรณ์ เพื่อแสดงชนิดย่อยและระดับแรงดันที่เกี่ยวข้อง</p><div class="category-grid"><label>ชนิดอุปกรณ์หลัก<select id="equipment-type" aria-label="ชนิดอุปกรณ์หลัก"><option value="">เลือกชนิดอุปกรณ์</option>${options(Object.fromEntries(choices),current.legacy?'__legacy__':current.name)}</select></label><label id="equipment-subtype-field" hidden>ชนิดอุปกรณ์ย่อย<select id="equipment-subtype" aria-label="ชนิดอุปกรณ์ย่อย"></select></label><label id="equipment-voltage-field" hidden>ระดับแรงดัน<select id="equipment-voltage" aria-label="ระดับแรงดัน"></select></label><fieldset id="capacitor-severity-field" hidden><legend>เกณฑ์ประเมินความรุนแรง · Capacitor</legend><div class="capacitor-severity-options" role="radiogroup" aria-label="ระดับความเร่งด่วน Capacitor">${Object.entries(capacitorSeverityLabels).map(([key,label])=>`<label><input type="radio" name="capacitorSeverity" value="${key}" ${capacitorSeverity===key?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset></div><input type="hidden" name="category" value="${esc(value)}"><p id="category-summary" class="category-summary" aria-live="polite"></p></fieldset>`;
 }
 function setupCategory(value='') {
  const current=parseEquipmentCategory(value),main=$('#equipment-type'),sub=$('#equipment-subtype'),voltage=$('#equipment-voltage');
@@ -419,16 +419,20 @@ function setupCategory(value='') {
   if(main.value==='__legacy__')text=current.legacy;
   else if(main.value){try{text=formatEquipmentCategory(main.value,sub.value,voltage.value)}catch{}}
   $('#fields [name="category"]').value=text;
+  const assessment=$('#capacitor-severity-summary'),selected=$('#fields [name="capacitorSeverity"]:checked')?.value||'';
+  if(assessment){assessment.hidden=main.value!=='คาปาซิเตอร์แบงค์';assessment.textContent='ความเร่งด่วน Capacitor: '+(capacitorSeverityLabels[selected]||'ยังไม่ประเมิน');}
   $('#category-summary').textContent=text?'รายการที่เลือก: '+text.replace('Breaker และ DS','เบรคเกอร์ หรือ ใบมีด หรือ เมนบัส'):'กรุณาเลือกข้อมูลชนิดอุปกรณ์ให้ครบ';
  };
  const refresh=(initial=false)=>{
   const type=equipmentTypes.find(v=>v.name===main.value);
+  $('#capacitor-severity-field').hidden=main.value!=='คาปาซิเตอร์แบงค์';
   for(const [select,id,values,selected] of [[sub,'#equipment-subtype-field',type?.subtypes||[],current.subtype],[voltage,'#equipment-voltage-field',type?.voltages||[],current.voltage]]){
    $(id).hidden=!values.length;select.required=false;
    select.innerHTML='<option value="">เลือก'+(select===sub?'ชนิดอุปกรณ์ย่อย':'ระดับแรงดัน')+'</option>'+options(Object.fromEntries(values.map(v=>[v,v])),initial?selected:'');
   }
   sync();
  };
+ $('#capacitor-severity-field').onchange=sync;
  main.onchange=()=>refresh();sub.onchange=sync;voltage.onchange=sync;refresh(true);
 }
 const criticalities={extreme:'รุนแรงมาก',severe:'รุนแรง',moderate:'ปานกลาง',minor:'เล็กน้อย'};
@@ -437,7 +441,7 @@ function criticalityBadge(value){if(legacyCriticalities[value])return `<span cla
 const severityCriteriaImage=new URL('./assets/severity-criteria.webp',import.meta.url).href;
 const capacitorReferenceImage=new URL('./assets/capacitor-priority-reference.jpg',import.meta.url).href;
 function criticalityControl(value='') {
- return `<fieldset class="criticality-field wide"><legend>ระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า</legend><div class="assessment-reference-grid"><section class="assessment-reference-card"><h3>เกณฑ์ประเมินความรุนแรง</h3><div class="severity-map"><img class="severity-criteria-image" src="${severityCriteriaImage}" alt="หลักเกณฑ์การประเมินระดับความรุนแรงของเหตุการณ์ที่มีผลกระทบต่อระบบไฟฟ้า: พื้นที่ไฟดับ ระยะเวลา พลังงานไฟฟ้าที่หายไป และเหตุการณ์สำคัญ"><div class="severity-picks" role="radiogroup" aria-label="เลือกระดับความสำคัญ">${Object.entries(criticalities).map(([key,label])=>`<label title="${label}"><input type="radio" name="criticality" aria-label="${label}" value="${key}" ${value===key?'checked':''}></label>`).join('')}</div></div>${!criticalities[value]?`<p class="criticality-unassessed">${legacyCriticalities[value]||'ยังไม่ประเมิน'}</p>`:''}</section><section class="assessment-reference-card capacitor-reference-card"><div class="assessment-reference-heading"><h3>ประเมินความจำเป็นของ Capacitor</h3><a href="${capacitorReferenceImage}" target="_blank" rel="noopener">เปิดภาพขนาดเต็ม ↗</a></div><a class="capacitor-reference-preview" href="${capacitorReferenceImage}" target="_blank" rel="noopener" aria-label="เปิดภาพประเมินความจำเป็นของ Capacitor ขนาดเต็ม"><img src="${capacitorReferenceImage}" alt="ตารางประเมินความจำเป็นในการแก้ไข Capacitor แยกตามสถานีและระดับความเร่งด่วน" loading="lazy"></a><p class="assessment-reference-note">คลิกภาพเพื่อขยายดูรายละเอียดรายสถานี</p></section></div></fieldset>`;
+ return `<fieldset class="criticality-field wide"><legend>ระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า</legend><div class="assessment-reference-grid"><section class="assessment-reference-card"><h3>เกณฑ์ประเมินความรุนแรง</h3><p id="capacitor-severity-summary" class="assessment-reference-note" hidden></p><div class="severity-map"><img class="severity-criteria-image" src="${severityCriteriaImage}" alt="หลักเกณฑ์การประเมินระดับความรุนแรงของเหตุการณ์ที่มีผลกระทบต่อระบบไฟฟ้า: พื้นที่ไฟดับ ระยะเวลา พลังงานไฟฟ้าที่หายไป และเหตุการณ์สำคัญ"><div class="severity-picks" role="radiogroup" aria-label="เลือกระดับความสำคัญ">${Object.entries(criticalities).map(([key,label])=>`<label title="${label}"><input type="radio" name="criticality" aria-label="${label}" value="${key}" ${value===key?'checked':''}></label>`).join('')}</div></div>${!criticalities[value]?`<p class="criticality-unassessed">${legacyCriticalities[value]||'ยังไม่ประเมิน'}</p>`:''}</section><section class="assessment-reference-card capacitor-reference-card"><div class="assessment-reference-heading"><h3>ประเมินความจำเป็นของ Capacitor</h3><a href="${capacitorReferenceImage}" target="_blank" rel="noopener">เปิดภาพขนาดเต็ม ↗</a></div><a class="capacitor-reference-preview" href="${capacitorReferenceImage}" target="_blank" rel="noopener" aria-label="เปิดภาพประเมินความจำเป็นของ Capacitor ขนาดเต็ม"><img src="${capacitorReferenceImage}" alt="ตารางประเมินความจำเป็นในการแก้ไข Capacitor แยกตามสถานีและระดับความเร่งด่วน" loading="lazy"></a><p class="assessment-reference-note">คลิกภาพเพื่อขยายดูรายละเอียดรายสถานี</p></section></div></fieldset>`;
 }
 
 const assessmentFields={scope:['1. ขอบเขตผลกระทบ','เฉพาะอุปกรณ์ / สถานี / หลายสถานีหรือระบบหลัก'],replacement:['2. ระบบหรืออุปกรณ์ทดแทน','มีและรองรับได้ / มีแต่มีข้อจำกัด / ไม่มี'],effect:['3. ผลต่อระบบ','กระทบการส่งจ่ายไฟอย่างไร และที่ใด'],measures:['4. มาตรการรองรับเหตุการณ์','คืออะไร อย่างไร']};
@@ -475,7 +479,7 @@ function edit(r,show=true){
   const val=(k==='equipment'?mergedEquipment(r||{}):(r?.[k]??defaults[k]))||(k==='priority'?'normal':'');
   if(k==='station')return stationControl(r||{});
   if(k==='eventType')return eventTypeControl(r||{eventType:'อุปกรณ์ขัดข้อง'},!r);
-  if(k==='category')return categoryControl(val);
+  if(k==='category')return categoryControl(val,r?.capacitorSeverity||'');
   if(k==='criticality')return criticalityControl(val)+assessmentControl(r?.criticalityAssessment)+repairPlanControl(r||{});
   const long=['equipment','cause'].includes(k);
   const input=['date','due'].includes(k)?dateControl(k,val):k==='priority'?`<select name="${k}">${options(priorities,val)}</select>`:long?`<textarea name="${k}" ${k==='equipment'?'rows="3"':''} maxlength="4000" >${esc(val)}</textarea>`:`<input name="${k}" value="${esc(k==='time'?normalizeTime(val):val)}" ${k==='code'?'readonly placeholder="สร้างอัตโนมัติเมื่อบันทึก"':k==='time'?'type="time" step="60"':k==='station'?'':''} maxlength="250">`;
@@ -512,7 +516,7 @@ $('#one-page').onclick=async()=>{
  try{
   const value=name=>{const items=Array.from(doc.getElementsByName(name));const el=items.find(x=>!['radio','checkbox'].includes(x.type)||x.checked);return el?.value||'';};
   const date=name=>['day','month','year'].map(part=>{const el=doc.getElementsByName(name+'-'+part)[0];return el?.value?(part==='month'?el.selectedOptions[0].textContent:el.value):'';}).filter(Boolean).join(' ');
-  const sections=Object.entries(fields).filter(([k])=>!retiredRecordFields.has(k)).map(([k,title])=>({title,text:k==='date'?date(k):k==='criticality'?(criticalities[value(k)]||legacyCriticalities[value(k)]||'ยังไม่ประเมิน'):value(k)}));
+  const sections=Object.entries(fields).filter(([k])=>!retiredRecordFields.has(k)).map(([k,title])=>({title,text:k==='date'?date(k):k==='criticality'?(capacitorSeverityLabel({category:value('category'),capacitorSeverity:value('capacitorSeverity')})||criticalities[value(k)]||legacyCriticalities[value(k)]||'ยังไม่ประเมิน'):value(k)}));
   if(doc.querySelector('.station-line-toggle')?.getAttribute('aria-pressed')==='true')sections.find(x=>x.title===fields.station).text=[value('stationFrom'),value('stationTo'),value('stationCircuit')].filter(Boolean).join(' - ');
   sections.push({title:'เหตุการณ์หลัก / เหตุการณ์ย่อย',text:[value('eventPrimary'),value('eventSecondary')].filter(Boolean).join(' / ')},{title:'ประเมินผลกระทบต่อระบบไฟฟ้า',text:value('assessment-effect')});
   for(const [key,[title]] of Object.entries(assessmentFields))if(key!=='effect'&&editing?.criticalityAssessment?.[key])sections.push({title,text:editing.criticalityAssessment[key]});
@@ -548,6 +552,7 @@ $('#record-form').onsubmit=async e=>{
  try{
   const f=new FormData(e.target),r=Object.fromEntries(Object.keys(fields).map(k=>[k,retiredRecordFields.has(k)?(editing?.[k]??(k==='status'?'pending':k==='priority'?'normal':'')):['date','due'].includes(k)?formDate(f,k):String(f.get(k)||(k==='criticality'?editing?.criticality:'')||'').trim()]));
   Object.assign(r,readStation(f),serializeEventClassification(String(f.get('eventPrimary')||''),String(f.get('eventSecondary')||''),editing||{}));
+  r.capacitorSeverity=readCapacitorSeverity(r.category,String(f.get('capacitorSeverity')||''));
   if(!editing&&!faultPrimaryChoices.includes(r.eventPrimary))throw Error('กรุณาเลือกประเภทเหตุการณ์หลักของอุปกรณ์');
   if(r.eventType&&!eventTypes.includes(r.eventType))throw Error('กรุณาเลือกประเภทเหตุการณ์');
   if(r.criticality&&!Object.hasOwn(criticalities,r.criticality)&&!Object.hasOwn(legacyCriticalities,r.criticality))throw Error('กรุณาเลือกระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า');
@@ -712,7 +717,7 @@ $('#dashboard').addEventListener('click',e=>{
  const rows=(constraint?constraintRecordsForType(data,type):construction?constructionRecordsForType(data,constructionData,type):assessment?assessmentRecordsForType(data,type):alarm?alarmRecordsForType([...data,...storedAlarmRecords(alarmData)],type):faultRecordsForType(data,type)).sort(compareEventDates).map(r=>({
   editId:canEdit()?((r.id.startsWith('alarm:')||r.id.startsWith('construction:'))?r.id:'equipment:'+r.id):'',
   date:dateLabel(r),station:r.station,category:r.category,equipment:mergedEquipment(r),cause:r.cause,saveStamp:r.saveStamp,
-  criticality:({...criticalities,...legacyCriticalities})[r.criticality]||'ยังไม่ประเมิน'
+  criticality:capacitorSeverityLabel(r)||({...criticalities,...legacyCriticalities})[r.criticality]||'ยังไม่ประเมิน'
  }));
  const page=window.open('','_blank');
  if(!page){toast('กรุณาอนุญาตให้เปิดหน้าต่างใหม่เพื่อดูตาราง');return;}
