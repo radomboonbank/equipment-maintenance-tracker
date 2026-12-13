@@ -57,17 +57,19 @@ export function createSpecialWatchStore(cloud,session){
    if(!specialWatchCategories.includes(category))throw Error('หมวดอุปกรณ์ไม่ถูกต้อง');
    const data=validate(input);
    const ref=cloud.doc(collection);
-   await cloud.runTransaction(cloud.db,async transaction=>{
+   const row={type:'special-watch-equipment',category,...data,revision:1,createdBy:uid};
+   return cloud.runTransaction(cloud.db,async transaction=>{
     const existing=await transaction.get(ref);
     if(!canAdd()||session().user?.uid!==uid)throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');
     if(existing.exists())throw Error('รายการนี้ถูกบันทึกแล้ว');
-    transaction.set(ref,{type:'special-watch-equipment',category,...data,revision:1,createdBy:uid,createdAt:cloud.serverTimestamp()});
+    transaction.set(ref,{...row,createdAt:cloud.serverTimestamp()});
+    return {...row,id:ref.id};
    });
   },
  };
 }
 
-export function openSpecialWatch(doc,category,store,onRemoved=()=>{}){
+export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  if(!specialWatchCategories.includes(category))return;
  const box=doc.createElement('dialog');
  box.className='special-watch-dialog';
@@ -107,6 +109,7 @@ export function openSpecialWatch(doc,category,store,onRemoved=()=>{}){
  box.addEventListener('close',()=>{stop?.();box.remove();},{once:true});
  doc.body.append(box);
  box.showModal();
+ const byEquipment=(a,b)=>String(a.equipment).localeCompare(String(b.equipment),'th');
  const searchKey=value=>String(value??'').normalize('NFC').toLocaleLowerCase('th').trim();
  function renderRows(){
   if(!ready)return;
@@ -120,7 +123,7 @@ export function openSpecialWatch(doc,category,store,onRemoved=()=>{}){
  }
  search.addEventListener('input',renderRows);
  stop=store.listen(next=>{
-  rows=next.filter(row=>row.category===category).sort((a,b)=>String(a.equipment).localeCompare(String(b.equipment),'th'));
+  rows=next.filter(row=>row.category===category).sort(byEquipment);
   ready=true;
   status.hidden=true;
   renderRows();
@@ -158,7 +161,7 @@ export function openSpecialWatch(doc,category,store,onRemoved=()=>{}){
    renderRows();
    if(editing?.id===row.id)closeForm();
    feedback.textContent='ลบจาก Firebase สำเร็จ';
-   onRemoved(row.id);
+   onRemoved?.(row.id);
   });
  };
  form.onsubmit=event=>{
@@ -166,14 +169,18 @@ export function openSpecialWatch(doc,category,store,onRemoved=()=>{}){
   if(saving||!form.reportValidity())return;
   const data=Object.fromEntries(new FormData(form));
   void runAction(async()=>{
-   if(editing){
-    const saved=await store.update(editing,data);
-    rows=rows.map(row=>row.id===saved.id&&(row.revision??0)<=saved.revision?saved:row)
-     .sort((a,b)=>String(a.equipment).localeCompare(String(b.equipment),'th'));
-    renderRows();
-   }else await store.add({category,...data});
+   const adding=!editing;
+   const saved=adding?await store.add({category,...data}):await store.update(editing,data);
+   if(adding){
+    if(!rows.some(row=>row.id===saved.id))rows.push(saved);
+   }else{
+    rows=rows.map(row=>row.id===saved.id&&(row.revision??0)<=saved.revision?saved:row);
+   }
+   rows.sort(byEquipment);
+   renderRows();
    closeForm();
    feedback.textContent='บันทึกลง Firebase สำเร็จ';
+   if(adding)onAdded?.(saved);
   });
  };
 }
