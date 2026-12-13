@@ -116,12 +116,16 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  <label>ผลกระทบต่อระบบไฟฟ้า<input name="impact" maxlength="250"></label>
  <label>รายละเอียด<textarea name="note" maxlength="2000"></textarea></label>
  <button type="submit" class="primary">บันทึก</button> <button type="button" data-cancel>ยกเลิก</button></form>
+ ${category===reactivePower?`<label class="watch-necessity-filter">กรองความจำเป็น
+ <select data-necessity-filter><option value="">ทั้งหมด</option>${necessityLevels.map(([code],index)=>
+  `<option value="${necessityOptions[index]}">${code}</option>`).join('')}</select></label>`:''}
  <label>ค้นหาอุปกรณ์<input type="search" aria-label="ค้นหาอุปกรณ์" placeholder="${['ชื่ออุปกรณ์',...extraLabels,'ผลกระทบต่อระบบไฟฟ้า','รายละเอียด'].join(' · ')}"></label>
  <p role="status" data-status>กำลังโหลดรายการ…</p><p role="alert"></p><p role="status" data-feedback></p>
  <div class="table-wrap"><table><thead><tr><th scope="col">อุปกรณ์</th>${extraLabels.map(label=>`<th scope="col">${label}</th>`).join('')}<th scope="col">ผลกระทบต่อระบบไฟฟ้า</th><th scope="col">รายละเอียด</th>${store.canManage()?'<th scope="col">จัดการ</th>':''}</tr></thead><tbody></tbody></table></div>`;
  const form=box.querySelector('form'),add=box.querySelector('[data-add]'),close=box.querySelector('[data-close]'),cancel=box.querySelector('[data-cancel]');
  const status=box.querySelector('[data-status]'),error=box.querySelector('[role=alert]'),body=box.querySelector('tbody');
  const search=box.querySelector('input[type=search]'),table=box.querySelector('table'),feedback=box.querySelector('[data-feedback]');
+ const necessityFilter=box.querySelector('[data-necessity-filter]');
  let saving=false,stop,editing=null,rows=[],ready=false;
  add.hidden=!store.canAdd();
  function openForm(row){
@@ -165,14 +169,19 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  function renderRows(){
   if(!ready)return;
   const query=searchKey(search.value);
-  const matches=query?rows.filter(row=>[row.equipment,impactText(row),row.note,...extraFields.map(([field])=>row[field])].some(value=>searchKey(value).includes(query))):rows;
+  const necessity=necessityFilter?.value;
+  const matches=rows.filter(row=>
+   (!necessity||row.necessity===necessity)&&(!query||
+    [row.equipment,impactText(row),row.note,...extraFields.map(([field])=>row[field])].some(value=>searchKey(value).includes(query)))
+  );
   const manage=store.canManage();
   table.dataset.searchTotal=String(rows.length);
   table.dataset.searchMatched=String(matches.length);
   body.innerHTML=matches.map(row=>`<tr><td>${escape(row.equipment)}</td>${extraFields.map(([field])=>`<td>${field==='necessity'?necessityBadge(row[field]):escape(row[field]||'—')}</td>`).join('')}<td>${escape(impactText(row)||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
-   ||`<tr><td colspan="${3+extraFields.length+Number(manage)}">${rows.length?'ไม่พบอุปกรณ์ที่ตรงกับคำค้นหา':'ยังไม่มีอุปกรณ์ในหมวดนี้'}</td></tr>`;
+   ||`<tr><td colspan="${3+extraFields.length+Number(manage)}">${rows.length?(necessity?'ไม่พบอุปกรณ์ที่ตรงกับตัวกรอง':'ไม่พบอุปกรณ์ที่ตรงกับคำค้นหา'):'ยังไม่มีอุปกรณ์ในหมวดนี้'}</td></tr>`;
  }
  search.addEventListener('input',renderRows);
+ necessityFilter?.addEventListener('change',renderRows);
  stop=store.listen(next=>{
   rows=next.filter(row=>row.category===category).sort(byEquipment);
   ready=true;

@@ -637,6 +637,8 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .watch-necessity-badge[data-level="T2"]{color:#9a3412;background:#ffedd5}
 .watch-necessity-badge[data-level="T3"]{color:#166534;background:#dcfce7}
 .special-watch-dialog label{display:block;margin-bottom:12px}
+.special-watch-dialog .watch-necessity-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:16px}
+.watch-necessity-filter select{width:auto;min-width:110px;margin:0}
 .special-watch-dialog textarea{min-height:84px;resize:vertical}
 .special-watch-dialog [role=alert]{color:#b42318}
 .special-watch-dialog td{white-space:pre-wrap;overflow-wrap:anywhere}
