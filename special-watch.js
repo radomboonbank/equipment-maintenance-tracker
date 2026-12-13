@@ -24,7 +24,7 @@ export function createSpecialWatchStore(cloud,session){
   if(!canManage())throw Error('ไม่มีสิทธิ์แก้ไขหรือลบรายการ');
   if(!row?.id||row.id==='_schema'||!specialWatchCategories.includes(row.category))throw Error('ไม่พบรายการอุปกรณ์');
   const ref=cloud.doc(collection,row.id);
-  await cloud.runTransaction(cloud.db,async transaction=>{
+  return cloud.runTransaction(cloud.db,async transaction=>{
    const snapshot=await transaction.get(ref);
    if(!canManage()||session().user?.uid!==uid)throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');
    if(!snapshot.exists())throw Error('รายการนี้ถูกลบแล้ว');
@@ -33,8 +33,10 @@ export function createSpecialWatchStore(cloud,session){
    if(current.type!=='special-watch-equipment'||current.category!==row.category||revision!==(row.revision??0)){
     throw Error('รายการนี้เปลี่ยนแปลงแล้ว กรุณาเปิดรายการใหม่');
    }
-   if(changes)transaction.update(ref,{...changes,revision:revision+1});
-   else transaction.delete(ref);
+   if(!changes){transaction.delete(ref);return;}
+   const updated={...changes,revision:revision+1};
+   transaction.update(ref,updated);
+   return {...current,...updated,id:row.id};
   });
  }
  return {
@@ -77,16 +79,17 @@ export function openSpecialWatch(doc,category,store){
  <label>รายละเอียด<textarea name="note" maxlength="2000"></textarea></label>
  <button type="submit" class="primary">บันทึก</button> <button type="button" data-cancel>ยกเลิก</button></form>
  <label>ค้นหาอุปกรณ์<input type="search" aria-label="ค้นหาอุปกรณ์" placeholder="ชื่ออุปกรณ์ สถานที่ หรือรายละเอียด"></label>
- <p role="status" data-status>กำลังโหลดรายการ…</p><p role="alert"></p>
+ <p role="status" data-status>กำลังโหลดรายการ…</p><p role="alert"></p><p role="status" data-feedback></p>
  <div class="table-wrap"><table><thead><tr><th scope="col">อุปกรณ์</th><th scope="col">สถานที่หรือจุดติดตั้ง</th><th scope="col">รายละเอียด</th>${store.canManage()?'<th scope="col">จัดการ</th>':''}</tr></thead><tbody></tbody></table></div>`;
  const form=box.querySelector('form'),add=box.querySelector('[data-add]'),close=box.querySelector('[data-close]'),cancel=box.querySelector('[data-cancel]');
  const status=box.querySelector('[data-status]'),error=box.querySelector('[role=alert]'),body=box.querySelector('tbody');
- const search=box.querySelector('input[type=search]'),table=box.querySelector('table');
+ const search=box.querySelector('input[type=search]'),table=box.querySelector('table'),feedback=box.querySelector('[data-feedback]');
  let saving=false,stop,editing=null,rows=[],ready=false;
  add.hidden=!store.canAdd();
  function openForm(row){
   if(saving)return;
   editing=row;
+  feedback.textContent='';
   form.reset();
   form.querySelector('[data-form-title]').textContent=row?'แก้ไขรายการ':'เพิ่มรายการ';
   for(const key of ['equipment','location','note'])form.elements.namedItem(key).value=row?.[key]??'';
@@ -134,6 +137,7 @@ export function openSpecialWatch(doc,category,store){
   saving=true;
   box.querySelectorAll('button').forEach(button=>button.disabled=true);
   error.textContent='';
+  feedback.textContent='';
   try{await action();}
   catch(err){error.textContent=err.code==='permission-denied'?'ไม่มีสิทธิ์ทำรายการนี้':err.message||'ทำรายการไม่สำเร็จ';}
   finally{
@@ -158,9 +162,14 @@ export function openSpecialWatch(doc,category,store){
   if(saving||!form.reportValidity())return;
   const data=Object.fromEntries(new FormData(form));
   void runAction(async()=>{
-   if(editing)await store.update(editing,data);
-   else await store.add({category,...data});
+   if(editing){
+    const saved=await store.update(editing,data);
+    rows=rows.map(row=>row.id===saved.id&&(row.revision??0)<=saved.revision?saved:row)
+     .sort((a,b)=>String(a.equipment).localeCompare(String(b.equipment),'th'));
+    renderRows();
+   }else await store.add({category,...data});
    closeForm();
+   feedback.textContent='บันทึกลง Firebase สำเร็จ';
   });
  };
 }
