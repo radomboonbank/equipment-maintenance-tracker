@@ -22,7 +22,7 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261213-watch-necessity-filter';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261213-member-login';
 import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-necessity-filter';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
 import {rotateLogins,loginEntries,loginTime,publicLoginTime,nextLoginStat,rotatePublicLogins} from './login-history.js?v=20261115-logins20';
@@ -38,14 +38,13 @@ let specialWatchRows=[],specialWatchState='loading',unsubscribeSpecialWatch=null
 const repairSession=()=>({user,role,duty:memberDuty,username,displayName});
 let data=[],notes=[],page=1,editing=null,creationCode=null,cloud=null,unsubscribe=null,user=null,cloudReady=false,busy=false;
 
-let role='guest',username='',displayName='',generation=0;
+let role=null,username='',displayName='',generation=0;
 let loginStartedAt=null;
 let headerOnlineUsers=[];
 const onlineLoginInfo=new Map();
 function updateLoginSession(){
  const label=document.getElementById('login-session-label');if(!label)return;
  label.replaceChildren();
- if(role==='guest'){label.textContent='ผู้ชมทั่วไป';return}
  const entries=headerOnlineUsers.length?headerOnlineUsers:(user?[{uid:user.uid,displayName:displayName||username}]:[]);
  for(const entry of entries){
   const own=entry.uid===user?.uid, info=onlineLoginInfo.get(entry.uid)||{};
@@ -116,7 +115,6 @@ function watchPublicLogins(){
 function watchLogins() {
  unsubscribeLogins?.();unsubscribeLogins=null;
  $('#last-logins-scope').textContent='รวมทุกเครื่อง · เวลาไทย (พ.ศ.)';
- if(role==='guest'){renderLogins(null,'เข้าสู่ระบบเพื่อดูประวัติ Login');return}
  renderLogins(null,'กำลังโหลดประวัติ…');
  const gen=generation;
  unsubscribeLogins=cloud.onSnapshot(cloud.doc(cloud.db,'loginHistory','recent'),snapshot=>{if(gen===generation)renderLogins(snapshot.exists()?snapshot.data():null)},error=>{
@@ -127,7 +125,7 @@ function watchLogins() {
 let alarmData=[],alarmState='loading',unsubscribeAlarms=null;
 let reportTab=null;
 function showAllConstruction(existingTab){
- if(!user||role==='guest')return;
+ if(!user)return;
  if(!existingTab&&reportTab&&!reportTab.closed){reportTab.focus();void updateReportTable();return;}
  const tab=existingTab||window.open('./construction-report.html','_blank');
  if(!tab){toast('กรุณาอนุญาตให้เปิดแท็บใหม่');return;}
@@ -142,7 +140,7 @@ function showAllConstruction(existingTab){
 async function updateReportTable(){
  const tab=reportTab;if(!tab||tab.closed)return;
  const {showConstructionRows}=await import('./construction-report.js?v=20261201-blue-stamp');
- if(!user||role==='guest'||tab!==reportTab||tab.closed)return;
+ if(!user||tab!==reportTab||tab.closed)return;
  try{
   if(!tab.document.querySelector('#report-table'))return;
   if(constructionState!=='ready'){tab.document.querySelector('#count').textContent=constructionState==='error'?'โหลดข้อมูล Firebase ไม่สำเร็จ':'กำลังโหลดรายการ…';return;}
@@ -153,7 +151,7 @@ async function updateReportTable(){
 }
 
 window.returnToConstructionTable=tab=>{
- if(!user||role==='guest'){tab.close();return;}
+ if(!user){tab.close();return;}
  showAllConstruction(tab);
 };
 async function importLinkedReport(gen){
@@ -274,7 +272,7 @@ function render(){
  $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState,repairHistoryData,repairHistoryState,specialWatchRows,specialWatchState):'<p>กำลังโหลดข้อมูล Dashboard…</p>';
  $('#export-pdf').disabled=!cloudReady||!data.length;
  for(const id of ['#add','#add-abnormal']){$(id).hidden=false;$(id).disabled=!canEdit();}
- if($('#add-construction'))$('#add-construction').disabled=!user||role==='guest';
+ if($('#add-construction'))$('#add-construction').disabled=!user;
  document.querySelectorAll('[data-work-draft]').forEach(button=>button.hidden=!canEdit());
  extraLocations=[...new Set(data.map(record=>record.station).filter(Boolean))]
   .filter(station=>!catalogLabels.has(locationSearchKey(station)))
@@ -370,7 +368,9 @@ $('#location-search').addEventListener('keydown',event=>{
 });
 for(const sel of ['#search','#event-filter','#equipment-filter'])$(sel).addEventListener(sel==='#search'?'input':'change',()=>{page=1;renderList()});
 $('.table-wrap').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)edit(data.find(r=>r.id===b.dataset.edit))});
-$('#gen-dispatch-nav').onclick=()=>openGenDispatchReference(cloud,()=>({user,role,duty:memberDuty,username}));
+$('#gen-dispatch-nav').onclick=()=>{
+ if(user)openGenDispatchReference(cloud,()=>({user,role,duty:memberDuty,username}));
+};
 
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{page=1;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));renderList()});
 $('#prev').onclick=()=>{page--;renderList()};$('#next').onclick=()=>{page++;renderList()};
@@ -610,10 +610,32 @@ $('#delete').onclick=async()=>{
  busy=true;$('#delete').disabled=true;
  try{const original=editing,deletingUid=user.uid,deletingGeneration=generation;await cloud.runTransaction(cloud.db,async t=>{const ref=cloud.doc(cloud.db,'equipment',original.id),snap=await t.get(ref);if(generation!==deletingGeneration||user?.uid!==deletingUid||role!=='admin'||!['super admin','king admin'].includes(memberDuty))throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');if(!snap.exists()||snap.data().revision!==original.revision)throw Error('ข้อมูลเปลี่ยนแปลง กรุณาเปิดใหม่');t.delete(ref)});$('#editor').close();toast('ลบรายการแล้ว')}catch(err){toast('ลบไม่สำเร็จ: '+err.message)}finally{busy=false;$('#delete').disabled=false}
 };
-function resetSession(){unsubscribeSpecialWatch?.();unsubscribeSpecialWatch=null;specialWatchRows=[];specialWatchState='loading';specialWatchStore=null;unsubscribeRepairs?.();unsubscribeRepairs=null;repairHistoryData=[];repairHistoryState='loading';webBoard.reset();void loginGuard.release();if(reportTab&&!reportTab.closed)reportTab.close();reportTab=null;headerOnlineUsers=[];onlineLoginInfo.clear();loginStartedAt=null;unsubscribeAlarms?.();unsubscribeAlarms=null;alarmData=[];alarmState='loading';idleSession.stop();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());unsubscribeConstruction?.();unsubscribeConstruction=null;constructionData=[];constructionState='loading';presence.stop();membersPage.reset();memberDuty="";generation++;unsubscribeLogins?.();unsubscribeLogins=null;renderLogins(null);unsubscribe?.();unsubscribe=null;data=[];notes=[];cloudReady=false;role='guest';username='';displayName='';$('#editor').close();$('#workspace').hidden=true;$('#login-screen').hidden=false;render()}
-function showWorkspace(){updateLoginSession();idleSession.start();
- $('#current-account').textContent=role==='guest'?'ผู้ชมทั่วไป':`บัญชีของคุณ: ${displayName||username}`;
- presence.start(cloud,role==='guest'?null:user,displayName||username);
+function resetSession(){
+ generation++;
+ unsubscribeSpecialWatch?.();unsubscribeSpecialWatch=null;
+ specialWatchRows=[];specialWatchState='loading';specialWatchStore=null;
+ unsubscribeRepairs?.();unsubscribeRepairs=null;
+ repairHistoryData=[];repairHistoryState='loading';
+ unsubscribeAlarms?.();unsubscribeAlarms=null;alarmData=[];alarmState='loading';
+ unsubscribeConstruction?.();unsubscribeConstruction=null;
+ constructionData=[];constructionState='loading';
+ unsubscribeLogins?.();unsubscribeLogins=null;renderLogins(null);
+ unsubscribe?.();unsubscribe=null;data=[];notes=[];cloudReady=false;
+ webBoard.reset();void loginGuard.release();presence.stop();idleSession.stop();
+ if(reportTab&&!reportTab.closed)reportTab.close();
+ reportTab=null;
+ document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+ membersPage.reset();
+ headerOnlineUsers=[];onlineLoginInfo.clear();loginStartedAt=null;
+ user=null;role=null;memberDuty='';username='';displayName='';
+ $('#editor').close();$('#workspace').hidden=true;$('#login-screen').hidden=false;
+ render();
+}
+function showWorkspace(){
+ if(!user)return;
+ updateLoginSession();idleSession.start();
+ $('#current-account').textContent=`บัญชีของคุณ: ${displayName||username}`;
+ presence.start(cloud,user,displayName||username);
  membersPage.setAccess(role==='admin'&&['super admin','king admin'].includes(memberDuty));
  watchLogins();
 
@@ -621,28 +643,22 @@ function showWorkspace(){updateLoginSession();idleSession.start();
  const gen=generation;
 
  void importLinkedReport(gen);
- specialWatchState=role==='guest'?'guest':'loading';
- if(role!=='guest'){
-  specialWatchStore=createSpecialWatchStore(cloud,repairSession);
-  unsubscribeSpecialWatch=specialWatchStore.listen(rows=>{
-   if(gen!==generation)return;
-   specialWatchRows=rows;specialWatchState='ready';render();
-  },()=>{
-   if(gen!==generation)return;
-   specialWatchRows=[];specialWatchState='error';render();
-  });
- }
- repairHistoryState=role==='guest'?'guest':'loading';
- if(role!=='guest')unsubscribeRepairs=createEquipmentRepairStore(cloud,repairSession).listen(rows=>{if(gen!==generation)return;repairHistoryData=rows;repairHistoryState='ready';render();},()=>{if(gen!==generation)return;repairHistoryData=[];repairHistoryState='error';render();});
- alarmState=role==='guest'?'guest':'loading';
- if(role!=='guest')unsubscribeAlarms=cloud.onSnapshot(cloud.collection(cloud.db,'AbnormalAlarm'),snap=>{if(gen!==generation)return;alarmData=snap.docs.map(d=>({...d.data(),id:d.id})).filter(d=>[1,2,3].includes(d.section));alarmState='ready';render()},error=>{if(gen!==generation)return;alarmData=[];alarmState='error';render();console.warn('Alarm data unavailable:',error.code)});
- constructionState=role==='guest'?'guest':'loading';
- if(role!=='guest')unsubscribeConstruction=cloud.onSnapshot(cloud.collection(cloud.db,'ConstructionProjects'),snap=>{if(gen!==generation)return;constructionData=snap.docs.map(d=>({...d.data(),id:d.id})).filter(d=>d.type==='construction');constructionState='ready';render();void updateReportTable()},error=>{if(gen!==generation)return;constructionData=[];constructionState='error';render();void updateReportTable();console.warn('Construction data unavailable:',error.code)});
+ specialWatchStore=createSpecialWatchStore(cloud,repairSession);
+ unsubscribeSpecialWatch=specialWatchStore.listen(rows=>{
+  if(gen!==generation)return;
+  specialWatchRows=rows;specialWatchState='ready';render();
+ },()=>{
+  if(gen!==generation)return;
+  specialWatchRows=[];specialWatchState='error';render();
+ });
+ unsubscribeRepairs=createEquipmentRepairStore(cloud,repairSession).listen(rows=>{if(gen!==generation)return;repairHistoryData=rows;repairHistoryState='ready';render();},()=>{if(gen!==generation)return;repairHistoryData=[];repairHistoryState='error';render();});
+ unsubscribeAlarms=cloud.onSnapshot(cloud.collection(cloud.db,'AbnormalAlarm'),snap=>{if(gen!==generation)return;alarmData=snap.docs.map(d=>({...d.data(),id:d.id})).filter(d=>[1,2,3].includes(d.section));alarmState='ready';render()},error=>{if(gen!==generation)return;alarmData=[];alarmState='error';render();console.warn('Alarm data unavailable:',error.code)});
+ unsubscribeConstruction=cloud.onSnapshot(cloud.collection(cloud.db,'ConstructionProjects'),snap=>{if(gen!==generation)return;constructionData=snap.docs.map(d=>({...d.data(),id:d.id})).filter(d=>d.type==='construction');constructionState='ready';render();void updateReportTable()},error=>{if(gen!==generation)return;constructionData=[];constructionState='error';render();void updateReportTable();console.warn('Construction data unavailable:',error.code)});
  void backfillEventPrimary({cloud,user,role,duty:memberDuty,displayName,username},toast).catch(error=>toast('ปรับประเภทเหตุการณ์เดิมไม่สำเร็จ: '+error.message));
  unsubscribe=cloud.onSnapshot(cloud.collection(cloud.db,'equipment'),snap=>{if(gen!==generation)return;data=snap.docs.map(d=>decodeSeverityRecord({...d.data(),id:d.id})).filter(record=>!record.repairArchiveId);cloudReady=true;$('#mode').textContent='Firebase · เชื่อมต่อแล้ว';$('#notice').hidden=true;$('#notice').textContent='';render()},err=>{if(gen!==generation)return;cloudReady=false;data=[];render();$('#notice').hidden=false;$('#notice').textContent='โหลดข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อและสิทธิ์';toast(err.code==='permission-denied'?'ยังไม่ได้รับสิทธิ์อ่านฐานข้อมูล':err.message)});
 }
 $('#login').onsubmit=async e=>{
- e.preventDefault();if(!cloud||busy)return;busy=true;$('#login-submit').disabled=true;$('#guest').disabled=true;
+ e.preventDefault();if(!cloud||busy)return;busy=true;$('#login-submit').disabled=true;
  try{
   const name=$('#username').value.trim().toLowerCase(),password=$('#password').value;
   const result=await cloud.signInWithEmailAndPassword(cloud.auth,loginEmail(name),await credential(name,password));
@@ -650,12 +666,11 @@ $('#login').onsubmit=async e=>{
   if(!profile.exists()||!['admin','editor','viewer'].includes(profile.data().role)||profile.data().username!==name)throw Error('บัญชีนี้ยังไม่ได้รับสิทธิ์ใช้งาน');
   resetSession();await loginGuard.acquire(cloud,result.user,profile.data().role==='admin'&&profile.data().duty==='king admin');loginStartedAt=Date.now();user=result.user;role=profile.data().role;memberDuty=profile.data().duty||'';username=name;displayName=profile.data().displayName||name;$('#password').value='';$('#login-status').textContent='';try{await recordLogin()}catch(historyError){console.warn('Login history unavailable')}showWorkspace();
  }catch(err){await cloud.signOut(cloud.auth);$('#login-status').textContent=err.code?.startsWith('auth/')?'รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง หรือยังไม่เปิดใช้งานบัญชี':err.message}
- finally{busy=false;$('#login-submit').disabled=false;$('#guest').disabled=false}
+ finally{busy=false;$('#login-submit').disabled=false}
 };
-$('#guest').onclick=async()=>{if(!cloud||busy)return;try{await cloud.signOut(cloud.auth);resetSession();user=null;username='ผู้ชมทั่วไป';showWorkspace()}catch(err){toast(err.message)}};
 async function logoutSession(expired=false){
  const idleMinutes=memberDuty==='super admin'?45:15;
- const stopping=Promise.all([presence.stop(),loginGuard.release()]);resetSession();user=null;$('#password').value='';
+ const stopping=Promise.all([presence.stop(),loginGuard.release()]);resetSession();$('#password').value='';
  if(expired)$('#login-status').textContent='ออกจากระบบเนื่องจากไม่มีการใช้งาน '+idleMinutes+' นาที กรุณาเข้าสู่ระบบใหม่';
  await Promise.race([stopping,new Promise(resolve=>setTimeout(resolve,5000))]);
  try{await cloud.signOut(cloud.auth)}catch(err){toast(err.message)}
@@ -673,7 +688,7 @@ async function init(){
  await auth.setPersistence(a,auth.inMemoryPersistence);await auth.signOut(a);
  // Retire the old offline database cache; records now come exclusively from Firebase.
  localStorage.removeItem('grid-care-v1');localStorage.removeItem('grid-care-mode');localStorage.removeItem('grid-care-config');
- $('#login-submit').disabled=false;$('#guest').disabled=false;$('#login-status').textContent='';
+ $('#login-submit').disabled=false;$('#login-status').textContent='';
  }catch(err){$('#login-status').textContent='เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตและรีโหลดหน้า';}
 }
 render();init();
@@ -719,7 +734,7 @@ $('#dashboard').addEventListener('click',e=>{
   else toast('กรุณาเข้าสู่ระบบเพื่อดูรายการอุปกรณ์เฝ้าระวังพิเศษ');
   return;
  }
- if(e.target.closest('[data-repair-history]')){if(!user||role==='guest'){toast('กรุณาเข้าสู่ระบบเพื่อดูประวัติอุปกรณ์');return;}openRepairHistory(document,createEquipmentRepairStore(cloud,repairSession),repairSession);return;}
+ if(e.target.closest('[data-repair-history]')){if(!user){toast('กรุณาเข้าสู่ระบบเพื่อดูประวัติอุปกรณ์');return;}openRepairHistory(document,createEquipmentRepairStore(cloud,repairSession),repairSession);return;}
  const highlighted=e.target.closest('[data-highlight-record]');
  if(highlighted){
   if(!cloudReady)return;

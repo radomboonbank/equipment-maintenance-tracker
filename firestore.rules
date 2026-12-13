@@ -169,7 +169,7 @@ service cloud.firestore {
     && d.revision is int && d.revision > 0;
   }
   match /equipment/{id} {
-   allow read: if true;
+   allow read: if account() && role() in ['admin','editor','viewer'];
    allow create: if request.resource.data.get('repairArchiveId', '') == '' && editor() && valid() && highlightCreate(request.resource.data) && request.resource.data.id == id && request.resource.data.revision == 1;
    allow update: if superAdmin() && equipmentUpdate(id);
    allow delete: if superAdmin() && resource.data.get('repairArchiveId', '') == '';
@@ -378,7 +378,7 @@ service cloud.firestore {
     && getAfter(path).data == q.record && q.record.revision == q.revision
     && exists(path) && get(path).data.revision == q.revision;
   }
-  // Gen Dispatch: reviewed reference table, publicly readable like the published table.
+  // Gen Dispatch: reviewed plant reference data for members.
   match /GenDispatchEventPlants/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
    allow update: if superAdmin()
@@ -446,7 +446,7 @@ service cloud.firestore {
   }
 
   match /GenDispatch/{id} {
-   allow read: if true;
+   allow read: if account() && role() in ['admin','editor','viewer'];
    allow create: if editor() && genDispatchReferenceValid()
     && request.resource.data.createdBy == request.auth.uid
     && request.resource.data.createdAt == request.time && request.resource.data.revision == 1;
