@@ -2,6 +2,8 @@ export const specialWatchCategories=['สายส่งไฟฟ้า','สถ
 export const specialWatchCollection='SpecialWatchEquipment';
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
+const impactText=row=>row?.impact??row?.location??'';
+
 export function createSpecialWatchStore(cloud,session){
  const collection=cloud.collection(cloud.db,specialWatchCollection);
  function canManage(){
@@ -13,11 +15,11 @@ export function createSpecialWatchStore(cloud,session){
   return canManage()||!!user&&role==='editor'&&duty==='cac term';
  }
  function validate(input){
-  const equipment=input.equipment.trim(),location=input.location.trim(),note=input.note.trim();
-  if(!equipment||equipment.length>250||location.length>250||note.length>2000){
+  const equipment=input.equipment.trim(),impact=input.impact.trim(),note=input.note.trim();
+  if(!equipment||equipment.length>250||impact.length>250||note.length>2000){
    throw Error('กรุณาตรวจสอบชื่ออุปกรณ์และรายละเอียดก่อนบันทึก');
   }
-  return {equipment,location,note};
+  return {equipment,impact,note};
  }
  async function changeExisting(row,changes){
   const uid=session().user?.uid;
@@ -35,8 +37,9 @@ export function createSpecialWatchStore(cloud,session){
    }
    if(!changes){transaction.delete(ref);return;}
    const updated={...changes,revision:revision+1};
-   transaction.update(ref,updated);
-   return {...current,...updated,id:row.id};
+   const {location,...fields}=current;
+   transaction.update(ref,Object.hasOwn(current,'location')?{...updated,location:cloud.deleteField()}:updated);
+   return {...fields,...updated,id:row.id};
   });
  }
  return {
@@ -77,7 +80,7 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  box.innerHTML=`<header><h2 id="special-watch-title">อุปกรณ์เฝ้าระวังพิเศษ · ${escape(category)}</h2><button type="button" data-close>ปิด ×</button></header>
  <button type="button" class="primary" data-add>+ เพิ่มรายการ</button>
  <form hidden><h3 data-form-title>เพิ่มรายการ</h3><label>ชื่ออุปกรณ์<input name="equipment" maxlength="250" required></label>
- <label>ผลกระทบต่อระบบไฟฟ้า<input name="location" maxlength="250"></label>
+ <label>ผลกระทบต่อระบบไฟฟ้า<input name="impact" maxlength="250"></label>
  <label>รายละเอียด<textarea name="note" maxlength="2000"></textarea></label>
  <button type="submit" class="primary">บันทึก</button> <button type="button" data-cancel>ยกเลิก</button></form>
  <label>ค้นหาอุปกรณ์<input type="search" aria-label="ค้นหาอุปกรณ์" placeholder="ชื่ออุปกรณ์ ผลกระทบต่อระบบไฟฟ้า หรือรายละเอียด"></label>
@@ -94,7 +97,8 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
   feedback.textContent='';
   form.reset();
   form.querySelector('[data-form-title]').textContent=row?'แก้ไขรายการ':'เพิ่มรายการ';
-  for(const key of ['equipment','location','note'])form.elements.namedItem(key).value=row?.[key]??'';
+  for(const key of ['equipment','note'])form.elements.namedItem(key).value=row?.[key]??'';
+  form.elements.namedItem('impact').value=impactText(row);
   error.textContent='';
   form.hidden=false;
   form.elements.equipment.focus();
@@ -114,11 +118,11 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  function renderRows(){
   if(!ready)return;
   const query=searchKey(search.value);
-  const matches=query?rows.filter(row=>[row.equipment,row.location,row.note].some(value=>searchKey(value).includes(query))):rows;
+  const matches=query?rows.filter(row=>[row.equipment,impactText(row),row.note].some(value=>searchKey(value).includes(query))):rows;
   const manage=store.canManage();
   table.dataset.searchTotal=String(rows.length);
   table.dataset.searchMatched=String(matches.length);
-  body.innerHTML=matches.map(row=>`<tr><td>${escape(row.equipment)}</td><td>${escape(row.location||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
+  body.innerHTML=matches.map(row=>`<tr><td>${escape(row.equipment)}</td><td>${escape(impactText(row)||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
    ||`<tr><td colspan="${manage?4:3}">${rows.length?'ไม่พบอุปกรณ์ที่ตรงกับคำค้นหา':'ยังไม่มีอุปกรณ์ในหมวดนี้'}</td></tr>`;
  }
  search.addEventListener('input',renderRows);
