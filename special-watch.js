@@ -77,12 +77,12 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  box.innerHTML=`<header><h2 id="special-watch-title">อุปกรณ์เฝ้าระวังพิเศษ · ${escape(category)}</h2><button type="button" data-close>ปิด ×</button></header>
  <button type="button" class="primary" data-add>+ เพิ่มรายการ</button>
  <form hidden><h3 data-form-title>เพิ่มรายการ</h3><label>ชื่ออุปกรณ์<input name="equipment" maxlength="250" required></label>
- <label>สถานที่หรือจุดติดตั้ง<input name="location" maxlength="250"></label>
+ <label>ผลกระทบต่อระบบไฟฟ้า<input name="location" maxlength="250"></label>
  <label>รายละเอียด<textarea name="note" maxlength="2000"></textarea></label>
  <button type="submit" class="primary">บันทึก</button> <button type="button" data-cancel>ยกเลิก</button></form>
- <label>ค้นหาอุปกรณ์<input type="search" aria-label="ค้นหาอุปกรณ์" placeholder="ชื่ออุปกรณ์ สถานที่ หรือรายละเอียด"></label>
+ <label>ค้นหาอุปกรณ์<input type="search" aria-label="ค้นหาอุปกรณ์" placeholder="ชื่ออุปกรณ์ ผลกระทบต่อระบบไฟฟ้า หรือรายละเอียด"></label>
  <p role="status" data-status>กำลังโหลดรายการ…</p><p role="alert"></p><p role="status" data-feedback></p>
- <div class="table-wrap"><table><thead><tr><th scope="col">อุปกรณ์</th><th scope="col">สถานที่หรือจุดติดตั้ง</th><th scope="col">รายละเอียด</th>${store.canManage()?'<th scope="col">จัดการ</th>':''}</tr></thead><tbody></tbody></table></div>`;
+ <div class="table-wrap"><table><thead><tr><th scope="col">อุปกรณ์</th><th scope="col">ผลกระทบต่อระบบไฟฟ้า</th><th scope="col">รายละเอียด</th>${store.canManage()?'<th scope="col">จัดการ</th>':''}</tr></thead><tbody></tbody></table></div>`;
  const form=box.querySelector('form'),add=box.querySelector('[data-add]'),close=box.querySelector('[data-close]'),cancel=box.querySelector('[data-cancel]');
  const status=box.querySelector('[data-status]'),error=box.querySelector('[role=alert]'),body=box.querySelector('tbody');
  const search=box.querySelector('input[type=search]'),table=box.querySelector('table'),feedback=box.querySelector('[data-feedback]');
