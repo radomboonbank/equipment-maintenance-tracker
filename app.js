@@ -22,7 +22,8 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261213-special-watch';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261213-watch-records';
+import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-records';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
 import {rotateLogins,loginEntries,loginTime,publicLoginTime,nextLoginStat,rotatePublicLogins} from './login-history.js?v=20261115-logins20';
 'use strict';
@@ -33,6 +34,7 @@ const eventTypes=['อุปกรณ์ขัดข้อง','Abnormal Alarm',
 const fields={code:'รหัสอุปกรณ์ชำรุด',date:'วันที่ได้รับแจ้งอุปกรณ์ชำรุด (พ.ศ.)',time:'เวลาที่ได้รับแจ้งอุปกรณ์ชำรุด',station:'สถานีไฟฟ้าแรงสูง',eventType:'ประเภทเหตุการณ์',category:'ชนิดอุปกรณ์',equipment:'อุปกรณ์ที่ชำรุด (อุปกรณ์ที่ OFF)',cause:'สาเหตุ ที่ ปลด (OFF) หรือ รายละเอียด',criticality:'ระดับความสำคัญของอุปกรณ์นี้ต่อระบบไฟฟ้า',owner:'ผู้รับผิดชอบแก้ไข',reporter:'ผู้แจ้ง',receiver:'พนักงานศูนย์ ผู้รับเรื่อง',due:'คาดการณ์กำหนดการแก้ไข (พ.ศ.)',priority:'ความเร่งด่วน'};
 const retiredRecordFields=new Set(['owner','reporter','receiver','due','priority']);
 let repairHistoryData=[],repairHistoryState='loading',unsubscribeRepairs=null;
+let specialWatchRows=[],specialWatchState='loading',unsubscribeSpecialWatch=null,specialWatchStore=null;
 const repairSession=()=>({user,role,duty:memberDuty,username,displayName});
 let data=[],notes=[],page=1,editing=null,creationCode=null,cloud=null,unsubscribe=null,user=null,cloudReady=false,busy=false;
 
@@ -269,7 +271,7 @@ function filtered(){
 }
 function render(){
  $('#one-page').hidden=!canExportOnePage(role,memberDuty);
- $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState,repairHistoryData,repairHistoryState):'<p>กำลังโหลดข้อมูล Dashboard…</p>';
+ $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState,repairHistoryData,repairHistoryState,specialWatchRows,specialWatchState):'<p>กำลังโหลดข้อมูล Dashboard…</p>';
  $('#export-pdf').disabled=!cloudReady||!data.length;
  for(const id of ['#add','#add-abnormal']){$(id).hidden=false;$(id).disabled=!canEdit();}
  if($('#add-construction'))$('#add-construction').disabled=!user||role==='guest';
@@ -608,7 +610,7 @@ $('#delete').onclick=async()=>{
  busy=true;$('#delete').disabled=true;
  try{const original=editing,deletingUid=user.uid,deletingGeneration=generation;await cloud.runTransaction(cloud.db,async t=>{const ref=cloud.doc(cloud.db,'equipment',original.id),snap=await t.get(ref);if(generation!==deletingGeneration||user?.uid!==deletingUid||role!=='admin'||!['super admin','king admin'].includes(memberDuty))throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');if(!snap.exists()||snap.data().revision!==original.revision)throw Error('ข้อมูลเปลี่ยนแปลง กรุณาเปิดใหม่');t.delete(ref)});$('#editor').close();toast('ลบรายการแล้ว')}catch(err){toast('ลบไม่สำเร็จ: '+err.message)}finally{busy=false;$('#delete').disabled=false}
 };
-function resetSession(){unsubscribeRepairs?.();unsubscribeRepairs=null;repairHistoryData=[];repairHistoryState='loading';webBoard.reset();void loginGuard.release();if(reportTab&&!reportTab.closed)reportTab.close();reportTab=null;headerOnlineUsers=[];onlineLoginInfo.clear();loginStartedAt=null;unsubscribeAlarms?.();unsubscribeAlarms=null;alarmData=[];alarmState='loading';idleSession.stop();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());unsubscribeConstruction?.();unsubscribeConstruction=null;constructionData=[];constructionState='loading';presence.stop();membersPage.reset();memberDuty="";generation++;unsubscribeLogins?.();unsubscribeLogins=null;renderLogins(null);unsubscribe?.();unsubscribe=null;data=[];notes=[];cloudReady=false;role='guest';username='';displayName='';$('#editor').close();$('#workspace').hidden=true;$('#login-screen').hidden=false;render()}
+function resetSession(){unsubscribeSpecialWatch?.();unsubscribeSpecialWatch=null;specialWatchRows=[];specialWatchState='loading';specialWatchStore=null;unsubscribeRepairs?.();unsubscribeRepairs=null;repairHistoryData=[];repairHistoryState='loading';webBoard.reset();void loginGuard.release();if(reportTab&&!reportTab.closed)reportTab.close();reportTab=null;headerOnlineUsers=[];onlineLoginInfo.clear();loginStartedAt=null;unsubscribeAlarms?.();unsubscribeAlarms=null;alarmData=[];alarmState='loading';idleSession.stop();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());unsubscribeConstruction?.();unsubscribeConstruction=null;constructionData=[];constructionState='loading';presence.stop();membersPage.reset();memberDuty="";generation++;unsubscribeLogins?.();unsubscribeLogins=null;renderLogins(null);unsubscribe?.();unsubscribe=null;data=[];notes=[];cloudReady=false;role='guest';username='';displayName='';$('#editor').close();$('#workspace').hidden=true;$('#login-screen').hidden=false;render()}
 function showWorkspace(){updateLoginSession();idleSession.start();
  $('#current-account').textContent=role==='guest'?'ผู้ชมทั่วไป':`บัญชีของคุณ: ${displayName||username}`;
  presence.start(cloud,role==='guest'?null:user,displayName||username);
@@ -619,6 +621,17 @@ function showWorkspace(){updateLoginSession();idleSession.start();
  const gen=generation;
 
  void importLinkedReport(gen);
+ specialWatchState=role==='guest'?'guest':'loading';
+ if(role!=='guest'){
+  specialWatchStore=createSpecialWatchStore(cloud,repairSession);
+  unsubscribeSpecialWatch=specialWatchStore.listen(rows=>{
+   if(gen!==generation)return;
+   specialWatchRows=rows;specialWatchState='ready';render();
+  },()=>{
+   if(gen!==generation)return;
+   specialWatchRows=[];specialWatchState='error';render();
+  });
+ }
  repairHistoryState=role==='guest'?'guest':'loading';
  if(role!=='guest')unsubscribeRepairs=createEquipmentRepairStore(cloud,repairSession).listen(rows=>{if(gen!==generation)return;repairHistoryData=rows;repairHistoryState='ready';render();},()=>{if(gen!==generation)return;repairHistoryData=[];repairHistoryState='error';render();});
  alarmState=role==='guest'?'guest':'loading';
@@ -688,6 +701,12 @@ $('#export-pdf').onclick=()=>{
 
 
 $('#dashboard').addEventListener('click',e=>{
+ const special=e.target.closest('[data-special-watch]');
+ if(special){
+  if(specialWatchStore)openSpecialWatch(document,special.dataset.faultType,specialWatchStore);
+  else toast('กรุณาเข้าสู่ระบบเพื่อดูรายการอุปกรณ์เฝ้าระวังพิเศษ');
+  return;
+ }
  if(e.target.closest('[data-repair-history]')){if(!user||role==='guest'){toast('กรุณาเข้าสู่ระบบเพื่อดูประวัติอุปกรณ์');return;}openRepairHistory(document,createEquipmentRepairStore(cloud,repairSession),repairSession);return;}
  const highlighted=e.target.closest('[data-highlight-record]');
  if(highlighted){

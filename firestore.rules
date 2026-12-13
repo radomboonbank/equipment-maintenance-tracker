@@ -203,6 +203,20 @@ service cloud.firestore {
        && h.state == 'restored' && before.revision == h.sourceRevision + 1
        && h.restoredBy == request.auth.uid && h.restoredAt == request.time));
   }
+  match /SpecialWatchEquipment/{id} {
+   allow read: if account() && role() in ['admin','editor','viewer'];
+   allow create: if id != '_schema' && editor() && specialWatchEquipmentValid();
+  }
+  function specialWatchEquipmentValid() {
+   let d = request.resource.data;
+   return d.keys().hasOnly(['type','category','equipment','location','note','createdBy','createdAt'])
+    && d.type == 'special-watch-equipment'
+    && d.category in ['สายส่งไฟฟ้า','สถานีไฟฟ้า','ศูนย์ควบคุม','กำลังไฟฟ้ารีแอคทีฟ']
+    && d.equipment is string && d.equipment.size() > 0 && d.equipment.size() <= 250
+    && d.location is string && d.location.size() <= 250
+    && d.note is string && d.note.size() <= 2000
+    && d.createdBy == request.auth.uid && d.createdAt == request.time;
+  }
   match /EquipmentRepairHistory/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
    allow create: if superAdmin() && ((id == '_schema'
