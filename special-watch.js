@@ -4,12 +4,43 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<'
 
 export function createSpecialWatchStore(cloud,session){
  const collection=cloud.collection(cloud.db,specialWatchCollection);
+ function canManage(){
+  const {user,role,duty}=session();
+  return !!user&&role==='admin'&&['super admin','king admin'].includes(duty);
+ }
  function canAdd(){
   const {user,role,duty}=session();
-  return !!user&&((role==='admin'&&['super admin','king admin'].includes(duty))||(role==='editor'&&duty==='cac term'));
+  return canManage()||!!user&&role==='editor'&&duty==='cac term';
+ }
+ function validate(input){
+  const equipment=input.equipment.trim(),location=input.location.trim(),note=input.note.trim();
+  if(!equipment||equipment.length>250||location.length>250||note.length>2000){
+   throw Error('กรุณาตรวจสอบชื่ออุปกรณ์และรายละเอียดก่อนบันทึก');
+  }
+  return {equipment,location,note};
+ }
+ async function changeExisting(row,changes){
+  const uid=session().user?.uid;
+  if(!canManage())throw Error('ไม่มีสิทธิ์แก้ไขหรือลบรายการ');
+  if(!row?.id||row.id==='_schema'||!specialWatchCategories.includes(row.category))throw Error('ไม่พบรายการอุปกรณ์');
+  const ref=cloud.doc(collection,row.id);
+  await cloud.runTransaction(cloud.db,async transaction=>{
+   const snapshot=await transaction.get(ref);
+   if(!canManage()||session().user?.uid!==uid)throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');
+   if(!snapshot.exists())throw Error('รายการนี้ถูกลบแล้ว');
+   const current=snapshot.data();
+   const revision=current.revision??0;
+   if(current.type!=='special-watch-equipment'||current.category!==row.category||revision!==(row.revision??0)){
+    throw Error('รายการนี้เปลี่ยนแปลงแล้ว กรุณาเปิดรายการใหม่');
+   }
+   if(changes)transaction.update(ref,{...changes,revision:revision+1});
+   else transaction.delete(ref);
+  });
  }
  return {
-  canAdd,
+  canAdd,canManage,
+  update:(row,input)=>changeExisting(row,validate(input)),
+  remove:row=>changeExisting(row,null),
   listen(next,error){
    return cloud.onSnapshot(collection,snapshot=>{
     next(snapshot.docs.map(doc=>({id:doc.id,...doc.data()})).filter(row=>
@@ -20,16 +51,15 @@ export function createSpecialWatchStore(cloud,session){
   async add(input){
    const uid=session().user?.uid;
    if(!canAdd())throw Error('ไม่มีสิทธิ์เพิ่มรายการอุปกรณ์เฝ้าระวังพิเศษ');
-   const equipment=input.equipment.trim(),location=input.location.trim(),note=input.note.trim(),category=input.category;
-   if(!specialWatchCategories.includes(category)||!equipment||equipment.length>250||location.length>250||note.length>2000){
-    throw Error('กรุณาตรวจสอบชื่ออุปกรณ์และรายละเอียดก่อนบันทึก');
-   }
+   const category=input.category;
+   if(!specialWatchCategories.includes(category))throw Error('หมวดอุปกรณ์ไม่ถูกต้อง');
+   const data=validate(input);
    const ref=cloud.doc(collection);
    await cloud.runTransaction(cloud.db,async transaction=>{
     const existing=await transaction.get(ref);
     if(!canAdd()||session().user?.uid!==uid)throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');
     if(existing.exists())throw Error('รายการนี้ถูกบันทึกแล้ว');
-    transaction.set(ref,{type:'special-watch-equipment',category,equipment,location,note,createdBy:uid,createdAt:cloud.serverTimestamp()});
+    transaction.set(ref,{type:'special-watch-equipment',category,...data,revision:1,createdBy:uid,createdAt:cloud.serverTimestamp()});
    });
   },
  };
@@ -42,41 +72,74 @@ export function openSpecialWatch(doc,category,store){
  box.setAttribute('aria-labelledby','special-watch-title');
  box.innerHTML=`<header><h2 id="special-watch-title">อุปกรณ์เฝ้าระวังพิเศษ · ${escape(category)}</h2><button type="button" data-close>ปิด ×</button></header>
  <button type="button" class="primary" data-add>+ เพิ่มรายการ</button>
- <form hidden><label>ชื่ออุปกรณ์<input name="equipment" maxlength="250" required></label>
+ <form hidden><h3 data-form-title>เพิ่มรายการ</h3><label>ชื่ออุปกรณ์<input name="equipment" maxlength="250" required></label>
  <label>สถานที่หรือจุดติดตั้ง<input name="location" maxlength="250"></label>
  <label>รายละเอียด<textarea name="note" maxlength="2000"></textarea></label>
  <button type="submit" class="primary">บันทึก</button> <button type="button" data-cancel>ยกเลิก</button></form>
  <p role="status" data-status>กำลังโหลดรายการ…</p><p role="alert"></p>
- <div class="table-wrap"><table><thead><tr><th scope="col">อุปกรณ์</th><th scope="col">สถานที่หรือจุดติดตั้ง</th><th scope="col">รายละเอียด</th></tr></thead><tbody></tbody></table></div>`;
+ <div class="table-wrap"><table><thead><tr><th scope="col">อุปกรณ์</th><th scope="col">สถานที่หรือจุดติดตั้ง</th><th scope="col">รายละเอียด</th>${store.canManage()?'<th scope="col">จัดการ</th>':''}</tr></thead><tbody></tbody></table></div>`;
  const form=box.querySelector('form'),add=box.querySelector('[data-add]'),close=box.querySelector('[data-close]'),cancel=box.querySelector('[data-cancel]');
  const status=box.querySelector('[data-status]'),error=box.querySelector('[role=alert]'),body=box.querySelector('tbody');
- let saving=false,stop;
+ let saving=false,stop,editing=null,rows=[];
  add.hidden=!store.canAdd();
- add.onclick=()=>{form.hidden=false;error.textContent='';form.elements.equipment.focus();};
- cancel.onclick=()=>{form.reset();form.hidden=true;error.textContent='';};
+ function openForm(row){
+  if(saving)return;
+  editing=row;
+  form.reset();
+  form.querySelector('[data-form-title]').textContent=row?'แก้ไขรายการ':'เพิ่มรายการ';
+  for(const key of ['equipment','location','note'])form.elements.namedItem(key).value=row?.[key]??'';
+  error.textContent='';
+  form.hidden=false;
+  form.elements.equipment.focus();
+ }
+ function closeForm(){
+  editing=null;form.reset();form.hidden=true;
+ }
+ add.onclick=()=>openForm(null);
+ cancel.onclick=()=>{closeForm();error.textContent='';};
  close.onclick=()=>box.close();
  box.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
  box.addEventListener('close',()=>{stop?.();box.remove();},{once:true});
  doc.body.append(box);
  box.showModal();
- stop=store.listen(rows=>{
-  const matches=rows.filter(row=>row.category===category).sort((a,b)=>String(a.equipment).localeCompare(String(b.equipment),'th'));
-  status.textContent=`${matches.length} รายการ`;
-  body.innerHTML=matches.map(row=>`<tr><td>${escape(row.equipment)}</td><td>${escape(row.location||'—')}</td><td>${escape(row.note||'—')}</td></tr>`).join('')
-   ||'<tr><td colspan="3">ยังไม่มีอุปกรณ์ในหมวดนี้</td></tr>';
- },()=>{status.textContent='โหลดรายการไม่สำเร็จ กรุณาตรวจการเชื่อมต่อ';body.replaceChildren();});
- form.onsubmit=async event=>{
+ stop=store.listen(next=>{
+  rows=next.filter(row=>row.category===category).sort((a,b)=>String(a.equipment).localeCompare(String(b.equipment),'th'));
+  const manage=store.canManage();
+  status.textContent=`${rows.length} รายการ`;
+  body.innerHTML=rows.map(row=>`<tr><td>${escape(row.equipment)}</td><td>${escape(row.location||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
+   ||`<tr><td colspan="${manage?4:3}">ยังไม่มีอุปกรณ์ในหมวดนี้</td></tr>`;
+ },()=>{rows=[];status.textContent='โหลดรายการไม่สำเร็จ กรุณาตรวจการเชื่อมต่อ';body.replaceChildren();});
+ async function runAction(action){
+  saving=true;
+  box.querySelectorAll('button').forEach(button=>button.disabled=true);
+  error.textContent='';
+  try{await action();}
+  catch(err){error.textContent=err.code==='permission-denied'?'ไม่มีสิทธิ์ทำรายการนี้':err.message||'ทำรายการไม่สำเร็จ';}
+  finally{
+   saving=false;
+   box.querySelectorAll('button').forEach(button=>button.disabled=false);
+  }
+ }
+ body.onclick=event=>{
+  const button=event.target.closest('[data-edit-watch],[data-delete-watch]');
+  if(saving||!button||!store.canManage())return;
+  const row=rows.find(item=>item.id===(button.dataset.editWatch??button.dataset.deleteWatch));
+  if(!row)return;
+  if(button.dataset.editWatch){openForm(row);return;}
+  if(!doc.defaultView.confirm(`ลบอุปกรณ์ “${row.equipment}” ออกจากหมวด ${category} หรือไม่?`))return;
+  void runAction(async()=>{
+   await store.remove(row);
+   if(editing?.id===row.id)closeForm();
+  });
+ };
+ form.onsubmit=event=>{
   event.preventDefault();
   if(saving||!form.reportValidity())return;
-  const values=new FormData(form);
-  saving=true;
-  const buttons=box.querySelectorAll('button');
-  buttons.forEach(button=>button.disabled=true);
-  error.textContent='';
-  try{
-   await store.add({category,equipment:values.get('equipment'),location:values.get('location'),note:values.get('note')});
-   form.reset();form.hidden=true;add.focus();
-  }catch(err){error.textContent=err.code==='permission-denied'?'ไม่มีสิทธิ์บันทึกรายการ':err.message||'บันทึกรายการไม่สำเร็จ';}
-  finally{saving=false;buttons.forEach(button=>button.disabled=false);}
+  const data=Object.fromEntries(new FormData(form));
+  void runAction(async()=>{
+   if(editing)await store.update(editing,data);
+   else await store.add({category,...data});
+   closeForm();
+  });
  };
 }
