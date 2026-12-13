@@ -67,7 +67,7 @@ export function createSpecialWatchStore(cloud,session){
  };
 }
 
-export function openSpecialWatch(doc,category,store){
+export function openSpecialWatch(doc,category,store,onRemoved=()=>{}){
  if(!specialWatchCategories.includes(category))return;
  const box=doc.createElement('dialog');
  box.className='special-watch-dialog';
@@ -154,7 +154,11 @@ export function openSpecialWatch(doc,category,store){
   if(!doc.defaultView.confirm(`ลบอุปกรณ์ “${row.equipment}” ออกจากหมวด ${category} หรือไม่?`))return;
   void runAction(async()=>{
    await store.remove(row);
+   rows=rows.filter(item=>item.id!==row.id);
+   renderRows();
    if(editing?.id===row.id)closeForm();
+   feedback.textContent='ลบจาก Firebase สำเร็จ';
+   onRemoved(row.id);
   });
  };
  form.onsubmit=event=>{

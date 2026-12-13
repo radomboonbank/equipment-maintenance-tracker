@@ -22,8 +22,8 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261213-watch-feedback';
-import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-feedback';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261213-watch-delete-feedback';
+import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-delete-feedback';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
 import {rotateLogins,loginEntries,loginTime,publicLoginTime,nextLoginStat,rotatePublicLogins} from './login-history.js?v=20261115-logins20';
 'use strict';
@@ -703,7 +703,12 @@ $('#export-pdf').onclick=()=>{
 $('#dashboard').addEventListener('click',e=>{
  const special=e.target.closest('[data-special-watch]');
  if(special){
-  if(specialWatchStore)openSpecialWatch(document,special.dataset.faultType,specialWatchStore);
+  const store=specialWatchStore;
+  if(store)openSpecialWatch(document,special.dataset.faultType,store,id=>{
+   if(specialWatchStore!==store||!specialWatchRows.some(row=>row.id===id))return;
+   specialWatchRows=specialWatchRows.filter(row=>row.id!==id);
+   render();
+  });
   else toast('กรุณาเข้าสู่ระบบเพื่อดูรายการอุปกรณ์เฝ้าระวังพิเศษ');
   return;
  }
