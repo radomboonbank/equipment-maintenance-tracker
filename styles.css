@@ -630,6 +630,12 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .special-watch-dialog{width:min(960px,94vw);max-height:90vh;padding:24px}
 .special-watch-dialog header{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:16px}
 .special-watch-dialog h2{margin:0}.special-watch-dialog form{margin:16px 0}
+.special-watch-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px}
+.watch-necessity-legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin:0;padding:0;list-style:none;font-size:13px}
+.watch-necessity-badge{display:inline-block;padding:3px 9px;border-radius:999px;font-weight:700;white-space:nowrap}
+.watch-necessity-badge[data-level="T1"]{color:#991b1b;background:#fee2e2}
+.watch-necessity-badge[data-level="T2"]{color:#9a3412;background:#ffedd5}
+.watch-necessity-badge[data-level="T3"]{color:#166534;background:#dcfce7}
 .special-watch-dialog label{display:block;margin-bottom:12px}
 .special-watch-dialog textarea{min-height:84px;resize:vertical}
 .special-watch-dialog [role=alert]{color:#b42318}

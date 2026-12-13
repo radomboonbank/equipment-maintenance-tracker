@@ -1,9 +1,20 @@
 const reactivePower='กำลังไฟฟ้ารีแอคทีฟ';
-const necessityOptions=['T1 : ด่วนที่สุด','T2 : ปานกลาง','T3 : รอได้'];
+const necessityLevels=[
+ ['T1','ด่วนที่สุด','ต้องแก้ไขด่วนที่สุด'],
+ ['T2','ปานกลาง','ปานกลาง (แก้ไขใน 14 วัน)'],
+ ['T3','รอได้','รอได้ (แก้ไขใน 30 วัน)'],
+];
+const necessityOptions=necessityLevels.map(([code,label])=>code+' : '+label);
 const reactiveFields=[['cBankName','ชื่อ C-Bank'],['necessity','ความจำเป็น']];
 export const specialWatchCategories=['สายส่งไฟฟ้า','สถานีไฟฟ้า','ศูนย์ควบคุม',reactivePower];
 export const specialWatchCollection='SpecialWatchEquipment';
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+function necessityBadge(value){
+ const option=necessityOptions.indexOf(value);
+ if(option<0)return escape(value||'—');
+ return `<span class="watch-necessity-badge" data-level="${necessityLevels[option][0]}">${escape(value)}</span>`;
+}
 
 const impactText=row=>row?.impact??row?.location??'';
 
@@ -94,7 +105,10 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  box.className='special-watch-dialog';
  box.setAttribute('aria-labelledby','special-watch-title');
  box.innerHTML=`<header><h2 id="special-watch-title">อุปกรณ์เฝ้าระวังพิเศษ · ${escape(category)}</h2><button type="button" data-close>ปิด ×</button></header>
- <button type="button" class="primary" data-add>+ เพิ่มรายการ</button>
+ <div class="special-watch-toolbar"><button type="button" class="primary" data-add>+ เพิ่มรายการ</button>
+ ${category===reactivePower?`<ul class="watch-necessity-legend" aria-label="ระดับความจำเป็น">${necessityLevels.map(([code,,guide])=>
+  `<li><span class="watch-necessity-badge" data-level="${code}">${code}</span> : ${guide}</li>`).join('')}</ul>`:''}
+ </div>
  <form hidden><h3 data-form-title>เพิ่มรายการ</h3><label>ชื่ออุปกรณ์<input name="equipment" maxlength="250" required></label>
  ${extraFields.map(([field,label])=>`<label>${label}${field==='necessity'
   ?`<select name="necessity"><option value="">เลือกความจำเป็น</option>${necessityOptions.map(value=>`<option>${value}</option>`).join('')}</select>`
@@ -155,7 +169,7 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
   const manage=store.canManage();
   table.dataset.searchTotal=String(rows.length);
   table.dataset.searchMatched=String(matches.length);
-  body.innerHTML=matches.map(row=>`<tr><td>${escape(row.equipment)}</td>${extraFields.map(([field])=>`<td>${escape(row[field]||'—')}</td>`).join('')}<td>${escape(impactText(row)||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
+  body.innerHTML=matches.map(row=>`<tr><td>${escape(row.equipment)}</td>${extraFields.map(([field])=>`<td>${field==='necessity'?necessityBadge(row[field]):escape(row[field]||'—')}</td>`).join('')}<td>${escape(impactText(row)||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
    ||`<tr><td colspan="${3+extraFields.length+Number(manage)}">${rows.length?'ไม่พบอุปกรณ์ที่ตรงกับคำค้นหา':'ยังไม่มีอุปกรณ์ในหมวดนี้'}</td></tr>`;
  }
  search.addEventListener('input',renderRows);
