@@ -1,4 +1,6 @@
-export const specialWatchCategories=['สายส่งไฟฟ้า','สถานีไฟฟ้า','ศูนย์ควบคุม','กำลังไฟฟ้ารีแอคทีฟ'];
+const reactivePower='กำลังไฟฟ้ารีแอคทีฟ';
+const reactiveFields=[['cBankName','ชื่อ C-Bank'],['necessity','ความจำเป็น']];
+export const specialWatchCategories=['สายส่งไฟฟ้า','สถานีไฟฟ้า','ศูนย์ควบคุม',reactivePower];
 export const specialWatchCollection='SpecialWatchEquipment';
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
@@ -14,12 +16,20 @@ export function createSpecialWatchStore(cloud,session){
   const {user,role,duty}=session();
   return canManage()||!!user&&role==='editor'&&duty==='cac term';
  }
- function validate(input){
+ function validate(input,category){
   const equipment=input.equipment.trim(),impact=input.impact.trim(),note=input.note.trim();
   if(!equipment||equipment.length>250||impact.length>250||note.length>2000){
    throw Error('กรุณาตรวจสอบชื่ออุปกรณ์และรายละเอียดก่อนบันทึก');
   }
-  return {equipment,impact,note};
+  const record={equipment,impact,note};
+  if(category===reactivePower){
+   for(const [field,label] of reactiveFields){
+    const value=(input[field]??'').trim();
+    if(value.length>250)throw Error(`${label} ต้องไม่เกิน 250 ตัวอักษร`);
+    record[field]=value;
+   }
+  }
+  return record;
  }
  async function changeExisting(row,changes){
   const uid=session().user?.uid;
@@ -44,7 +54,7 @@ export function createSpecialWatchStore(cloud,session){
  }
  return {
   canAdd,canManage,
-  update:(row,input)=>changeExisting(row,validate(input)),
+  update:(row,input)=>changeExisting(row,validate(input,row?.category)),
   remove:row=>changeExisting(row,null),
   listen(next,error){
    return cloud.onSnapshot(collection,snapshot=>{
@@ -58,7 +68,7 @@ export function createSpecialWatchStore(cloud,session){
    if(!canAdd())throw Error('ไม่มีสิทธิ์เพิ่มรายการอุปกรณ์เฝ้าระวังพิเศษ');
    const category=input.category;
    if(!specialWatchCategories.includes(category))throw Error('หมวดอุปกรณ์ไม่ถูกต้อง');
-   const data=validate(input);
+   const data=validate(input,category);
    const ref=cloud.doc(collection);
    const row={type:'special-watch-equipment',category,...data,revision:1,createdBy:uid};
    return cloud.runTransaction(cloud.db,async transaction=>{
@@ -74,18 +84,21 @@ export function createSpecialWatchStore(cloud,session){
 
 export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  if(!specialWatchCategories.includes(category))return;
+ const extraFields=category===reactivePower?reactiveFields:[];
+ const extraLabels=extraFields.map(([,label])=>label);
  const box=doc.createElement('dialog');
  box.className='special-watch-dialog';
  box.setAttribute('aria-labelledby','special-watch-title');
  box.innerHTML=`<header><h2 id="special-watch-title">อุปกรณ์เฝ้าระวังพิเศษ · ${escape(category)}</h2><button type="button" data-close>ปิด ×</button></header>
  <button type="button" class="primary" data-add>+ เพิ่มรายการ</button>
  <form hidden><h3 data-form-title>เพิ่มรายการ</h3><label>ชื่ออุปกรณ์<input name="equipment" maxlength="250" required></label>
+ ${extraFields.map(([field,label])=>`<label>${label}<input name="${field}" maxlength="250"></label>`).join('')}
  <label>ผลกระทบต่อระบบไฟฟ้า<input name="impact" maxlength="250"></label>
  <label>รายละเอียด<textarea name="note" maxlength="2000"></textarea></label>
  <button type="submit" class="primary">บันทึก</button> <button type="button" data-cancel>ยกเลิก</button></form>
- <label>ค้นหาอุปกรณ์<input type="search" aria-label="ค้นหาอุปกรณ์" placeholder="ชื่ออุปกรณ์ ผลกระทบต่อระบบไฟฟ้า หรือรายละเอียด"></label>
+ <label>ค้นหาอุปกรณ์<input type="search" aria-label="ค้นหาอุปกรณ์" placeholder="${['ชื่ออุปกรณ์',...extraLabels,'ผลกระทบต่อระบบไฟฟ้า','รายละเอียด'].join(' · ')}"></label>
  <p role="status" data-status>กำลังโหลดรายการ…</p><p role="alert"></p><p role="status" data-feedback></p>
- <div class="table-wrap"><table><thead><tr><th scope="col">อุปกรณ์</th><th scope="col">ผลกระทบต่อระบบไฟฟ้า</th><th scope="col">รายละเอียด</th>${store.canManage()?'<th scope="col">จัดการ</th>':''}</tr></thead><tbody></tbody></table></div>`;
+ <div class="table-wrap"><table><thead><tr><th scope="col">อุปกรณ์</th>${extraLabels.map(label=>`<th scope="col">${label}</th>`).join('')}<th scope="col">ผลกระทบต่อระบบไฟฟ้า</th><th scope="col">รายละเอียด</th>${store.canManage()?'<th scope="col">จัดการ</th>':''}</tr></thead><tbody></tbody></table></div>`;
  const form=box.querySelector('form'),add=box.querySelector('[data-add]'),close=box.querySelector('[data-close]'),cancel=box.querySelector('[data-cancel]');
  const status=box.querySelector('[data-status]'),error=box.querySelector('[role=alert]'),body=box.querySelector('tbody');
  const search=box.querySelector('input[type=search]'),table=box.querySelector('table'),feedback=box.querySelector('[data-feedback]');
@@ -97,7 +110,7 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
   feedback.textContent='';
   form.reset();
   form.querySelector('[data-form-title]').textContent=row?'แก้ไขรายการ':'เพิ่มรายการ';
-  for(const key of ['equipment','note'])form.elements.namedItem(key).value=row?.[key]??'';
+  for(const key of ['equipment','note',...extraFields.map(([field])=>field)])form.elements.namedItem(key).value=row?.[key]??'';
   form.elements.namedItem('impact').value=impactText(row);
   error.textContent='';
   form.hidden=false;
@@ -118,12 +131,12 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  function renderRows(){
   if(!ready)return;
   const query=searchKey(search.value);
-  const matches=query?rows.filter(row=>[row.equipment,impactText(row),row.note].some(value=>searchKey(value).includes(query))):rows;
+  const matches=query?rows.filter(row=>[row.equipment,impactText(row),row.note,...extraFields.map(([field])=>row[field])].some(value=>searchKey(value).includes(query))):rows;
   const manage=store.canManage();
   table.dataset.searchTotal=String(rows.length);
   table.dataset.searchMatched=String(matches.length);
-  body.innerHTML=matches.map(row=>`<tr><td>${escape(row.equipment)}</td><td>${escape(impactText(row)||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
-   ||`<tr><td colspan="${manage?4:3}">${rows.length?'ไม่พบอุปกรณ์ที่ตรงกับคำค้นหา':'ยังไม่มีอุปกรณ์ในหมวดนี้'}</td></tr>`;
+  body.innerHTML=matches.map(row=>`<tr><td>${escape(row.equipment)}</td>${extraFields.map(([field])=>`<td>${escape(row[field]||'—')}</td>`).join('')}<td>${escape(impactText(row)||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
+   ||`<tr><td colspan="${3+extraFields.length+Number(manage)}">${rows.length?'ไม่พบอุปกรณ์ที่ตรงกับคำค้นหา':'ยังไม่มีอุปกรณ์ในหมวดนี้'}</td></tr>`;
  }
  search.addEventListener('input',renderRows);
  stop=store.listen(next=>{
