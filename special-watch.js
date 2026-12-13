@@ -76,11 +76,13 @@ export function openSpecialWatch(doc,category,store){
  <label>สถานที่หรือจุดติดตั้ง<input name="location" maxlength="250"></label>
  <label>รายละเอียด<textarea name="note" maxlength="2000"></textarea></label>
  <button type="submit" class="primary">บันทึก</button> <button type="button" data-cancel>ยกเลิก</button></form>
+ <label>ค้นหาอุปกรณ์<input type="search" aria-label="ค้นหาอุปกรณ์" placeholder="ชื่ออุปกรณ์ สถานที่ หรือรายละเอียด"></label>
  <p role="status" data-status>กำลังโหลดรายการ…</p><p role="alert"></p>
  <div class="table-wrap"><table><thead><tr><th scope="col">อุปกรณ์</th><th scope="col">สถานที่หรือจุดติดตั้ง</th><th scope="col">รายละเอียด</th>${store.canManage()?'<th scope="col">จัดการ</th>':''}</tr></thead><tbody></tbody></table></div>`;
  const form=box.querySelector('form'),add=box.querySelector('[data-add]'),close=box.querySelector('[data-close]'),cancel=box.querySelector('[data-cancel]');
  const status=box.querySelector('[data-status]'),error=box.querySelector('[role=alert]'),body=box.querySelector('tbody');
- let saving=false,stop,editing=null,rows=[];
+ const search=box.querySelector('input[type=search]'),table=box.querySelector('table');
+ let saving=false,stop,editing=null,rows=[],ready=false;
  add.hidden=!store.canAdd();
  function openForm(row){
   if(saving)return;
@@ -102,13 +104,32 @@ export function openSpecialWatch(doc,category,store){
  box.addEventListener('close',()=>{stop?.();box.remove();},{once:true});
  doc.body.append(box);
  box.showModal();
+ const searchKey=value=>String(value??'').normalize('NFC').toLocaleLowerCase('th').trim();
+ function renderRows(){
+  if(!ready)return;
+  const query=searchKey(search.value);
+  const matches=query?rows.filter(row=>[row.equipment,row.location,row.note].some(value=>searchKey(value).includes(query))):rows;
+  const manage=store.canManage();
+  table.dataset.searchTotal=String(rows.length);
+  table.dataset.searchMatched=String(matches.length);
+  body.innerHTML=matches.map(row=>`<tr><td>${escape(row.equipment)}</td><td>${escape(row.location||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
+   ||`<tr><td colspan="${manage?4:3}">${rows.length?'ไม่พบอุปกรณ์ที่ตรงกับคำค้นหา':'ยังไม่มีอุปกรณ์ในหมวดนี้'}</td></tr>`;
+ }
+ search.addEventListener('input',renderRows);
  stop=store.listen(next=>{
   rows=next.filter(row=>row.category===category).sort((a,b)=>String(a.equipment).localeCompare(String(b.equipment),'th'));
-  const manage=store.canManage();
-  status.textContent=`${rows.length} รายการ`;
-  body.innerHTML=rows.map(row=>`<tr><td>${escape(row.equipment)}</td><td>${escape(row.location||'—')}</td><td>${escape(row.note||'—')}</td>${manage?`<td class="special-watch-actions"><button type="button" data-edit-watch="${escape(row.id)}">แก้ไข</button> <button type="button" data-delete-watch="${escape(row.id)}">ลบ</button></td>`:''}</tr>`).join('')
-   ||`<tr><td colspan="${manage?4:3}">ยังไม่มีอุปกรณ์ในหมวดนี้</td></tr>`;
- },()=>{rows=[];status.textContent='โหลดรายการไม่สำเร็จ กรุณาตรวจการเชื่อมต่อ';body.replaceChildren();});
+  ready=true;
+  status.hidden=true;
+  renderRows();
+ },()=>{
+  rows=[];
+  ready=false;
+  status.hidden=false;
+  status.textContent='โหลดรายการไม่สำเร็จ กรุณาตรวจการเชื่อมต่อ';
+  delete table.dataset.searchTotal;
+  delete table.dataset.searchMatched;
+  body.replaceChildren();
+ });
  async function runAction(action){
   saving=true;
   box.querySelectorAll('button').forEach(button=>button.disabled=true);
