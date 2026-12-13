@@ -206,13 +206,18 @@ service cloud.firestore {
   match /SpecialWatchEquipment/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
    allow create: if id != '_schema' && editor() && specialWatchEquipmentValid()
+    && specialWatchNecessityAllowed()
     && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
     && request.resource.data.get('revision',1) == 1;
    allow update: if id != '_schema' && superAdmin() && specialWatchEquipmentValid()
+    && (specialWatchNecessityAllowed() || request.resource.data.get('necessity','') == resource.data.get('necessity',''))
     && resource.data.type == 'special-watch-equipment'
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['equipment','impact','location','note','cBankName','necessity','revision'])
     && request.resource.data.revision == resource.data.get('revision',0) + 1;
    allow delete: if id != '_schema' && superAdmin() && resource.data.type == 'special-watch-equipment';
+  }
+  function specialWatchNecessityAllowed() {
+   return request.resource.data.get('necessity','') in ['', 'T1 : ด่วนที่สุด', 'T2 : ปานกลาง', 'T3 : รอได้'];
   }
   function specialWatchEquipmentValid() {
    let d = request.resource.data;

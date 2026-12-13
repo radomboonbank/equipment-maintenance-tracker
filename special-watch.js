@@ -1,4 +1,5 @@
 const reactivePower='กำลังไฟฟ้ารีแอคทีฟ';
+const necessityOptions=['T1 : ด่วนที่สุด','T2 : ปานกลาง','T3 : รอได้'];
 const reactiveFields=[['cBankName','ชื่อ C-Bank'],['necessity','ความจำเป็น']];
 export const specialWatchCategories=['สายส่งไฟฟ้า','สถานีไฟฟ้า','ศูนย์ควบคุม',reactivePower];
 export const specialWatchCollection='SpecialWatchEquipment';
@@ -16,7 +17,7 @@ export function createSpecialWatchStore(cloud,session){
   const {user,role,duty}=session();
   return canManage()||!!user&&role==='editor'&&duty==='cac term';
  }
- function validate(input,category){
+ function validate(input,category,previousNecessity){
   const equipment=input.equipment.trim(),impact=input.impact.trim(),note=input.note.trim();
   if(!equipment||equipment.length>250||impact.length>250||note.length>2000){
    throw Error('กรุณาตรวจสอบชื่ออุปกรณ์และรายละเอียดก่อนบันทึก');
@@ -24,7 +25,10 @@ export function createSpecialWatchStore(cloud,session){
   const record={equipment,impact,note};
   if(category===reactivePower){
    for(const [field,label] of reactiveFields){
-    const value=(input[field]??'').trim();
+    const value=field==='necessity'?(input[field]??''):(input[field]??'').trim();
+    if(field==='necessity'&&value&&value!==previousNecessity&&!necessityOptions.includes(value)){
+     throw Error('กรุณาเลือกความจำเป็นจากรายการ');
+    }
     if(value.length>250)throw Error(`${label} ต้องไม่เกิน 250 ตัวอักษร`);
     record[field]=value;
    }
@@ -54,7 +58,7 @@ export function createSpecialWatchStore(cloud,session){
  }
  return {
   canAdd,canManage,
-  update:(row,input)=>changeExisting(row,validate(input,row?.category)),
+  update:(row,input)=>changeExisting(row,validate(input,row?.category,row?.necessity)),
   remove:row=>changeExisting(row,null),
   listen(next,error){
    return cloud.onSnapshot(collection,snapshot=>{
@@ -92,7 +96,9 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
  box.innerHTML=`<header><h2 id="special-watch-title">อุปกรณ์เฝ้าระวังพิเศษ · ${escape(category)}</h2><button type="button" data-close>ปิด ×</button></header>
  <button type="button" class="primary" data-add>+ เพิ่มรายการ</button>
  <form hidden><h3 data-form-title>เพิ่มรายการ</h3><label>ชื่ออุปกรณ์<input name="equipment" maxlength="250" required></label>
- ${extraFields.map(([field,label])=>`<label>${label}<input name="${field}" maxlength="250"></label>`).join('')}
+ ${extraFields.map(([field,label])=>`<label>${label}${field==='necessity'
+  ?`<select name="necessity"><option value="">เลือกความจำเป็น</option>${necessityOptions.map(value=>`<option>${value}</option>`).join('')}</select>`
+  :`<input name="${field}" maxlength="250">`}</label>`).join('')}
  <label>ผลกระทบต่อระบบไฟฟ้า<input name="impact" maxlength="250"></label>
  <label>รายละเอียด<textarea name="note" maxlength="2000"></textarea></label>
  <button type="submit" class="primary">บันทึก</button> <button type="button" data-cancel>ยกเลิก</button></form>
@@ -110,7 +116,21 @@ export function openSpecialWatch(doc,category,store,{onAdded,onRemoved}={}){
   feedback.textContent='';
   form.reset();
   form.querySelector('[data-form-title]').textContent=row?'แก้ไขรายการ':'เพิ่มรายการ';
-  for(const key of ['equipment','note',...extraFields.map(([field])=>field)])form.elements.namedItem(key).value=row?.[key]??'';
+  for(const key of ['equipment','note'])form.elements.namedItem(key).value=row?.[key]??'';
+  if(category===reactivePower){
+   form.elements.namedItem('cBankName').value=row?.cBankName??'';
+   const select=form.elements.namedItem('necessity');
+   const value=row?.necessity??'';
+   select.querySelector('[data-legacy-necessity]')?.remove();
+   if(value&&!necessityOptions.includes(value)){
+    const option=doc.createElement('option');
+    option.dataset.legacyNecessity='';
+    option.value=value;
+    option.textContent=value;
+    select.append(option);
+   }
+   select.value=value;
+  }
   form.elements.namedItem('impact').value=impactText(row);
   error.textContent='';
   form.hidden=false;

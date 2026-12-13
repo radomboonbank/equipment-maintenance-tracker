@@ -183,7 +183,7 @@ function nearTextLimitHtml(records,projects,alarmDocuments){
  return '<section class="grid-summary-panel" style="grid-column:1/-1"><header><h3>ข้อความใกล้ขีดจำกัด 4,000 ตัวอักษร</h3></header><p>แสดงข้อความตั้งแต่ 3,500 ตัวอักษรขึ้นไป</p><div class="table-wrap"><table><thead><tr><th>รายการ</th><th>ช่องข้อมูล</th><th>ความยาว</th><th>ข้อความ</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.record||'—')+'</td><td>'+esc(r.field)+'</td><td>'+r.length.toLocaleString('th-TH')+' / 4,000</td><td style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(r.text.slice(0,300))+(r.length>300?'…':'')+'</td></tr>').join('')+'</tbody></table></div></section>';
 }
 
-import {specialWatchCategories} from './special-watch.js?v=20261213-watch-cbank';
+import {specialWatchCategories} from './special-watch.js?v=20261213-watch-necessity-options';
 
 export function dashboardHtml(records,assessment=null,now=new Date(),projects=[],projectState='ready',alarmDocuments=[],alarmState='ready',repairHistory=[],repairHistoryState='ready',specialWatchRows=[],specialWatchState='ready'){
  const {open,faults,construction,count}=sixPanelSummary(records);
