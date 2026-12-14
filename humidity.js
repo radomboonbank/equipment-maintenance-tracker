@@ -42,11 +42,16 @@ async function loadStation(station, days, endDate, signal) {
       const latest = Number(value.toFixed(2));
       if (previous !== null && latest !== previous) {
         const increased = latest > previous;
-        const arrow = document.createElement('span');
-        arrow.className = increased ? 'humidity-rise' : 'humidity-fall';
-        arrow.textContent = increased ? '↑' : '↓';
-        badge.append(' ', arrow);
-        badge.title = increased ? 'สูงกว่าวันก่อนหน้า' : 'ต่ำกว่าวันก่อนหน้า';
+        const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        arrow.setAttribute('viewBox', '0 0 16 16');
+        arrow.setAttribute('class', increased ? 'humidity-rise' : 'humidity-fall');
+        arrow.setAttribute('role', 'img');
+        arrow.setAttribute('aria-label', increased ? 'เพิ่มขึ้น' : 'ลดลง');
+        const path = document.createElementNS(arrow.namespaceURI, 'path');
+        path.setAttribute('d', increased ? 'M8 13V3M3 8l5-5 5 5' : 'M8 3v10M3 8l5 5 5-5');
+        arrow.append(path);
+        const difference = Math.abs(latest - previous).toFixed(2);
+        badge.append(' ', arrow, ' ' + difference + ' จุดเปอร์เซ็นต์');
       }
       cell.replaceChildren(badge);
     });

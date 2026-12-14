@@ -773,9 +773,26 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
   #humidity-dialog .humidity-table tbody th{white-space:nowrap}
 }
 
-.humidity-value .humidity-rise,.humidity-value .humidity-fall{
-  background:#fff;
-  border-radius:2px;
+
+.humidity-table-scroll{overflow-x:auto}
+#humidity-dialog .humidity-table{min-width:560px;--latest-width:236px;--station-width:30%}
+@media(max-width:600px){
+  #humidity-dialog .humidity-table{--station-width:24%;--latest-width:180px}
+}
+@media(min-width:601px){
+  #humidity-dialog{width:min(880px,calc(100vw - 24px))}
+  #humidity-dialog .humidity-table{--station-width:40%;min-width:720px}
+}
+.humidity-value svg{
+  width:1em;
+  height:1em;
+  vertical-align:-.12em;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2.5;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
 }
 .humidity-value .humidity-rise{color:#137638}
 .humidity-value .humidity-fall{color:#b71925}
