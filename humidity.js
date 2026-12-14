@@ -125,7 +125,10 @@ const details = document.querySelector('#humidity-station-details');
 const detailsBody = details.querySelector('tbody');
 for (const row of dialog.querySelectorAll('[data-station]')) {
   const heading = row.querySelector('th');
-  const area = heading.textContent.trim();
+  const province = heading.querySelector('.humidity-province');
+  const provinceName = province.textContent.trim();
+  const stationName = heading.textContent.trim().slice(0, -provinceName.length).trim();
+  const area = stationName + ' ' + provinceName;
   const lines = stationLines[row.dataset.station];
   const button = document.createElement('button');
   button.type = 'button';
@@ -133,14 +136,14 @@ for (const row of dialog.querySelectorAll('[data-station]')) {
   button.setAttribute('aria-label', 'ดูสายส่งไฟฟ้าเฝ้าระวังใน ' + area);
   button.setAttribute('aria-haspopup', 'dialog');
   button.innerHTML = '<img src="assets/humidity-line.png" alt="" width="20" height="20">';
-  heading.querySelector('.humidity-province').append(' ', button);
+  province.append(' ', button);
   row.classList.add('humidity-line-row');
   row.addEventListener('click', () => {
     detailsBody.replaceChildren();
     const group = document.createElement('th');
     group.scope = 'rowgroup';
     group.rowSpan = lines.length;
-    group.textContent = area;
+    group.append(stationName, document.createElement('br'), provinceName);
     lines.forEach(([voltage, from, to, circuits, note = ''], index) => {
       const detail = detailsBody.insertRow();
       if (index === 0) detail.append(group);
