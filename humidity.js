@@ -4,6 +4,7 @@ const isoDate = new Intl.DateTimeFormat('sv-SE', thaiZone);
 const thaiDate = new Intl.DateTimeFormat('th-TH', { ...thaiZone, dateStyle: 'medium' });
 // ThaiWater humidity levels, from lowest to highest.
 const humidityUpperBounds = [5, 10, 40, 70, 85, 100, Infinity];
+const shortThaiDate = new Intl.DateTimeFormat('th-TH', { ...thaiZone, day: 'numeric', month: 'short' });
 let currentRequest;
 
 async function loadStation(station, days, endDate, signal) {
@@ -23,6 +24,10 @@ async function loadStation(station, days, endDate, signal) {
       const value = payload.data.graph_data.find(row => row.datetime === days[index] + ' 05:00')?.value;
       if (!Number.isFinite(value) || value < 0 || value > 100) {
         cell.textContent = 'ไม่มีข้อมูล';
+        return;
+      }
+      if (index > 0) {
+        cell.textContent = value.toFixed(2) + '%';
         return;
       }
       const badge = document.createElement('span');
@@ -46,7 +51,9 @@ document.querySelector('#humidity-open').addEventListener('click', () => {
   const endDate = isoDate.format(new Date(reportDate.getTime() + dayMs));
   dialog.querySelector('#humidity-date').textContent = '05.00 น. (เวลาไทย)';
   dialog.querySelectorAll('[data-humidity-date]').forEach((heading, index) => {
-    heading.textContent = thaiDate.format(dates[index]);
+    heading.textContent = index === 0
+      ? thaiDate.format(dates[index])
+      : shortThaiDate.format(dates[index]).replaceAll('.', '');
   });
   dialog.showModal();
   currentRequest?.abort();
