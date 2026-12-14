@@ -86,3 +86,31 @@ document.querySelector('#humidity-open').addEventListener('click', () => {
 dialog.addEventListener('close', () => {
   if (!dialog.open) currentRequest?.abort();
 });
+
+const lineDialog = document.querySelector('#humidity-line-dialog');
+for (const province of dialog.querySelectorAll('.humidity-province')) {
+  const area = province.textContent.trim();
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'humidity-line-button';
+  button.setAttribute('aria-label', 'ดูสายส่งไฟฟ้าเฝ้าระวังใน ' + area);
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.innerHTML = '<img src="assets/humidity-line.png" alt="" width="20" height="20">';
+  province.append(' ', button);
+  button.addEventListener('click', () => {
+    const detail = { province: area.replace(/^จ\.\s*/u, ''), state: 'loading', names: [] };
+    document.dispatchEvent(new CustomEvent('humidity-watch-lines', { detail }));
+    lineDialog.querySelector('[data-area]').textContent = area;
+    const list = lineDialog.querySelector('ul');
+    list.replaceChildren(...detail.names.map(name => {
+      const item = document.createElement('li');
+      item.textContent = name;
+      return item;
+    }));
+    const status = lineDialog.querySelector('[data-status]');
+    if (detail.state === 'error') status.textContent = 'โหลดทะเบียนสายส่งไม่ได้';
+    else if (detail.state !== 'ready') status.textContent = 'กำลังโหลดทะเบียน กรุณาเปิดอีกครั้ง';
+    else status.textContent = detail.names.length ? '' : 'ยังไม่มีรายการที่ระบุจังหวัดนี้ในพื้นที่ผ่าน';
+    lineDialog.showModal();
+  });
+}

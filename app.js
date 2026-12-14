@@ -36,6 +36,14 @@ const fields={code:'รหัสอุปกรณ์ชำรุด',date:'ว�
 const retiredRecordFields=new Set(['owner','reporter','receiver','due','priority']);
 let repairHistoryData=[],repairHistoryState='loading',unsubscribeRepairs=null;
 let specialWatchRows=[],specialWatchState='loading',unsubscribeSpecialWatch=null,specialWatchStore=null;
+document.addEventListener('humidity-watch-lines', ({detail})=>{
+ detail.state=specialWatchState;
+ detail.names=[...new Set(specialWatchRows.filter(row=>{
+  if(row.category!=='สายส่งไฟฟ้า')return false;
+  const areas=String(row.note??'').match(/^\s*พื้นที่ผ่าน\s*[:：]([^\r\n]+)/mu)?.[1]??'';
+  return areas.split(/[,،;،]/u).some(area=>area.trim().replace(/^จ\.\s*/u,'')===detail.province);
+ }).map(row=>row.equipment).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th'));
+});
 let inventoryCounts=null,inventoryPeaks={},inventoryLoadError=false,unsubscribeInventory=null,inventoryStore=null;
 const repairSession=()=>({user,role,duty:memberDuty,username,displayName});
 let data=[],notes=[],page=1,editing=null,creationCode=null,cloud=null,unsubscribe=null,user=null,cloudReady=false,busy=false;

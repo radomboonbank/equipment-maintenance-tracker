@@ -819,3 +819,12 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 @media(min-width:601px) and (max-width:730px){
   #humidity-dialog .humidity-table tbody th{white-space:normal}
 }
+
+#humidity-dialog .humidity-line-button{
+  display:inline-grid;place-items:center;background:transparent;border:0;
+  width:28px;height:28px;padding:3px;vertical-align:middle;cursor:pointer;
+}
+#humidity-dialog .humidity-line-button:hover,#humidity-dialog .humidity-line-button:focus-visible{background:#e1f2fc}
+#humidity-line-dialog{width:min(480px,94vw)}
+#humidity-line-dialog form{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#humidity-line-title{margin:0;font-size:1.2rem}
