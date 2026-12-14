@@ -825,16 +825,15 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
   width:28px;height:28px;padding:3px;vertical-align:middle;cursor:pointer;
 }
 #humidity-dialog .humidity-line-button:hover,#humidity-dialog .humidity-line-button:focus-visible{background:#e1f2fc}
-#humidity-line-dialog{width:min(480px,94vw)}
-#humidity-line-dialog form{display:flex;justify-content:space-between;align-items:center;gap:12px}
-#humidity-line-title{margin:0;font-size:1.2rem}
 
 #humidity-dialog .humidity-line-row{cursor:pointer}
 #humidity-dialog .humidity-line-row:hover{outline:1px solid #86b7c6;outline-offset:-1px}
-#humidity-nakhon-luang{box-sizing:border-box;width:min(760px,94vw)}
-#humidity-nakhon-luang form{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-#humidity-nakhon-luang-title{margin:0;font-size:1.2rem}
+#humidity-station-details{box-sizing:border-box;width:min(760px,94vw)}
+#humidity-station-details form{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+#humidity-station-details-title{margin:0;font-size:1.2rem}
 .humidity-line-details{width:100%;border-collapse:collapse}
 .humidity-line-details th,.humidity-line-details td{border:1px solid #c5d6df;padding:6px;text-align:center}
 .humidity-line-details thead{background:#e1f2fc}
 .humidity-line-details tbody th{text-align:left}
+
+.humidity-line-details .humidity-line-note td{background:#fce5d6}

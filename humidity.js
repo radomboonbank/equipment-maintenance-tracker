@@ -87,38 +87,68 @@ dialog.addEventListener('close', () => {
   if (!dialog.open) currentRequest?.abort();
 });
 
-const lineDialog = document.querySelector('#humidity-line-dialog');
-for (const province of dialog.querySelectorAll('.humidity-province')) {
-  const area = province.textContent.trim();
+// Voltage, line endpoints, circuits, and optional note as supplied.
+const stationLines = {
+  44: [[230,'AT1','AY3','1']],
+  58: [
+    [230,'AT1','AY3','1, 2'], [231,'AT1','TL3','1, 2'], [230,'AT2','TTK','1, 2'],
+    [115,'AT2','TL1','1'], [115,'AT1','TL1','1, 2, 3, 4'], [115,'AT1','SI','1'], [115,'AT1','AY1','1'],
+  ],
+  492324: [[500,'NCO','WN','1'], [500,'NCO','PH2','1, 2'], [500,'PDG','WN','1, 2']],
+  24: [
+    [500,'PH2','SNO','1'], [500,'SNO','WN','1, 2'], [500,'SNO','CBG','1, 2, 3'],
+    [500,'CBG','PH2','1'], [500,'CHW','SNO','','อปล.'], [500,'BN','SNO','','อปล.'],
+    [230,'AT2','SNO','1, 2'], [230,'BP2','SNO','','อปล.'],
+  ],
+  709: [
+    [500,'SNO','CBG','1, 2, 3','อปล.'], [230,'BP2','NCS','','อปล.'], [230,'BP2','SNO','','อปล.'],
+    [230,'BP2','SNR','2, 3, 4','อปล.'], [230,'BP2','KB2','','อปล.'], [230,'BP2','RB2','','อปล.'],
+    [115,'BP1','RB1','','อปล.'], [115,'BP1','BP2','','อปล.'], [115,'BP2','KS','','อปล.'], [115,'BP2','TM','','อปล.'],
+  ],
+  109: [
+    [500,'CC2','PDG','1, 2'], [230,'BWN','RY2','1, 2'], [230,'AP','BWN','1, 2'],
+    [230,'BWN','GLOW','1, 2'], [115,'BBG','BWN','1, 2'],
+  ],
+  154: [
+    [500,'BPK','CC2','1, 2'], [230,'BPK','AP','1, 2'], [230,'BPK','NCO','1, 2, 3, 4'],
+    [230,'BPK','KLM','1, 2, 3'], [230,'BPK','PTG','1, 2'], [230,'BPK','PA2','1, 2'],
+    [230,'BPK','KLD','1, 2, 3'], [230,'KLM','LLA','1, 2'], [230,'KLM','KLD','1'],
+    [115,'BPK','CC','1, 2'], [115,'BPK','CB','1, 2'],
+  ],
+  1109580: [
+    [500,'PDG','BL2','1, 2'], [500,'PDG','WN','1, 2'], [500,'PDG','CC','1, 2, 3'],
+    [500,'PDG','GSRC','1'], [500,'PDG','BLCP','1, 2'], [500,'PDG','GPD','1, 2'],
+  ],
+};
+
+const details = document.querySelector('#humidity-station-details');
+const detailsBody = details.querySelector('tbody');
+for (const row of dialog.querySelectorAll('[data-station]')) {
+  const heading = row.querySelector('th');
+  const area = heading.textContent.trim();
+  const lines = stationLines[row.dataset.station];
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'humidity-line-button';
   button.setAttribute('aria-label', 'ดูสายส่งไฟฟ้าเฝ้าระวังใน ' + area);
   button.setAttribute('aria-haspopup', 'dialog');
   button.innerHTML = '<img src="assets/humidity-line.png" alt="" width="20" height="20">';
-  province.append(' ', button);
-  const row = province.closest('tr');
-  if (row.dataset.station === '44') {
-    const details = document.querySelector('#humidity-nakhon-luang');
-    row.classList.add('humidity-line-row');
-    // The button also lets keyboard users open the table.
-    row.addEventListener('click', () => details.showModal());
-    continue;
-  }
-  button.addEventListener('click', () => {
-    const detail = { province: area.replace(/^จ\.\s*/u, ''), state: 'loading', names: [] };
-    document.dispatchEvent(new CustomEvent('humidity-watch-lines', { detail }));
-    lineDialog.querySelector('[data-area]').textContent = area;
-    const list = lineDialog.querySelector('ul');
-    list.replaceChildren(...detail.names.map(name => {
-      const item = document.createElement('li');
-      item.textContent = name;
-      return item;
-    }));
-    const status = lineDialog.querySelector('[data-status]');
-    if (detail.state === 'error') status.textContent = 'โหลดทะเบียนสายส่งไม่ได้';
-    else if (detail.state !== 'ready') status.textContent = 'กำลังโหลดทะเบียน กรุณาเปิดอีกครั้ง';
-    else status.textContent = detail.names.length ? '' : 'ยังไม่มีรายการที่ระบุจังหวัดนี้ในพื้นที่ผ่าน';
-    lineDialog.showModal();
+  heading.querySelector('.humidity-province').append(' ', button);
+  row.classList.add('humidity-line-row');
+  row.addEventListener('click', () => {
+    detailsBody.replaceChildren();
+    const group = document.createElement('th');
+    group.scope = 'rowgroup';
+    group.rowSpan = lines.length;
+    group.textContent = area;
+    lines.forEach(([voltage, from, to, circuits, note = ''], index) => {
+      const detail = detailsBody.insertRow();
+      if (index === 0) detail.append(group);
+      if (note) detail.classList.add('humidity-line-note');
+      for (const value of [index + 1, voltage + ' kV', from, to, circuits, note]) {
+        detail.insertCell().textContent = value;
+      }
+    });
+    details.showModal();
   });
 }
