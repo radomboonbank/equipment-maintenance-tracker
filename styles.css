@@ -845,3 +845,12 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
   #humidity-station-details .humidity-line-details th,
   #humidity-station-details .humidity-line-details td{padding:5px 2px}
 }
+
+#humidity-dialog .humidity-legend{
+  margin:0;text-align:center;white-space:nowrap;
+  font-size:clamp(.65rem,1.65vw,.9rem)
+}
+@media(max-width:720px){
+  #humidity-dialog form{flex-wrap:wrap}
+  #humidity-dialog .humidity-legend{order:1;flex-basis:100%}
+}
