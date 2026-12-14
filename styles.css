@@ -831,9 +831,17 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #humidity-station-details{box-sizing:border-box;width:min(760px,94vw)}
 #humidity-station-details form{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 #humidity-station-details-title{margin:0;font-size:1.2rem}
-.humidity-line-details{width:100%;border-collapse:collapse}
+.humidity-line-details{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse}
 .humidity-line-details th,.humidity-line-details td{border:1px solid #c5d6df;padding:6px;text-align:center}
 .humidity-line-details thead{background:#e1f2fc}
-.humidity-line-details tbody th{text-align:left}
+.humidity-line-details tbody th{text-align:left;color:#006ca8;font-size:clamp(.9rem,2.1vw,1.2rem);font-weight:700}
 
 .humidity-line-details .humidity-line-note td{background:#fce5d6}
+
+#humidity-station-details{padding:clamp(10px,3vw,28px)}
+#humidity-station-details .humidity-line-details th,
+#humidity-station-details .humidity-line-details td{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:500px){
+  #humidity-station-details .humidity-line-details th,
+  #humidity-station-details .humidity-line-details td{padding:5px 2px}
+}
