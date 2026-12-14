@@ -206,8 +206,8 @@ service cloud.firestore {
   match /EquipmentInventory/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
    allow create, update: if superAdmin()
-    && id in ['station-500','station-230','station-115','capacitor-230','capacitor-115','capacitor-22',
-      'line-500','line-230','line-115','line-22','delivery-230','delivery-115','delivery-22',
+    && id in ['station-500','station-230','station-115','station-22','capacitor-500','capacitor-230','capacitor-115','capacitor-22',
+      'line-500','line-230','line-115','line-22','delivery-500','delivery-230','delivery-115','delivery-22',
       'transformer-500-230','transformer-230-115','transformer-115-22']
     && request.resource.data.keys().hasOnly(['count','updatedBy','updatedAt'])
     && request.resource.data.count is int

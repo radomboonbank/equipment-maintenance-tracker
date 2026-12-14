@@ -1,13 +1,12 @@
 import {recordSaveStampHtml} from './utils.js?v=20261201-blue-stamp';
 import {recordHistoryHtml,historyNote} from './record-history.js?v=20261115-no-work-status';
 import {editIconHtml,editIconStyles} from './edit-icons.js?v=20261115-dashboard-actions';
-import {inventoryRows,inventoryVoltages,transformerRow,transformerVoltages,inventoryCellId} from './equipment-inventory.js?v=20261214-inventory';
+import {inventoryRows,inventoryVoltages,transformerRow,transformerVoltages,inventoryCellId} from './equipment-inventory.js?v=20261214-inventory-zero';
 export function inventoryTableHtml({counts={},editable=false,loadError=false}={}){
  const rowHtml=([row,label,defaults],voltages)=>{
-  const values=defaults.map((value,index)=>value===null?null:counts[inventoryCellId(row,voltages[index])]??value);
-  const max=Math.max(...values.filter(value=>value!==null));
+  const values=defaults.map((value,index)=>counts[inventoryCellId(row,voltages[index])]??value);
+  const max=Math.max(...values);
   const cells=values.map((value,index)=>{
-   if(value===null)return '<td>–</td>';
    const voltage=voltages[index];
    const content=editable
     ?`<button type="button" class="inventory-count-edit" data-inventory-cell="${inventoryCellId(row,voltage)}" aria-label="แก้ไขจำนวน ${label} ${voltage} kV ปัจจุบัน ${value}">${value}</button>`

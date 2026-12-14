@@ -1,17 +1,16 @@
 export const inventoryVoltages=['500','230','115','22'];
 export const transformerVoltages=['500/230','230/115','115/22'];
 export const inventoryRows=[
- ['station','สถานีไฟฟ้า',[16,20,28,null]],
- ['capacitor','คาปาซิเตอร์แบงค์',[null,12,18,16]],
+ ['station','สถานีไฟฟ้า',[16,20,28,0]],
+ ['capacitor','คาปาซิเตอร์แบงค์',[0,12,18,16]],
  ['line','สายส่งไฟฟ้า',[16,20,28,28]],
- ['delivery','จุดจ่ายไฟ',[null,20,28,28]],
+ ['delivery','จุดจ่ายไฟ',[0,20,28,28]],
 ];
 export const transformerRow=['transformer','หม้อแปลงไฟฟ้า',[16,20,28]];
 const cells=new Map();
 for(const [row,label,counts] of [...inventoryRows,transformerRow]){
  const voltages=row==='transformer'?transformerVoltages:inventoryVoltages;
  counts.forEach((count,index)=>{
-  if(count===null)return;
   const voltage=voltages[index];
   const id=inventoryCellId(row,voltage);
   cells.set(id,{id,label,voltage,count});
