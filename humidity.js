@@ -97,6 +97,14 @@ for (const province of dialog.querySelectorAll('.humidity-province')) {
   button.setAttribute('aria-haspopup', 'dialog');
   button.innerHTML = '<img src="assets/humidity-line.png" alt="" width="20" height="20">';
   province.append(' ', button);
+  const row = province.closest('tr');
+  if (row.dataset.station === '44') {
+    const details = document.querySelector('#humidity-nakhon-luang');
+    row.classList.add('humidity-line-row');
+    // The button also lets keyboard users open the table.
+    row.addEventListener('click', () => details.showModal());
+    continue;
+  }
   button.addEventListener('click', () => {
     const detail = { province: area.replace(/^จ\.\s*/u, ''), state: 'loading', names: [] };
     document.dispatchEvent(new CustomEvent('humidity-watch-lines', { detail }));
