@@ -744,3 +744,9 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 
 #humidity-dialog .humidity-table td:not(.humidity-current){color:#000;background:transparent}
 #humidity-dialog .humidity-table th{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+
+#humidity-dialog .humidity-table th:first-child{width:34%}
+#humidity-dialog .humidity-table #humidity-current{
+  width:clamp(86px,16vw,128px);
+  white-space:nowrap;
+}
