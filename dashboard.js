@@ -1,10 +1,22 @@
 import {recordSaveStampHtml} from './utils.js?v=20261201-blue-stamp';
 import {recordHistoryHtml,historyNote} from './record-history.js?v=20261115-no-work-status';
 import {editIconHtml,editIconStyles} from './edit-icons.js?v=20261115-dashboard-actions';
-export function inventoryTableHtml(){
- const rows=[['สถานีไฟฟ้า',[16,20,28,'–']],['คาปาซิเตอร์แบงค์',['–',12,18,16]],['สายส่งไฟฟ้า',[16,20,28,28]],['จุดจ่ายไฟ',['–',20,28,28]]];
- const cells=values=>{const max=Math.max(...values.filter(v=>typeof v==="number"));return values.map(v=>`<td${typeof v==="number"&&v===max?' class="inventory-max"':""}>${v}</td>`).join("");};
- return `<div class="inventory-table-wrap"><table class="inventory-voltage-table"><thead><tr><th scope="col">อุปกรณ์</th>${['500','230','115','22'].map(v=>`<th scope="col">${v}</th>`).join('')}</tr></thead><tbody>${rows.map(([label,values])=>`<tr><th scope="row">${label}</th>${cells(values)}</tr>`).join('')}</tbody><tbody class="inventory-transformers"><tr><td></td><th scope="col">500/230</th><th scope="col">230/115</th><th scope="col">115/22</th><td rowspan="2">–</td></tr><tr><th scope="row">หม้อแปลงไฟฟ้า</th>${cells([16,20,28])}</tr></tbody></table></div><div class="inventory-peaks"><section><svg class="peak-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 4 3 5-7M16 6h4v4"/></svg><h4>สูงสุดปี 2569</h4><strong>9,392.8 <small>MW</small></strong><p>28 เมษายน 2569 · 22:35 น.</p></section><section><svg class="peak-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H5v2a4 4 0 0 0 4 4M16 5h3v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6v3"/></svg><h4>สถิติสูงสุดตลอดกาล</h4><strong>9,800.2 <small>MW</small></strong><p>2 พฤษภาคม 2567 · 22:47 น.</p></section></div>`;
+import {inventoryRows,inventoryVoltages,transformerRow,transformerVoltages,inventoryCellId} from './equipment-inventory.js?v=20261214-inventory';
+export function inventoryTableHtml({counts={},editable=false,loadError=false}={}){
+ const rowHtml=([row,label,defaults],voltages)=>{
+  const values=defaults.map((value,index)=>value===null?null:counts[inventoryCellId(row,voltages[index])]??value);
+  const max=Math.max(...values.filter(value=>value!==null));
+  const cells=values.map((value,index)=>{
+   if(value===null)return '<td>–</td>';
+   const voltage=voltages[index];
+   const content=editable
+    ?`<button type="button" class="inventory-count-edit" data-inventory-cell="${inventoryCellId(row,voltage)}" aria-label="แก้ไขจำนวน ${label} ${voltage} kV ปัจจุบัน ${value}">${value}</button>`
+    :value;
+   return `<td${value===max?' class="inventory-max"':''}>${content}</td>`;
+  }).join('');
+  return `<tr><th scope="row">${label}</th>${cells}</tr>`;
+ };
+ return `<div class="inventory-table-wrap"><table class="inventory-voltage-table"><thead><tr><th scope="col">อุปกรณ์</th>${inventoryVoltages.map(v=>`<th scope="col">${v}</th>`).join('')}</tr></thead><tbody>${inventoryRows.map(row=>rowHtml(row,inventoryVoltages)).join('')}</tbody><tbody class="inventory-transformers"><tr><td></td>${transformerVoltages.map(value=>`<th scope="col">${value}</th>`).join('')}<td rowspan="2">–</td></tr>${rowHtml(transformerRow,transformerVoltages)}</tbody></table></div>${loadError?'<p>โหลดจำนวนอุปกรณ์ล่าสุดไม่สำเร็จ</p>':''}<div class="inventory-peaks"><section><svg class="peak-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 4 3 5-7M16 6h4v4"/></svg><h4>สูงสุดปี 2569</h4><strong>9,392.8 <small>MW</small></strong><p>28 เมษายน 2569 · 22:35 น.</p></section><section><svg class="peak-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H5v2a4 4 0 0 0 4 4M16 5h3v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6v3"/></svg><h4>สถิติสูงสุดตลอดกาล</h4><strong>9,800.2 <small>MW</small></strong><p>2 พฤษภาคม 2567 · 22:47 น.</p></section></div>`;
 }
 export const systemStatuses={normal:'ปกติ',monitoring:'เฝ้าระวัง',degraded:'มีข้อจำกัด',critical:'วิกฤต'};
 export function bangkokDay(now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(now)}
@@ -185,7 +197,7 @@ function nearTextLimitHtml(records,projects,alarmDocuments){
 
 import {specialWatchCategories} from './special-watch.js?v=20261213-watch-necessity-filter';
 
-export function dashboardHtml(records,assessment=null,now=new Date(),projects=[],projectState='ready',alarmDocuments=[],alarmState='ready',repairHistory=[],repairHistoryState='ready',specialWatchRows=[],specialWatchState='ready'){
+export function dashboardHtml(records,assessment=null,now=new Date(),projects=[],projectState='ready',alarmDocuments=[],alarmState='ready',repairHistory=[],repairHistoryState='ready',specialWatchRows=[],specialWatchState='ready',inventory){
  const {open,faults,construction,count}=sixPanelSummary(records);
  const alarmSummary=sixPanelSummary([...records,...storedAlarmRecords(alarmDocuments)]),alarms=alarmSummary.alarms;
  const bars=(items,clickable=false)=>{const max=Math.max(1,...items.map(x=>x[1]));return [...items].sort((a,b)=>(clickable===5||clickable===8)?0:clickable===4&&['รุนแรงมาก','รุนแรง','ปานกลาง','เล็กน้อย','ยังไม่ประเมิน'].includes(a[0])?['รุนแรงมาก','รุนแรง','ปานกลาง','เล็กน้อย','ยังไม่ประเมิน'].indexOf(a[0])-['รุนแรงมาก','รุนแรง','ปานกลาง','เล็กน้อย','ยังไม่ประเมิน'].indexOf(b[0]):b[1]-a[1]).map(([label,n,color])=>`<div class="grid-summary-row"><span>${esc(label)}</span>${clickable?`<button type="button" class="fault-drilldown" ${clickable===7?'data-repair-history':clickable===8?'data-special-watch':''} data-fault-type="${esc(label)}" data-summary-kind="${clickable===5?'constraint':clickable===3?'construction':clickable===4?'assessment':clickable===2?'alarm':'fault'}" aria-label="ดูรายการ ${esc(label)} ${n} รายการ"><span class="grid-summary-track"><i style="width:${n/max*100}%;background:${color}"></i></span><b>${n??'—'}</b></button>`:`<div class="grid-summary-track"><i style="width:${n/max*100}%;background:${color}"></i></div><b>${n}</b>`}</div>`).join('')};
@@ -206,7 +218,7 @@ export function dashboardHtml(records,assessment=null,now=new Date(),projects=[]
  '<div class="grid-summary-stack">'+
  panel(5,'ข้อจำกัด อปก.',constraintTypes.map((type,i)=>[type,constraintRecordsForType(records,type).length,['#f4a640','#57a7f5','#7d69c5'][i]]),'จัดกลุ่มตามเหตุการณ์หลักที่บันทึกไว้')+
  `<article class="grid-summary-panel"><header><span class="grid-summary-number">7</span><h3><button type="button" data-repair-history class="summary-title-link" style="font:inherit;color:inherit;background:transparent;border:0;padding:0;cursor:pointer;text-align:inherit;text-decoration:underline;text-underline-offset:4px">ประวัติ อุปกรณ์ที่แก้ไขแล้ว</button></h3></header>${repairHistoryState==='ready'?bars([['แก้ไขแล้ว / อยู่ในประวัติ',repairHistory.filter(r=>r.state==='archived').length,'#38c99a'],['นำกลับรายการปัจจุบัน',repairHistory.filter(r=>r.state==='restored').length,'#57a7f5']],7):''}<p ${repairHistoryState==='ready'?'hidden':''}>${repairHistoryState==='error'?'โหลดประวัติไม่สำเร็จ กรุณาตรวจการเชื่อมต่อ':repairHistoryState==='loading'?'กำลังโหลดประวัติ…':''}</p></article>`+'</div>'+
- `<div class="grid-summary-stack grid-summary-inventory-stack"><article class="grid-summary-panel"><header><span class="grid-summary-number">6</span><h3>ข้อมูลอุปกรณ์ใน อปก.</h3></header>${inventoryTableHtml()}</article>`+
+ `<div class="grid-summary-stack grid-summary-inventory-stack"><article class="grid-summary-panel"><header><span class="grid-summary-number">6</span><h3>ข้อมูลอุปกรณ์ใน อปก.</h3></header>${inventoryTableHtml(inventory)}</article>`+
  panel(8,'อุปกรณ์เฝ้าระวังพิเศษ',specialWatchCategories.map((label,index)=>[label,specialWatchState==='ready'?specialWatchRows.filter(row=>row.category===label).length:null,colors[index]]),{loading:'กำลังโหลดรายการ…',error:'โหลดรายการอุปกรณ์เฝ้าระวังไม่สำเร็จ'}[specialWatchState])+
  '</div>'+nearTextLimitHtml(records,projects,alarmDocuments)+'</div>';
 }

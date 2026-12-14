@@ -203,6 +203,18 @@ service cloud.firestore {
        && h.state == 'restored' && before.revision == h.sourceRevision + 1
        && h.restoredBy == request.auth.uid && h.restoredAt == request.time));
   }
+  match /EquipmentInventory/{id} {
+   allow read: if account() && role() in ['admin','editor','viewer'];
+   allow create, update: if superAdmin()
+    && id in ['station-500','station-230','station-115','capacitor-230','capacitor-115','capacitor-22',
+      'line-500','line-230','line-115','line-22','delivery-230','delivery-115','delivery-22',
+      'transformer-500-230','transformer-230-115','transformer-115-22']
+    && request.resource.data.keys().hasOnly(['count','updatedBy','updatedAt'])
+    && request.resource.data.count is int
+    && request.resource.data.count >= 0 && request.resource.data.count <= 9007199254740991
+    && request.resource.data.updatedBy == request.auth.uid
+    && request.resource.data.updatedAt == request.time;
+  }
   match /SpecialWatchEquipment/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
    allow create: if id != '_schema' && editor() && specialWatchEquipmentValid()

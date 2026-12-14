@@ -22,7 +22,8 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261213-member-login';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261214-inventory';
+import {canEditInventory,createInventoryStore,openInventoryEditor} from './equipment-inventory.js?v=20261214-inventory';
 import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-necessity-filter';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
 import {rotateLogins,loginEntries,loginTime,publicLoginTime,nextLoginStat,rotatePublicLogins} from './login-history.js?v=20261115-logins20';
@@ -35,6 +36,7 @@ const fields={code:'รหัสอุปกรณ์ชำรุด',date:'ว�
 const retiredRecordFields=new Set(['owner','reporter','receiver','due','priority']);
 let repairHistoryData=[],repairHistoryState='loading',unsubscribeRepairs=null;
 let specialWatchRows=[],specialWatchState='loading',unsubscribeSpecialWatch=null,specialWatchStore=null;
+let inventoryCounts=null,inventoryLoadError=false,unsubscribeInventory=null,inventoryStore=null;
 const repairSession=()=>({user,role,duty:memberDuty,username,displayName});
 let data=[],notes=[],page=1,editing=null,creationCode=null,cloud=null,unsubscribe=null,user=null,cloudReady=false,busy=false;
 
@@ -269,7 +271,9 @@ function filtered(){
 }
 function render(){
  $('#one-page').hidden=!canExportOnePage(role,memberDuty);
- $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState,repairHistoryData,repairHistoryState,specialWatchRows,specialWatchState):'<p>กำลังโหลดข้อมูล Dashboard…</p>';
+ $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState,repairHistoryData,repairHistoryState,specialWatchRows,specialWatchState,{
+  counts:inventoryCounts??{},editable:inventoryCounts!==null&&canEditInventory(repairSession()),loadError:inventoryLoadError
+ }):'<p>กำลังโหลดข้อมูล Dashboard…</p>';
  $('#export-pdf').disabled=!cloudReady||!data.length;
  for(const id of ['#add','#add-abnormal']){$(id).hidden=false;$(id).disabled=!canEdit();}
  if($('#add-construction'))$('#add-construction').disabled=!user;
@@ -612,6 +616,8 @@ $('#delete').onclick=async()=>{
 };
 function resetSession(){
  generation++;
+ unsubscribeInventory?.();unsubscribeInventory=null;
+ inventoryCounts=null;inventoryLoadError=false;inventoryStore=null;
  unsubscribeSpecialWatch?.();unsubscribeSpecialWatch=null;
  specialWatchRows=[];specialWatchState='loading';specialWatchStore=null;
  unsubscribeRepairs?.();unsubscribeRepairs=null;
@@ -643,6 +649,14 @@ function showWorkspace(){
  const gen=generation;
 
  void importLinkedReport(gen);
+ inventoryStore=createInventoryStore(cloud,repairSession);
+ unsubscribeInventory=inventoryStore.listen(counts=>{
+  if(gen!==generation)return;
+  inventoryCounts=counts;inventoryLoadError=false;render();
+ },()=>{
+  if(gen!==generation)return;
+  inventoryCounts=null;inventoryLoadError=true;render();
+ });
  specialWatchStore=createSpecialWatchStore(cloud,repairSession);
  unsubscribeSpecialWatch=specialWatchStore.listen(rows=>{
   if(gen!==generation)return;
@@ -716,6 +730,18 @@ $('#export-pdf').onclick=()=>{
 
 
 $('#dashboard').addEventListener('click',e=>{
+ const cell=e.target.closest('[data-inventory-cell]');
+ if(cell){
+  if(inventoryStore&&inventoryCounts!==null&&canEditInventory(repairSession())){
+   const store=inventoryStore,gen=generation;
+   openInventoryEditor(document,cell.dataset.inventoryCell,inventoryCounts,async(id,expected,count)=>{
+    if(gen!==generation)throw Error('บัญชีเปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');
+    await store.save(id,expected,count);
+    if(gen===generation)toast('บันทึกจำนวนอุปกรณ์แล้ว');
+   });
+  }
+  return;
+ }
  const special=e.target.closest('[data-special-watch]');
  if(special){
   const store=specialWatchStore;
