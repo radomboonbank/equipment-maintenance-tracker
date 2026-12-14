@@ -20,20 +20,31 @@ async function loadStation(station, days, endDate, signal) {
     const payload = await response.json();
     if (payload.result !== 'OK') throw new Error('ThaiWater data unavailable');
     if (signal.aborted) return;
+    const values = days.map(day => {
+      const value = payload.data.graph_data.find(row => row.datetime === day + ' 05:00')?.value;
+      return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+    });
+    const previous = values[1] === null ? null : Number(values[1].toFixed(2));
     cells.forEach((cell, index) => {
-      const value = payload.data.graph_data.find(row => row.datetime === days[index] + ' 05:00')?.value;
-      if (!Number.isFinite(value) || value < 0 || value > 100) {
+      const value = values[index];
+      if (value === null) {
         cell.textContent = 'ไม่มีข้อมูล';
         return;
       }
       if (index > 0) {
-        cell.textContent = value.toFixed(2) + '%';
+        cell.textContent = value.toFixed(2) + ' %';
         return;
       }
       const badge = document.createElement('span');
       badge.className = 'humidity-value';
       badge.dataset.level = humidityUpperBounds.findIndex(limit => value < limit) + 1;
-      badge.textContent = value.toFixed(2) + '%';
+      badge.textContent = value.toFixed(2) + ' %';
+      const latest = Number(value.toFixed(2));
+      if (previous !== null && latest !== previous) {
+        const increased = latest > previous;
+        badge.textContent += increased ? ' ↑' : ' ↓';
+        badge.title = increased ? 'สูงกว่าวันก่อนหน้า' : 'ต่ำกว่าวันก่อนหน้า';
+      }
       cell.replaceChildren(badge);
     });
   } catch {

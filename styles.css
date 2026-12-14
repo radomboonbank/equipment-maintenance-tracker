@@ -758,7 +758,7 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #humidity-dialog .humidity-table th[data-humidity-date],
 #humidity-dialog .humidity-table td{text-align:center;vertical-align:middle;white-space:nowrap}
 @media(max-width:480px){
-  #humidity-dialog .humidity-table{--station-width:20%;--latest-width:64px;font-size:.7rem}
+  #humidity-dialog .humidity-table{--station-width:16%;--latest-width:66px;font-size:.7rem}
   #humidity-dialog .humidity-table th,
   #humidity-dialog .humidity-table td{padding-inline:2px}
 }
