@@ -743,4 +743,4 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .humidity-value[data-level="7"]{background:#ee5c4f;color:#fff}
 
 #humidity-dialog .humidity-table td:not(.humidity-current){color:#000;background:transparent}
-#humidity-dialog .humidity-table th{white-space:normal}
+#humidity-dialog .humidity-table th{white-space:normal;overflow-wrap:anywhere;line-height:1.25}

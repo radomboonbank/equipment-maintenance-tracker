@@ -1,7 +1,7 @@
 const dialog = document.querySelector('#humidity-dialog');
 const thaiZone = { timeZone: 'Asia/Bangkok' };
 const isoDate = new Intl.DateTimeFormat('sv-SE', thaiZone);
-const thaiDate = new Intl.DateTimeFormat('th-TH', { ...thaiZone, dateStyle: 'medium' });
+const thaiDate = new Intl.DateTimeFormat('th-TH', { ...thaiZone, day: 'numeric', month: 'short', year: 'numeric' });
 // ThaiWater humidity levels, from lowest to highest.
 const humidityUpperBounds = [5, 10, 40, 70, 85, 100, Infinity];
 const shortThaiDate = new Intl.DateTimeFormat('th-TH', { ...thaiZone, day: 'numeric', month: 'short' });
@@ -51,9 +51,8 @@ document.querySelector('#humidity-open').addEventListener('click', () => {
   const endDate = isoDate.format(new Date(reportDate.getTime() + dayMs));
   dialog.querySelector('#humidity-date').textContent = '05.00 น. (เวลาไทย)';
   dialog.querySelectorAll('[data-humidity-date]').forEach((heading, index) => {
-    heading.textContent = index === 0
-      ? thaiDate.format(dates[index])
-      : shortThaiDate.format(dates[index]).replaceAll('.', '');
+    const formatter = index === 0 ? thaiDate : shortThaiDate;
+    heading.textContent = formatter.format(dates[index]).replaceAll('.', '');
   });
   dialog.showModal();
   currentRequest?.abort();
