@@ -87,10 +87,10 @@ SOFTWARE.
 <div id="toast" role="status" aria-live="polite"></div><script src="firebase-config.js?v=20261019-save1"></script><script type="module" src="app.js?v=20261215-humidity-details-no-search"></script><script src="time-pickers.js?v=20261130-audit"></script><script src="date-pickers.js?v=20261130-audit"></script><script src="work-drafts.js?v=20261130-audit"></script><script src="abnormal-drafts.js?v=20261130-audit"></script><script src="followup-now.js?v=20261206-close-autofill"></script>
 <dialog id="humidity-dialog" aria-labelledby="humidity-title">
   <form method="dialog"><h2 id="humidity-title">ความชื้นสัมพัทธ์</h2><p class="humidity-legend">ต่ำกว่า 75 % = ปกติ · 75 % – 80 % = ความเสี่ยง · มากกว่า 90 % = วิกฤต</p><button type="submit">ปิด ×</button></form>
-  <p id="humidity-date"></p>
+  <p id="humidity-date">ค่าวัดเมื่อ เวลา 05.00 น.</p>
   <div class="humidity-table-scroll">
   <table class="humidity-table" aria-label="ความชื้นสัมพัทธ์รายสถานี">
-    <thead><tr><th scope="col">สถานี</th><th scope="col" id="humidity-current" data-humidity-date></th><th scope="col" data-humidity-date></th><th scope="col" data-humidity-date></th><th scope="col" data-humidity-date></th></tr></thead>
+    <thead><tr><th scope="col">ชื่อ สถานีจุดวัด (อำเภอ)</th><th scope="col" id="humidity-current" data-humidity-date></th><th scope="col" data-humidity-date></th><th scope="col" data-humidity-date></th><th scope="col" data-humidity-date></th></tr></thead>
     <tbody aria-live="polite">
       <tr data-station="44"><th scope="row">อ.นครหลวง <span class="humidity-province">จ.พระนครศรีอยุธยา</span></th><td class="humidity-current"></td><td></td><td></td><td></td></tr>
       <tr data-station="58"><th scope="row">อ.เมือง <span class="humidity-province">จ.อ่างทอง</span></th><td class="humidity-current"></td><td></td><td></td><td></td></tr>
@@ -120,7 +120,7 @@ SOFTWARE.
     </table>
   </div>
 </dialog>
-<script type="module" src="humidity.js?v=20261215-humidity-area-two-lines"></script>
+<script type="module" src="humidity.js?v=20261215-humidity-labels"></script>
 </body></html>
 
 

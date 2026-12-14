@@ -70,7 +70,6 @@ document.querySelector('#humidity-open').addEventListener('click', () => {
   const dates = [0, 1, 2, 3].map(offset => new Date(reportDate.getTime() - offset * dayMs));
   const days = dates.map(date => isoDate.format(date));
   const endDate = isoDate.format(new Date(reportDate.getTime() + dayMs));
-  dialog.querySelector('#humidity-date').textContent = '05.00 น. (เวลาไทย)';
   dialog.querySelectorAll('[data-humidity-date]').forEach((heading, index) => {
     const formatter = index === 0 ? thaiDate : shortThaiDate;
     heading.textContent = formatter.format(dates[index]).replaceAll('.', '');
