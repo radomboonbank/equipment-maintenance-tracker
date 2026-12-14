@@ -702,11 +702,14 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 @media(max-width:420px){#editor .capacitor-severity-options{gap:6px}#editor .capacitor-severity-options label{padding:10px 4px;gap:4px;font-size:13px}}
 #humidity-open{display:grid;place-items:center;align-self:center;padding:0;width:48px;height:48px;background:transparent;border:0;cursor:pointer}
 #humidity-open:hover,#humidity-open:focus-visible{background:#dff2ff;border-radius:12px}
-#humidity-dialog{width:min(540px,94vw)}
-#humidity-dialog form,.humidity-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-#humidity-title{margin:0;font-size:1.35rem}
-#humidity-date{margin:6px 0 18px;color:#506979}
-.humidity-row{padding:16px 0;border-top:1px solid #dce8ee}
-.humidity-row strong,#humidity-dialog a{color:#08777c}
-.humidity-row strong[data-ready]{font-size:1.45rem}
-#humidity-dialog a{display:inline-block;margin-top:12px}
+#humidity-dialog{box-sizing:border-box;width:min(690px,calc(100vw - 24px));padding:clamp(12px,2vw,22px)}
+#humidity-dialog form{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#humidity-dialog form button{padding:6px 12px}
+#humidity-title{margin:0;font-size:1.25rem}
+#humidity-date{margin:4px 0 8px;color:#506979;font-size:.82rem}
+.humidity-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:clamp(.75rem,1.7vw,.95rem)}
+.humidity-table th,.humidity-table td{padding:clamp(3px,1vh,8px) 4px;border-bottom:1px solid #dce8ee;text-align:center;overflow-wrap:anywhere}
+.humidity-table th:first-child{width:50%;text-align:left}
+.humidity-table tbody th{font-weight:500}
+.humidity-current,#humidity-current,#humidity-dialog a{color:#08777c;font-weight:700}
+#humidity-dialog a{display:inline-block;margin-top:8px;font-size:.85rem}
