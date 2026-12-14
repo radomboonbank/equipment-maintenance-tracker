@@ -31,15 +31,19 @@ async function loadStation(output, day, tomorrow, signal) {
 }
 
 document.querySelector('#humidity-open').addEventListener('click', () => {
-  const now = new Date();
-  const day = isoDate.format(now);
-  const tomorrow = isoDate.format(new Date(now.getTime() + 86400000));
-  dialog.querySelector('#humidity-date').textContent = thaiDate.format(now) + ' · 05.00 น. (เวลาไทย)';
+  // Each Thai reporting day starts at 05:00 local time.
+  const reportDate = new Date(Date.now() - 5 * 60 * 60 * 1000);
+  const day = isoDate.format(reportDate);
+  const tomorrow = isoDate.format(new Date(reportDate.getTime() + 86400000));
+  dialog.querySelector('#humidity-date').textContent = thaiDate.format(reportDate) + ' · 05.00 น. (เวลาไทย)';
   dialog.showModal();
+  currentRequest?.abort();
   currentRequest = new AbortController();
   const signal = AbortSignal.any([currentRequest.signal, AbortSignal.timeout(20000)]);
   for (const output of dialog.querySelectorAll('[data-station]')) {
     loadStation(output, day, tomorrow, signal);
   }
 });
-dialog.addEventListener('close', () => currentRequest?.abort());
+dialog.addEventListener('close', () => {
+  if (!dialog.open) currentRequest?.abort();
+});
