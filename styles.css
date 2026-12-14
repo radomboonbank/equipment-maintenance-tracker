@@ -750,3 +750,10 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
   width:clamp(86px,16vw,128px);
   white-space:nowrap;
 }
+
+#humidity-dialog .humidity-table th[data-humidity-date],
+#humidity-dialog .humidity-table td{text-align:center;vertical-align:middle}
+#humidity-dialog .humidity-table th[data-humidity-date]{white-space:nowrap}
+@media(max-width:420px){
+  #humidity-dialog .humidity-table th:first-child{width:28%}
+}
