@@ -42,7 +42,10 @@ async function loadStation(station, days, endDate, signal) {
       const latest = Number(value.toFixed(2));
       if (previous !== null && latest !== previous) {
         const increased = latest > previous;
-        badge.textContent += increased ? ' ↑' : ' ↓';
+        const arrow = document.createElement('span');
+        arrow.className = increased ? 'humidity-rise' : 'humidity-fall';
+        arrow.textContent = increased ? '↑' : '↓';
+        badge.append(' ', arrow);
         badge.title = increased ? 'สูงกว่าวันก่อนหน้า' : 'ต่ำกว่าวันก่อนหน้า';
       }
       cell.replaceChildren(badge);

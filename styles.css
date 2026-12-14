@@ -772,3 +772,10 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
   #humidity-dialog .humidity-table{--station-width:48%}
   #humidity-dialog .humidity-table tbody th{white-space:nowrap}
 }
+
+.humidity-value .humidity-rise,.humidity-value .humidity-fall{
+  background:#fff;
+  border-radius:2px;
+}
+.humidity-value .humidity-rise{color:#137638}
+.humidity-value .humidity-fall{color:#b71925}
