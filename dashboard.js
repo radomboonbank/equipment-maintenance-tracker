@@ -1,8 +1,16 @@
 import {recordSaveStampHtml} from './utils.js?v=20261201-blue-stamp';
 import {recordHistoryHtml,historyNote} from './record-history.js?v=20261115-no-work-status';
 import {editIconHtml,editIconStyles} from './edit-icons.js?v=20261115-dashboard-actions';
-import {inventoryRows,inventoryVoltages,transformerRow,transformerVoltages,inventoryCellId} from './equipment-inventory.js?v=20261214-inventory-fit';
-export function inventoryTableHtml({counts={},editable=false,loadError=false}={}){
+import {inventoryRows,inventoryVoltages,transformerRow,transformerVoltages,inventoryCellId,inventoryPeaks} from './equipment-inventory.js?v=20261214-edit-peaks';
+export function inventoryTableHtml({counts={},peaks={},editable=false,loadError=false}={}){
+ const peakHtml=id=>{
+  const {label}=inventoryPeaks[id];
+  const {mw,date,time}=peaks[id]??inventoryPeaks[id];
+  const amount=`${mw.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})} <small>MW</small>`;
+  const reading=editable?`<button class="inventory-count-edit" type="button" data-inventory-peak="${id}" aria-label="แก้ไข${label}">${amount}</button>`:amount;
+  const day=new Intl.DateTimeFormat('th-TH',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}).format(new Date(date));
+  return `<h4>${label}</h4><strong>${reading}</strong><p>${day} · ${time.replace(':','.')} น.</p>`;
+ };
  const rowHtml=([row,label,defaults],voltages)=>{
   const values=defaults.map((value,index)=>counts[inventoryCellId(row,voltages[index])]??value);
   const max=Math.max(...values);
@@ -15,7 +23,7 @@ export function inventoryTableHtml({counts={},editable=false,loadError=false}={}
   }).join('');
   return `<tr><th scope="row">${label}</th>${cells}</tr>`;
  };
- return `<div class="inventory-table-wrap"><table class="inventory-voltage-table"><thead><tr><th scope="col">อุปกรณ์</th>${inventoryVoltages.map(v=>`<th scope="col">${v}</th>`).join('')}</tr></thead><tbody>${inventoryRows.map(row=>rowHtml(row,inventoryVoltages)).join('')}</tbody><tbody class="inventory-transformers"><tr><td></td>${transformerVoltages.map(value=>`<th scope="col">${value}</th>`).join('')}<td rowspan="2"></td></tr>${rowHtml(transformerRow,transformerVoltages)}</tbody></table></div>${loadError?'<p>โหลดจำนวนอุปกรณ์ล่าสุดไม่สำเร็จ</p>':''}<div class="inventory-peaks"><section><svg class="peak-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 4 3 5-7M16 6h4v4"/></svg><h4>สูงสุดปี 2569</h4><strong>9,551.9 <small>MW</small></strong><p>10 ธันวาคม 2569 · 18.46 น.</p></section><section><svg class="peak-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H5v2a4 4 0 0 0 4 4M16 5h3v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6v3"/></svg><h4>สถิติสูงสุดตลอดกาล</h4><strong>9,800.2 <small>MW</small></strong><p>2 พฤษภาคม 2567 · 22:47 น.</p></section></div>`;
+ return `<div class="inventory-table-wrap"><table class="inventory-voltage-table"><thead><tr><th scope="col">อุปกรณ์</th>${inventoryVoltages.map(v=>`<th scope="col">${v}</th>`).join('')}</tr></thead><tbody>${inventoryRows.map(row=>rowHtml(row,inventoryVoltages)).join('')}</tbody><tbody class="inventory-transformers"><tr><td></td>${transformerVoltages.map(value=>`<th scope="col">${value}</th>`).join('')}<td rowspan="2"></td></tr>${rowHtml(transformerRow,transformerVoltages)}</tbody></table></div>${loadError?'<p>โหลดจำนวนอุปกรณ์ล่าสุดไม่สำเร็จ</p>':''}<div class="inventory-peaks"><section><svg class="peak-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 4 3 5-7M16 6h4v4"/></svg>${peakHtml('peak-2569')}</section><section><svg class="peak-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H5v2a4 4 0 0 0 4 4M16 5h3v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6v3"/></svg>${peakHtml('peak-all-time')}</section></div>`;
 }
 export const systemStatuses={normal:'ปกติ',monitoring:'เฝ้าระวัง',degraded:'มีข้อจำกัด',critical:'วิกฤต'};
 export function bangkokDay(now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(now)}

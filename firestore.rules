@@ -205,6 +205,13 @@ service cloud.firestore {
   }
   match /EquipmentInventory/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
+   allow create, update: if superAdmin() && id in ['peak-2569','peak-all-time']
+    && request.resource.data.keys().hasOnly(['mw','date','time','updatedBy','updatedAt'])
+    && request.resource.data.mw is number && request.resource.data.mw >= 0 && request.resource.data.mw <= 1000000
+    && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+    && request.resource.data.time is string && request.resource.data.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+    && request.resource.data.updatedBy == request.auth.uid
+    && request.resource.data.updatedAt == request.time;
    allow create, update: if superAdmin()
     && id in ['station-500','station-230','station-115','station-22','capacitor-500','capacitor-230','capacitor-115','capacitor-22',
       'line-500','line-230','line-115','line-22','delivery-500','delivery-230','delivery-115','delivery-22',

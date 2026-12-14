@@ -167,6 +167,8 @@ aside .nav:is(:hover,:focus-visible){outline:5px solid #dc2626;outline-offset:-5
 .inventory-voltage-table td.inventory-max{font-weight:800;color:#0284c7}
 .inventory-voltage-table .inventory-count-edit{max-width:100%;padding:2px 3px;white-space:normal;overflow-wrap:anywhere;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px}
 .inventory-voltage-table .inventory-count-edit:hover{background:#dceff6}
+.inventory-peaks .inventory-count-edit{border:0;background:transparent;padding:2px 4px;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:4px;white-space:normal}
+.inventory-peaks .inventory-count-edit:hover{background:#dceff6}
 .inventory-count-dialog{width:min(420px,94vw)}
 .inventory-count-dialog h2{margin-top:0}
 .inventory-count-dialog label{margin-top:14px}
