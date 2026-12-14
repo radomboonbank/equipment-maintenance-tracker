@@ -2,6 +2,8 @@ const dialog = document.querySelector('#humidity-dialog');
 const thaiZone = { timeZone: 'Asia/Bangkok' };
 const isoDate = new Intl.DateTimeFormat('sv-SE', thaiZone);
 const thaiDate = new Intl.DateTimeFormat('th-TH', { ...thaiZone, dateStyle: 'medium' });
+// ThaiWater humidity levels, from lowest to highest.
+const humidityUpperBounds = [5, 10, 40, 70, 85, 100, Infinity];
 let currentRequest;
 
 async function loadStation(station, days, endDate, signal) {
@@ -19,9 +21,15 @@ async function loadStation(station, days, endDate, signal) {
     if (signal.aborted) return;
     cells.forEach((cell, index) => {
       const value = payload.data.graph_data.find(row => row.datetime === days[index] + ' 05:00')?.value;
-      cell.textContent = Number.isFinite(value) && value >= 0 && value <= 100
-        ? value.toFixed(2) + '%'
-        : 'ไม่มีข้อมูล';
+      if (!Number.isFinite(value) || value < 0 || value > 100) {
+        cell.textContent = 'ไม่มีข้อมูล';
+        return;
+      }
+      const badge = document.createElement('span');
+      badge.className = 'humidity-value';
+      badge.dataset.level = humidityUpperBounds.findIndex(limit => value < limit) + 1;
+      badge.textContent = value.toFixed(2) + '%';
+      cell.replaceChildren(badge);
     });
   } catch {
     if (signal.aborted && signal.reason?.name !== 'TimeoutError') return;

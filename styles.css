@@ -714,3 +714,30 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .humidity-current,#humidity-current,#humidity-dialog a{color:#08777c;font-weight:700}
 .humidity-table .humidity-current,.humidity-table #humidity-current{background:#e1f2fc}
 #humidity-dialog a{display:inline-block;margin-top:8px;font-size:.85rem}
+
+@font-face{
+  font-family:'Noto Sans Thai Humidity';
+  src:url('assets/NotoSansThai.ttf') format('truetype');
+  font-weight:100 900;
+  font-display:swap;
+}
+#humidity-dialog .humidity-table{
+  font-family:'Noto Sans Thai Humidity','Noto Sans Thai',Tahoma,sans-serif;
+  font-size:clamp(.75rem,1.7vw,.95rem);
+}
+#humidity-dialog .humidity-table th,
+#humidity-dialog .humidity-table td{font-size:inherit}
+.humidity-value{
+  display:inline-block;
+  padding:2px clamp(2px,.7vw,8px);
+  border-radius:6px;
+  color:#000;
+  white-space:nowrap;
+}
+.humidity-value[data-level="1"]{background:#7bcdfa}
+.humidity-value[data-level="2"]{background:#a1f5cc}
+.humidity-value[data-level="3"]{background:#82df67}
+.humidity-value[data-level="4"]{background:#feff7f}
+.humidity-value[data-level="5"]{background:#f6c866}
+.humidity-value[data-level="6"]{background:#bb6f4a;color:#fff}
+.humidity-value[data-level="7"]{background:#ee5c4f;color:#fff}
