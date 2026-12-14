@@ -11,7 +11,7 @@
   input:not([type="checkbox"]):not([type="radio"]),select,textarea{min-width:0;max-width:100%}
   fieldset{max-width:100%}
   legend{max-width:100%;white-space:normal}
-  .table-wrap,.wrap,.inventory-table-wrap{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+  .table-wrap,.wrap{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
   .table-wrap>table,.wrap>table{min-width:760px}
   th,td{word-break:normal}
   td button,th button{white-space:nowrap;overflow-wrap:normal;word-break:normal}

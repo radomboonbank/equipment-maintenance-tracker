@@ -1,7 +1,7 @@
 export const inventoryVoltages=['500','230','115','22'];
 export const transformerVoltages=['500/230','230/115','115/22'];
 export const inventoryRows=[
- ['station','สถานีไฟฟ้า',[16,20,28,0]],
+ ['station','สถานีไฟฟ้า(แรงดัน)',[16,20,28,0]],
  ['capacitor','คาปาซิเตอร์แบงค์',[0,12,18,16]],
  ['line','สายส่งไฟฟ้า',[16,20,28,28]],
  ['delivery','จุดจ่ายไฟ',[0,20,28,28]],

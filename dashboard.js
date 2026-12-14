@@ -1,7 +1,7 @@
 import {recordSaveStampHtml} from './utils.js?v=20261201-blue-stamp';
 import {recordHistoryHtml,historyNote} from './record-history.js?v=20261115-no-work-status';
 import {editIconHtml,editIconStyles} from './edit-icons.js?v=20261115-dashboard-actions';
-import {inventoryRows,inventoryVoltages,transformerRow,transformerVoltages,inventoryCellId} from './equipment-inventory.js?v=20261214-inventory-zero';
+import {inventoryRows,inventoryVoltages,transformerRow,transformerVoltages,inventoryCellId} from './equipment-inventory.js?v=20261214-inventory-fit';
 export function inventoryTableHtml({counts={},editable=false,loadError=false}={}){
  const rowHtml=([row,label,defaults],voltages)=>{
   const values=defaults.map((value,index)=>counts[inventoryCellId(row,voltages[index])]??value);
