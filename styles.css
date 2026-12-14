@@ -775,13 +775,13 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 
 
 .humidity-table-scroll{overflow-x:auto}
-#humidity-dialog .humidity-table{min-width:560px;--latest-width:236px;--station-width:30%}
+#humidity-dialog .humidity-table{min-width:0;--latest-width:150px;--station-width:30%}
 @media(max-width:600px){
-  #humidity-dialog .humidity-table{--station-width:24%;--latest-width:180px}
+  #humidity-dialog .humidity-table{--station-width:24%;--latest-width:120px}
 }
 @media(min-width:601px){
   #humidity-dialog{width:min(880px,calc(100vw - 24px))}
-  #humidity-dialog .humidity-table{--station-width:40%;min-width:720px}
+  #humidity-dialog .humidity-table{--station-width:40%}
 }
 .humidity-value svg{
   width:1em;
@@ -798,3 +798,24 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .humidity-value .humidity-fall{color:#137638}
 
 .humidity-value .humidity-difference{background:#fff;border-radius:3px;padding-inline:2px}
+
+@media(max-width:480px){
+  #humidity-dialog .humidity-table,
+  #humidity-dialog .humidity-table thead,
+  #humidity-dialog .humidity-table tbody{display:block}
+  #humidity-dialog .humidity-table tr{
+    display:grid;
+    grid-template-columns:104px repeat(3,minmax(0,1fr));
+  }
+  #humidity-dialog .humidity-table th:first-child{
+    grid-column:1 / -1;
+    width:auto;
+    text-align:left;
+  }
+  #humidity-dialog .humidity-table th[data-humidity-date]:not(#humidity-current),
+  #humidity-dialog .humidity-table #humidity-current{width:auto}
+}
+
+@media(min-width:601px) and (max-width:730px){
+  #humidity-dialog .humidity-table tbody th{white-space:normal}
+}
