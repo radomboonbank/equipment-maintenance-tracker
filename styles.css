@@ -794,5 +794,7 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
   stroke-linejoin:round;
   filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
 }
-.humidity-value .humidity-rise{color:#137638}
-.humidity-value .humidity-fall{color:#b71925}
+.humidity-value .humidity-rise{color:#b71925}
+.humidity-value .humidity-fall{color:#137638}
+
+.humidity-value .humidity-difference{background:#fff;border-radius:3px;padding-inline:2px}

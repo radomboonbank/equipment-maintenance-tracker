@@ -50,8 +50,10 @@ async function loadStation(station, days, endDate, signal) {
         const path = document.createElementNS(arrow.namespaceURI, 'path');
         path.setAttribute('d', increased ? 'M8 13V3M3 8l5-5 5 5' : 'M8 3v10M3 8l5 5 5-5');
         arrow.append(path);
-        const difference = Math.abs(latest - previous).toFixed(2);
-        badge.append(' ', arrow, ' ' + difference + ' เปอร์เซ็นต์');
+        const difference = document.createElement('span');
+        difference.className = 'humidity-difference ' + arrow.getAttribute('class');
+        difference.textContent = Math.abs(latest - previous).toFixed(2);
+        badge.append(' ', arrow, ' ', difference);
       }
       cell.replaceChildren(badge);
     });
