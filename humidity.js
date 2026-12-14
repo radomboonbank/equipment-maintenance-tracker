@@ -51,7 +51,7 @@ async function loadStation(station, days, endDate, signal) {
         path.setAttribute('d', increased ? 'M8 13V3M3 8l5-5 5 5' : 'M8 3v10M3 8l5 5 5-5');
         arrow.append(path);
         const difference = Math.abs(latest - previous).toFixed(2);
-        badge.append(' ', arrow, ' ' + difference + ' จุดเปอร์เซ็นต์');
+        badge.append(' ', arrow, ' ' + difference + ' เปอร์เซ็นต์');
       }
       cell.replaceChildren(badge);
     });
