@@ -762,3 +762,7 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
   #humidity-dialog .humidity-table th,
   #humidity-dialog .humidity-table td{padding-inline:2px}
 }
+
+@media(max-width:600px){
+  #humidity-dialog .humidity-province{display:block}
+}
