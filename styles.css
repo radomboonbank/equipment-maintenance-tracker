@@ -712,4 +712,5 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .humidity-table th:first-child{width:37%;text-align:left}
 .humidity-table tbody th{font-weight:500}
 .humidity-current,#humidity-current,#humidity-dialog a{color:#08777c;font-weight:700}
+.humidity-table .humidity-current,.humidity-table #humidity-current{background:#e1f2fc}
 #humidity-dialog a{display:inline-block;margin-top:8px;font-size:.85rem}
