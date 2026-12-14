@@ -6,7 +6,7 @@ import {historyNote} from './record-history.js?v=20261115-no-work-status';
 import {eventClassificationHtml,setupEventClassification,serializeEventClassification,faultPrimaryChoices,backfillEventPrimary} from './event-classification.js?v=20261201-control-radio-busbar';
 import {recordEditorDocument,hasRecordEditorTab,focusRecordEditorTab,openRecordEditorTab} from './record-editor-tab.js?v=20261207-capacitor-options-layout';
 import {createWebBoard} from './webboard.js?v=20261130-audit';
-import './page-actions.js?v=20261215-humidity-search';
+import './page-actions.js?v=20261215-humidity-details-no-search';
 import {seedGroups} from './standby-seed.js';
 import {installStandbyBridge} from './standby-bridge.js?v=20261130-audit';
 import {installThaiDateTime} from './thai-datetime.js?v=20261130-audit';
