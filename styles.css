@@ -709,7 +709,7 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #humidity-date{margin:4px 0 8px;color:#506979;font-size:.82rem}
 .humidity-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:clamp(.75rem,1.7vw,.95rem)}
 .humidity-table th,.humidity-table td{padding:clamp(3px,1vh,8px) 4px;border-bottom:1px solid #dce8ee;text-align:center;overflow-wrap:anywhere}
-.humidity-table th:first-child{width:50%;text-align:left}
+.humidity-table th:first-child{width:37%;text-align:left}
 .humidity-table tbody th{font-weight:500}
 .humidity-current,#humidity-current,#humidity-dialog a{color:#08777c;font-weight:700}
 #humidity-dialog a{display:inline-block;margin-top:8px;font-size:.85rem}

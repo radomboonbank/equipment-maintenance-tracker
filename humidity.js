@@ -8,7 +8,7 @@ async function loadStation(station, days, endDate, signal) {
   const cells = Array.from(station.cells).slice(1);
   for (const cell of cells) cell.textContent = 'รอข้อมูล…';
   const query = new URLSearchParams({
-    station_id: station.dataset.station, start_date: days[1], end_date: endDate
+    station_id: station.dataset.station, start_date: days.at(-1), end_date: endDate
   });
   try {
     const response = await fetch('https://api-v3.thaiwater.net/api/v1/thaiwater30/public/humid_graph?' + query,
@@ -32,19 +32,20 @@ async function loadStation(station, days, endDate, signal) {
 document.querySelector('#humidity-open').addEventListener('click', () => {
   // Each Thai reporting day starts at 05:00 local time.
   const reportDate = new Date(Date.now() - 5 * 60 * 60 * 1000);
-  const day = isoDate.format(reportDate);
   const dayMs = 86400000;
-  const previous = new Date(reportDate.getTime() - dayMs);
+  const dates = [0, 1, 2, 3].map(offset => new Date(reportDate.getTime() - offset * dayMs));
+  const days = dates.map(date => isoDate.format(date));
   const endDate = isoDate.format(new Date(reportDate.getTime() + dayMs));
-  dialog.querySelector('#humidity-date').textContent = '05.00 น. (เวลาไทย) · (***) วันที่ใช้อ้างอิง';
-  dialog.querySelector('#humidity-current').textContent = thaiDate.format(reportDate) + ' (***)';
-  dialog.querySelector('#humidity-previous').textContent = thaiDate.format(previous);
+  dialog.querySelector('#humidity-date').textContent = '05.00 น. (เวลาไทย)';
+  dialog.querySelectorAll('[data-humidity-date]').forEach((heading, index) => {
+    heading.textContent = thaiDate.format(dates[index]);
+  });
   dialog.showModal();
   currentRequest?.abort();
   currentRequest = new AbortController();
   const signal = AbortSignal.any([currentRequest.signal, AbortSignal.timeout(20000)]);
   for (const output of dialog.querySelectorAll('[data-station]')) {
-    loadStation(output, [day, isoDate.format(previous)], endDate, signal);
+    loadStation(output, days, endDate, signal);
   }
 });
 dialog.addEventListener('close', () => {
