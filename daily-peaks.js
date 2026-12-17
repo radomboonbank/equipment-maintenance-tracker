@@ -25,6 +25,20 @@ export function comparisonSeries(sheets,month='',enabled=sheets.map(sheet=>sheet
   return {year:sheet.year,color:peakYearColors[sheet.year]||'#087f83',rows,segments};
  });
 }
+// Monotone cubic interpolation keeps every measured point and avoids overshoot.
+export function smoothPeakPath(points){
+ if(!points.length)return '';
+ const fmt=value=>value.toFixed(2),start='M'+fmt(points[0].x)+','+fmt(points[0].y);
+ if(points.length===1)return start;
+ const slopes=points.slice(1).map((point,i)=>(point.y-points[i].y)/(point.x-points[i].x));
+ const tangents=points.map((point,i)=>i===0?slopes[0]:i===points.length-1?slopes.at(-1):(slopes[i-1]*slopes[i]<=0?0:(slopes[i-1]+slopes[i])/2));
+ for(let i=0;i<slopes.length;i++){
+  if(slopes[i]===0){tangents[i]=tangents[i+1]=0;continue;}
+  const a=tangents[i]/slopes[i],b=tangents[i+1]/slopes[i],length=Math.hypot(a,b);
+  if(length>3){const scale=3/length;tangents[i]=scale*a*slopes[i];tangents[i+1]=scale*b*slopes[i];}
+ }
+ return start+points.slice(1).map((point,i)=>{const previous=points[i],third=(point.x-previous.x)/3;return ' C'+fmt(previous.x+third)+','+fmt(previous.y+third*tangents[i])+' '+fmt(point.x-third)+','+fmt(point.y-third*tangents[i+1])+' '+fmt(point.x)+','+fmt(point.y);}).join('');
+}
 export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.year),metric='mw'){
  const series=comparisonSeries(sheets,month,enabled,metric),points=series.flatMap(item=>item.rows);
  if(!points.length)return '<p class="chart-empty">'+(enabled.length?'ไม่มีข้อมูลในเดือนที่เลือก':'เลือกอย่างน้อย 1 ปีเพื่อแสดงกราฟ')+'</p>';
@@ -37,7 +51,7 @@ export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.
  const ticks=month?[1,5,10,15,20,25,new Date(Date.UTC(2024,Number(month),0)).getUTCDate()].map(day=>({day:first+day-1,label:String(day)})):months.map((label,index)=>({day:(Date.UTC(2024,index,15)-Date.UTC(2024,0,1))/86400000,label:['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][index]}));
  for(const tick of ticks)svg+=`<text x="${x(tick.day)}" y="338" text-anchor="middle">${tick.label}</text>`;
  for(const item of series)for(const segment of item.segments){
-  svg+=`<path d="${segment.map((row,i)=>(i?'L':'M')+x(row.day).toFixed(2)+','+y(row[metric]).toFixed(2)).join(' ')}" fill="none" stroke="${item.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  svg+=`<path d="${smoothPeakPath(segment.map(row=>({x:x(row.day),y:y(row[metric])})))}" fill="none" stroke="${item.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
   if(segment.length===1)svg+=`<circle cx="${x(segment[0].day)}" cy="${y(segment[0][metric])}" r="3" fill="${item.color}"/>`;
  }
  return svg+'<line data-chart-cursor x1="0" x2="0" y1="30" y2="310" stroke="#8295a1" stroke-dasharray="4 4" visibility="hidden"/></svg><div class="chart-readout"><div class="chart-tooltip" role="tooltip" hidden></div></div>';
@@ -78,11 +92,11 @@ if(typeof document!=='undefined'){
   $('summary').innerHTML=`<article><span>วันที่แสดง</span><strong>${summary.count.toLocaleString('th-TH')} วัน</strong><small>จาก ${sheet.rows.length} วันในปีที่เลือก</small></article><article><span>Evening Peak สูงสุดในรายการที่แสดง</span><strong>${number(summary.highest?.mw)} MW</strong><small>${summary.highest?esc(peakDate(summary.highest.date)+' · '+(summary.highest.eveningTime||'—')+' น.'):'—'}</small></article><article><span>ค่าเฉลี่ย Evening Peak ในรายการที่แสดง</span><strong>${number(summary.average)} MW</strong></article>`;
   $('rows').innerHTML=rows.map(row=>`<tr${row.mw===summary.highest?.mw?' class="maximum"':''}><td>${esc(peakDate(row.date))}</td><td>${esc(row.eveningTime??'—')}</td><td>${number(row.mw)}</td><td>${esc(row.systemTime??'—')}</td><td>${number(row.peak)}</td></tr>`).join('')||'<tr><td colspan="5">ไม่พบข้อมูลตามเงื่อนไข</td></tr>';
   $('status').textContent=`แสดง ${rows.length} จาก ${sheet.rows.length} วัน · แถวสีฟ้าคือ Evening Peak สูงสุดในรายการที่แสดง`;
-  $('source').textContent='แหล่งข้อมูล: '+book.sourceFile+' · ชีต '+year+' · ช่องว่างในไฟล์แสดงเป็น —';
+  $('source').textContent='แหล่งข้อมูล: '+book.sourceFile+' · ชีต '+year+' · ช่องว่างในไฟล์แสดงเป็น —'+(book.supplementSource?' · '+book.supplementSource:'');
  };
  $('years').addEventListener('click',event=>{const button=event.target.closest('[data-year]');if(!button)return;year=Number(button.dataset.year);$('month').value='';$('search').value='';render();});
  $('month').addEventListener('change',()=>{if(book)render();});$('search').addEventListener('input',()=>{if(book)render();});
  document.querySelectorAll('[data-sort]').forEach(button=>button.addEventListener('click',()=>{if(!book)return;direction=sort===button.dataset.sort?-direction:-1;sort=button.dataset.sort;render();}));
  document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>{window.close();if(!window.closed)location.href='./';}));
- fetch('./daily-peaks-data.json?v=20261217-completed').then(response=>{if(!response.ok)throw Error();return response.json();}).then(data=>{book=data;year=Math.max(...book.sheets.map(sheet=>sheet.year));render();renderEvening();renderSystem();for(const [id,metric,timeField] of [['evening-maxima','mw','eveningTime'],['system-maxima','peak','systemTime']])$(id).innerHTML=annualPeaks(book.sheets,metric).map(item=>`<article style="--year-color:${item.color}"><span>ปี ${item.year}</span><strong>${number(item.highest?.[metric])} <small>MW</small></strong><p>${item.highest?esc(peakDate(item.highest.date)):'ไม่มีข้อมูล'}</p><p>เวลา ${esc(item.highest?.[timeField]||'—')} น.</p></article>`).join('');}).catch(()=>{$('status').textContent='โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้าเว็บเพื่อลองอีกครั้ง';$('comparison-chart').textContent=$('system-chart').textContent='โหลดข้อมูลกราฟไม่สำเร็จ';});
+ fetch('./daily-peaks-data.json?v=20261217-smooth').then(response=>{if(!response.ok)throw Error();return response.json();}).then(data=>{book=data;year=Math.max(...book.sheets.map(sheet=>sheet.year));render();renderEvening();renderSystem();for(const [id,metric,timeField] of [['evening-maxima','mw','eveningTime'],['system-maxima','peak','systemTime']])$(id).innerHTML=annualPeaks(book.sheets,metric).map(item=>`<article style="--year-color:${item.color}"><span>ปี ${item.year}</span><strong>${number(item.highest?.[metric])} <small>MW</small></strong><p>${item.highest?esc(peakDate(item.highest.date)):'ไม่มีข้อมูล'}</p><p>เวลา ${esc(item.highest?.[timeField]||'—')} น.</p></article>`).join('');}).catch(()=>{$('status').textContent='โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้าเว็บเพื่อลองอีกครั้ง';$('comparison-chart').textContent=$('system-chart').textContent='โหลดข้อมูลกราฟไม่สำเร็จ';});
 }

@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const modulePromise=import('data:text/javascript;base64,'+fs.readFileSync(require.resolve('./daily-peaks.js')).toString('base64'));
 const book=JSON.parse(fs.readFileSync(require.resolve('./daily-peaks-data.json'),'utf8'));
 test('published peak rows preserve source counts, dates, missing evening readings and both peak totals',()=>{
- const controls={2567:{count:366,sum:2493294.6,systemSum:10713912.5},2568:{count:365,sum:2239640.2,systemSum:10481612.7},2569:{count:350,sum:2903062.4,systemSum:10826906.5}};
+ const controls={2567:{count:366,sum:2493294.6,systemSum:10713912.5},2568:{count:365,sum:2239640.2,systemSum:10481612.7},2569:{count:350,sum:2921341.7,systemSum:10826906.5}};
  for(const sheet of book.sheets){
   assert.equal(sheet.rows.length,controls[sheet.year].count);
   assert.equal(new Set(sheet.rows.map(row=>row.date)).size,sheet.rows.length);
@@ -29,11 +29,11 @@ test('comparison aligns month/day across leap years and includes completed Julyâ
  assert.equal(comparisonDay('2024-03-01'),comparisonDay('2025-03-01'));
  assert.equal(comparisonDay('2024-02-29')+1,comparisonDay('2026-03-01'));
  const series=comparisonSeries(book.sheets);
- assert.deepEqual(series.map(item=>item.rows.length),[366,365,348]);
+ assert.deepEqual(series.map(item=>item.rows.length),[366,365,350]);
  const current=series.find(item=>item.year===2569);
  assert.equal(current.segments.length,2);
  assert(current.segments.some(segment=>segment.some(row=>row.date==='2026-06-30')&&segment.some(row=>row.date==='2026-11-01')));
- assert.equal(current.segments.at(-1).at(-1).date,'2026-12-14');
+ assert.equal(current.segments.at(-1).at(-1).date,'2026-12-16');
  assert.equal(current.rows.filter(row=>row.date>='2026-07-01'&&row.date<='2026-10-31').length,123);
  assert.equal(comparisonSeries(book.sheets,'07',[2569])[0].rows.length,31);
  assert.equal(comparisonSeries(book.sheets,'02',[2567])[0].rows.length,29);
@@ -76,4 +76,24 @@ test('annual Evening Peak summaries keep the matching evening time rather than s
   [2567,9509.6,'2024-04-29','22:42'],[2568,8052.1,'2025-12-16','18:21'],[2569,9551.9,'2026-12-10','18:46']
  ]);
  assert.equal(annualPeaks([{year:2569,rows:[{date:'2026-01-01',mw:null,peak:100}]}],'mw')[0].highest,null);
+});
+
+test('December 15â€“16 evening readings match the supplied screenshot and retain system readings',()=>{
+ const rows=book.sheets.find(sheet=>sheet.year===2569).rows;
+ assert.deepEqual(rows.filter(row=>row.date>='2026-12-15').map(row=>[row.date,row.eveningTime,row.mw,row.systemTime,row.peak]),[
+ ['2026-12-15','19:00',8899.1,'18:43',33074],['2026-12-16','22:52',9380.2,'18:46',33169.8]
+ ]);
+});
+test('smoothing passes through actual readings without control points overshooting each interval',async()=>{
+ const {smoothPeakPath,comparisonChart}=await modulePromise;
+ assert.equal(smoothPeakPath([]),'');assert.equal(smoothPeakPath([{x:0,y:0}]),'M0.00,0.00');
+ const points=[{x:0,y:10},{x:1,y:50},{x:2,y:11},{x:3,y:11},{x:4,y:12},{x:5,y:80}];
+ const path=smoothPeakPath(points),curves=path.split(' C').slice(1);
+ assert.equal(curves.length,points.length-1);
+ curves.forEach((curve,i)=>{
+  const values=curve.split(/[ ,]/).map(Number),lo=Math.min(points[i].y,points[i+1].y),hi=Math.max(points[i].y,points[i+1].y);
+  assert.deepEqual(values.slice(4),[points[i+1].x,points[i+1].y]);
+  assert(values[1]>=lo&&values[1]<=hi);assert(values[3]>=lo&&values[3]<=hi);
+ });
+ for(const metric of ['mw','peak'])assert.match(comparisonChart(book.sheets,'',[2567,2568,2569],metric),/ C/);
 });
