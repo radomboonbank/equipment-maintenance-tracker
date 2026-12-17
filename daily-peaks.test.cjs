@@ -57,3 +57,15 @@ test('System Peak comparison uses the system values and keeps its own time field
  assert.equal(comparisonSeries(sparse,'',[2569],'peak')[0].segments.length,2);
  assert.match(comparisonChart(sparse,'',[2569],'peak'),/<circle/);
 });
+
+test('annual System Peak maxima retain the matching date and system time independently of monthly filters',async()=>{
+ const {systemAnnualPeaks}=await modulePromise;
+ const maxima=systemAnnualPeaks(book.sheets);
+ assert.deepEqual(maxima.map(item=>[item.year,item.highest.peak,item.highest.date,item.highest.systemTime]),[
+  [2567,36477.8,'2024-04-29','20:56'],[2568,34568.3,'2025-04-25','22:18'],[2569,35991.6,'2026-04-22','20:50']
+ ]);
+ const rows=[{date:'2026-01-02',peak:0},{date:'2026-01-01',peak:0},{date:'2026-01-03',peak:null},{date:'2026-01-04',peak:Infinity}];
+ assert.equal(systemAnnualPeaks([{year:2569,rows}])[0].highest.date,'2026-01-01');
+ assert.equal(rows[0].date,'2026-01-02');
+ assert.equal(systemAnnualPeaks([{year:2569,rows:[]}])[0].highest,null);
+});
