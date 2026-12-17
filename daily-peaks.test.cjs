@@ -52,7 +52,7 @@ test('System Peak comparison uses the system values and keeps its own time field
  assert.equal(july.rows[0].mw,8616.6);
  const october=comparisonSeries(book.sheets,'10',[2569],'peak')[0];assert.equal(october.rows.at(-1).peak,32206.2);
  const chart=comparisonChart(book.sheets,'',[2567,2568,2569],'peak');
- assert.match(chart,/System Peak/);assert.match(chart,/37,000/);assert(!chart.includes('NaN'));
+ assert.match(chart,/System Peak/);assert(!chart.includes('NaN'));
  const sparse=[{year:2569,rows:[{date:'2026-07-01',peak:0},{date:'2026-07-02',peak:null},{date:'2026-07-03',peak:120}]}];
  assert.equal(comparisonSeries(sparse,'',[2569],'peak')[0].segments.length,2);
  assert.match(comparisonChart(sparse,'',[2569],'peak'),/<circle/);
@@ -110,4 +110,24 @@ test('annual markers use annual maxima, follow visible years and only appear in 
  const peaks=annualPeaks(book.sheets,'peak').map(item=>({...item,metric:'peak'}));
  const markers=peakMarkerLayout(peaks,day=>70+day/365*1105,value=>310-value/37000*280);
  markers.forEach((a,i)=>{assert(a.label.left>=70&&a.label.left+a.label.width<=1175);assert(a.label.top>=4);for(const b of markers.slice(i+1))assert(a.label.left+a.label.width<=b.label.left||b.label.left+b.label.width<=a.label.left||a.label.top+a.label.height<=b.label.top||b.label.top+b.label.height<=a.label.top);});
+});
+
+test('both Y axes fit the visible years and month, including a single reading',async()=>{
+ const {comparisonSeries,comparisonChart}=await modulePromise;
+ const ticks=chart=>[...chart.matchAll(/<text x="60"[^>]*>([\d,.]+)<\/text>/g)].map(match=>Number(match[1].replaceAll(',','')));
+ for(const metric of ['mw','peak']){
+  const allTicks=ticks(comparisonChart(book.sheets,'',[2567,2568,2569],metric));
+  for(const [month,years] of [['',[2567,2568,2569]],['12',[2569]]]){
+   const values=comparisonSeries(book.sheets,month,years,metric).flatMap(item=>item.rows.map(row=>row[metric]));
+   const visibleTicks=ticks(comparisonChart(book.sheets,month,years,metric));
+   assert(visibleTicks[0]>0&&visibleTicks[0]<Math.min(...values));
+   assert(visibleTicks.at(-1)>Math.max(...values));
+   assert(visibleTicks.slice(1).every((value,index)=>value-visibleTicks[index]===visibleTicks[1]-visibleTicks[0]));
+   if(month)assert(visibleTicks.at(-1)-visibleTicks[0]<allTicks.at(-1)-allTicks[0]);
+  }
+  const sparse=[{year:2569,rows:[{date:'2026-12-16',[metric]:30000}]}];
+  const chart=comparisonChart(sparse,'12',[2569],metric),sparseTicks=ticks(chart);
+  assert(sparseTicks[0]<30000&&sparseTicks.at(-1)>30000);
+  assert(!/NaN|Infinity/.test(chart));
+ }
 });

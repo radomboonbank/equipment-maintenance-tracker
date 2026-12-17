@@ -49,14 +49,28 @@ export function peakMarkerLayout(peaks,x,y){
   return {...item,px,py,label};
  });
 }
+function comparisonScale(values){
+ const low=Math.min(...values),high=Math.max(...values);
+ const span=high-low;
+ const padding=span>0?span*0.05:Math.max(Math.abs(high)*0.05,1);
+ const roughStep=Math.max((span||padding*2)/7,1);
+ const magnitude=10**Math.floor(Math.log10(roughStep));
+ const step=[1,2,2.5,5,10].map(factor=>factor*magnitude).find(increment=>increment>=roughStep);
+ const floor=Math.floor((low-padding)/step)*step;
+ const min=low>=0?Math.max(0,floor):floor;
+ const max=Math.ceil((high+padding)/step)*step;
+ const ticks=Array.from({length:Math.round((max-min)/step)+1},(_,index)=>min+index*step);
+ return {min,max,ticks};
+}
 export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.year),metric='mw'){
  const series=comparisonSeries(sheets,month,enabled,metric),points=series.flatMap(item=>item.rows);
  if(!points.length)return '<p class="chart-empty">'+(enabled.length?'ไม่มีข้อมูลในเดือนที่เลือก':'เลือกอย่างน้อย 1 ปีเพื่อแสดงกราฟ')+'</p>';
  const first=month?comparisonDay(`2024-${month}-01`):0,last=month?(Date.UTC(2024,Number(month),0)-Date.UTC(2024,0,1))/86400000:365;
- const max=Math.max(1000,Math.ceil(Math.max(...points.map(row=>row[metric]))/1000)*1000),x=day=>70+(day-first)/(last-first)*1105,y=value=>310-value/max*280;
+ const {min,max,ticks:yTicks}=comparisonScale(points.map(row=>row[metric]));
+ const x=day=>70+(day-first)/(last-first)*1105,y=value=>310-(value-min)/(max-min)*280;
  const metricLabel=metric==='peak'?'System Peak':'Evening Peak';
  let svg='<svg viewBox="0 0 1200 360" role="img" aria-label="กราฟเส้นเปรียบเทียบ '+metricLabel+' รายวัน หน่วย MW"><desc>แสดงแต่ละปีด้วยคนละสี และเว้นช่องว่างเมื่อไม่มีข้อมูล ดูตัวเลขและเวลาได้จากตารางด้านล่าง</desc>';
- for(let i=0;i<=4;i++){const value=max*i/4;svg+=`<line class="chart-grid" x1="70" x2="1175" y1="${y(value)}" y2="${y(value)}"/><text x="60" y="${y(value)+4}" text-anchor="end">${value.toLocaleString('en-US')}</text>`;}
+ for(const value of yTicks){svg+=`<line class="chart-grid" x1="70" x2="1175" y1="${y(value)}" y2="${y(value)}"/><text x="60" y="${y(value)+4}" text-anchor="end">${value.toLocaleString('en-US')}</text>`;}
  svg+='<text x="15" y="20">MW</text>';
  const ticks=month?[1,5,10,15,20,25,new Date(Date.UTC(2024,Number(month),0)).getUTCDate()].map(day=>({day:first+day-1,label:String(day)})):months.map((label,index)=>({day:(Date.UTC(2024,index,15)-Date.UTC(2024,0,1))/86400000,label:['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][index]}));
  for(const tick of ticks)svg+=`<text x="${x(tick.day)}" y="338" text-anchor="middle">${tick.label}</text>`;
