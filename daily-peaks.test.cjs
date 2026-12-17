@@ -69,3 +69,11 @@ test('annual System Peak maxima retain the matching date and system time indepen
  assert.equal(rows[0].date,'2026-01-02');
  assert.equal(systemAnnualPeaks([{year:2569,rows:[]}])[0].highest,null);
 });
+
+test('annual Evening Peak summaries keep the matching evening time rather than system time',async()=>{
+ const {annualPeaks}=await modulePromise;
+ assert.deepEqual(annualPeaks(book.sheets,'mw').map(item=>[item.year,item.highest.mw,item.highest.date,item.highest.eveningTime]),[
+  [2567,9509.6,'2024-04-29','22:42'],[2568,8052.1,'2025-12-16','18:21'],[2569,9551.9,'2026-12-10','18:46']
+ ]);
+ assert.equal(annualPeaks([{year:2569,rows:[{date:'2026-01-01',mw:null,peak:100}]}],'mw')[0].highest,null);
+});

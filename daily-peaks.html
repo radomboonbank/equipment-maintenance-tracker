@@ -8,6 +8,8 @@
 <fieldset class="chart-years"><legend>ปีที่แสดง</legend><div id="chart-years"></div></fieldset>
 <div id="comparison-chart" class="comparison-chart"><p>กำลังโหลดกราฟ…</p></div>
 <p class="chart-note">วางเมาส์บนกราฟเพื่อดูวันที่ ค่า MW และเวลา · ช่วงที่ไม่มีข้อมูลจะเว้นช่องว่าง</p>
+<div class="annual-heading"><h3>Evening Peak สูงสุดของแต่ละปี</h3><p>สูงสุดจากข้อมูลทั้งปีที่มีในไฟล์ · ไม่เปลี่ยนตามเดือนที่เลือก</p></div>
+<div id="evening-maxima" class="system-maxima"></div>
 </section>
 <section class="comparison-panel" aria-labelledby="system-title">
 <div class="comparison-heading"><div><h2 id="system-title">กราฟ System Peak เปรียบเทียบปี 2567–2569</h2><p>System Peak (MW) · เปรียบเทียบวันและเดือนเดียวกันของแต่ละปี</p></div><label>เดือนที่แสดงในกราฟ System Peak<select id="system-month"><option value="">ทั้งปี</option></select></label></div>
@@ -25,4 +27,4 @@
 <div class="table-wrap"><table><thead><tr><th scope="col"><button type="button" data-sort="date">วันที่ (พ.ศ.) ↕</button></th><th scope="col">เวลา Evening Peak</th><th scope="col"><button type="button" data-sort="mw">Requirement (MW) ↕</button></th><th scope="col">เวลา system Peak</th><th scope="col">Peak</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p id="status" role="status">กำลังโหลดข้อมูล…</p><p class="source" id="source"></p>
 </section><footer><button type="button" class="close-page" data-close>ปิด ×</button></footer>
-</main><script type="module" src="daily-peaks.js?v=20261217-annual-max"></script></body></html>
+</main><script type="module" src="daily-peaks.js?v=20261217-evening-max"></script></body></html>

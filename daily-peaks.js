@@ -12,9 +12,10 @@ export function peakSummary(rows){
  return {count:rows.length,highest:values.reduce((best,row)=>!best||row.mw>best.mw?row:best,null),average:values.length?values.reduce((sum,row)=>sum+row.mw,0)/values.length:null};
 }
 export const peakYearColors={2567:'#0284c7',2568:'#8654c9',2569:'#ed791d'};
-export function systemAnnualPeaks(sheets){
- return sheets.map(sheet=>({year:sheet.year,color:peakYearColors[sheet.year]||'#087f83',highest:sheet.rows.filter(row=>Number.isFinite(row.peak)).sort((a,b)=>b.peak-a.peak||a.date.localeCompare(b.date))[0]||null}));
+export function annualPeaks(sheets,metric='peak'){
+ return sheets.map(sheet=>({year:sheet.year,color:peakYearColors[sheet.year]||'#087f83',highest:sheet.rows.filter(row=>Number.isFinite(row[metric])).sort((a,b)=>b[metric]-a[metric]||a.date.localeCompare(b.date))[0]||null}));
 }
+export const systemAnnualPeaks=sheets=>annualPeaks(sheets,'peak');
 export function comparisonDay(iso){return (Date.UTC(2024,Number(iso.slice(5,7))-1,Number(iso.slice(8,10)))-Date.UTC(2024,0,1))/86400000;}
 export function comparisonSeries(sheets,month='',enabled=sheets.map(sheet=>sheet.year),metric='mw'){
  return sheets.filter(sheet=>enabled.includes(sheet.year)).map(sheet=>{
@@ -83,5 +84,5 @@ if(typeof document!=='undefined'){
  $('month').addEventListener('change',()=>{if(book)render();});$('search').addEventListener('input',()=>{if(book)render();});
  document.querySelectorAll('[data-sort]').forEach(button=>button.addEventListener('click',()=>{if(!book)return;direction=sort===button.dataset.sort?-direction:-1;sort=button.dataset.sort;render();}));
  document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>{window.close();if(!window.closed)location.href='./';}));
- fetch('./daily-peaks-data.json?v=20261217-completed').then(response=>{if(!response.ok)throw Error();return response.json();}).then(data=>{book=data;year=Math.max(...book.sheets.map(sheet=>sheet.year));render();renderEvening();renderSystem();$('system-maxima').innerHTML=systemAnnualPeaks(book.sheets).map(item=>`<article style="--year-color:${item.color}"><span>ปี ${item.year}</span><strong>${number(item.highest?.peak)} <small>MW</small></strong><p>${item.highest?esc(peakDate(item.highest.date)):'ไม่มีข้อมูล'}</p><p>เวลา ${esc(item.highest?.systemTime||'—')} น.</p></article>`).join('');}).catch(()=>{$('status').textContent='โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้าเว็บเพื่อลองอีกครั้ง';$('comparison-chart').textContent=$('system-chart').textContent='โหลดข้อมูลกราฟไม่สำเร็จ';});
+ fetch('./daily-peaks-data.json?v=20261217-completed').then(response=>{if(!response.ok)throw Error();return response.json();}).then(data=>{book=data;year=Math.max(...book.sheets.map(sheet=>sheet.year));render();renderEvening();renderSystem();for(const [id,metric,timeField] of [['evening-maxima','mw','eveningTime'],['system-maxima','peak','systemTime']])$(id).innerHTML=annualPeaks(book.sheets,metric).map(item=>`<article style="--year-color:${item.color}"><span>ปี ${item.year}</span><strong>${number(item.highest?.[metric])} <small>MW</small></strong><p>${item.highest?esc(peakDate(item.highest.date)):'ไม่มีข้อมูล'}</p><p>เวลา ${esc(item.highest?.[timeField]||'—')} น.</p></article>`).join('');}).catch(()=>{$('status').textContent='โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้าเว็บเพื่อลองอีกครั้ง';$('comparison-chart').textContent=$('system-chart').textContent='โหลดข้อมูลกราฟไม่สำเร็จ';});
 }
