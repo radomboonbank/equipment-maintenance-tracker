@@ -21,3 +21,19 @@ test('year, month, date search and numeric sorting retain the correct peak time'
  assert.deepEqual(peakSummary([]),{count:0,highest:null,average:null});
  assert.match(peakDate('2026-12-10'),/2569/);
 });
+test('comparison aligns month/day across leap years and leaves the missing 2569 period blank',async()=>{
+ const {comparisonDay,comparisonSeries,comparisonChart}=await modulePromise;
+ assert.equal(comparisonDay('2024-03-01'),comparisonDay('2025-03-01'));
+ assert.equal(comparisonDay('2024-02-29')+1,comparisonDay('2026-03-01'));
+ const series=comparisonSeries(book.sheets);
+ assert.deepEqual(series.map(item=>item.rows.length),[366,365,225]);
+ const current=series.find(item=>item.year===2569);
+ assert(current.segments.some(segment=>segment.at(-1).date==='2026-06-30'));
+ assert(current.segments.some(segment=>segment[0].date==='2026-11-01'));
+ assert.equal(comparisonSeries(book.sheets,'07',[2569])[0].rows.length,0);
+ assert.equal(comparisonSeries(book.sheets,'02',[2567])[0].rows.length,29);
+ const chart=comparisonChart(book.sheets);assert.match(chart,/#0284c7/);assert.match(chart,/#8654c9/);assert.match(chart,/#ed791d/);
+ assert(!chart.includes('NaN'));assert(!chart.includes('Infinity'));
+ assert.match(comparisonChart(book.sheets,'07',[2569]),/ไม่มีข้อมูล/);
+ assert.match(comparisonChart(book.sheets,'',[]),/เลือกอย่างน้อย/);
+});

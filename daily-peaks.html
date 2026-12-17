@@ -1,8 +1,15 @@
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>พีครายวัน อปก · CROD GRID CARE</title><link rel="stylesheet" href="daily-peaks.css?v=20261217"><script type="module" src="brand-icons.js?v=20261115-orange-favicon"></script></head>
+<title>พีครายวัน อปก · CROD GRID CARE</title><link rel="stylesheet" href="daily-peaks.css?v=20261217-compare"><script type="module" src="brand-icons.js?v=20261115-orange-favicon"></script></head>
 <body><main>
 <header class="page-heading"><div><small>CROD GRID CARE</small><h1>พีครายวัน อปก</h1><p>CROD RESP. Evening Peak · หน่วยเมกะวัตต์ (MW)</p></div><button type="button" class="close-page" data-close>ปิด ×</button></header>
+<section class="comparison-panel" aria-labelledby="comparison-title">
+<div class="comparison-heading"><div><h2 id="comparison-title">กราฟเปรียบเทียบพีครายวัน ปี 2567–2569</h2><p>Evening Peak (MW) · เปรียบเทียบวันและเดือนเดียวกันของแต่ละปี</p></div><label>เดือนที่แสดงในกราฟ<select id="chart-month"><option value="">ทั้งปี</option></select></label></div>
+<fieldset class="chart-years"><legend>ปีที่แสดง</legend><div id="chart-years"></div></fieldset>
+<div id="comparison-chart" class="comparison-chart"><p>กำลังโหลดกราฟ…</p></div>
+<p class="chart-note">วางเมาส์บนกราฟเพื่อดูวันที่ ค่า MW และเวลา · ช่วงที่ไม่มีข้อมูลจะเว้นช่องว่าง</p>
+</section>
+<h2 class="table-title">ตารางพีครายวัน</h2>
 <nav id="years" aria-label="เลือกปี พ.ศ."></nav>
 <section class="data-panel">
 <div class="filters"><label>เดือน<select id="month"><option value="">ทุกเดือน</option></select></label><label class="search">ค้นหาวันที่หรือค่า MW<input id="search" type="search" placeholder="เช่น 10 ธ.ค. หรือ 9551.9"></label></div>
@@ -10,4 +17,4 @@
 <div class="table-wrap"><table><thead><tr><th scope="col"><button type="button" data-sort="date">วันที่ (พ.ศ.) ↕</button></th><th scope="col">เวลา Evening Peak</th><th scope="col"><button type="button" data-sort="mw">Requirement (MW) ↕</button></th><th scope="col">เวลา system Peak</th><th scope="col">Peak</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p id="status" role="status">กำลังโหลดข้อมูล…</p><p class="source" id="source"></p>
 </section><footer><button type="button" class="close-page" data-close>ปิด ×</button></footer>
-</main><script type="module" src="daily-peaks.js?v=20261217"></script></body></html>
+</main><script type="module" src="daily-peaks.js?v=20261217-compare"></script></body></html>
