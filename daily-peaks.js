@@ -44,6 +44,29 @@ function boxesOverlap(a,b,gap){
   a.top<b.top+b.height+gap&&a.top+a.height+gap>b.top;
 }
 
+function labelAnchor({left,top,width,height},px,py){
+ return {x:Math.max(left,Math.min(left+width,px)),y:Math.max(top,Math.min(top+height,py))};
+}
+
+function leaderTouchesLabel(leader,box){
+ const clearance=3;
+ let enter=0,exit=1;
+ for(const [start,end,edge,size] of [
+  [leader.x1,leader.x2,box.left,box.width],[leader.y1,leader.y2,box.top,box.height]
+ ]){
+  const min=edge-clearance,max=edge+size+clearance,delta=end-start;
+  if(delta===0){
+   if(start<min||start>max)return false;
+   continue;
+  }
+  const first=(min-start)/delta,last=(max-start)/delta;
+  enter=Math.max(enter,Math.min(first,last));
+  exit=Math.min(exit,Math.max(first,last));
+  if(enter>exit)return false;
+ }
+ return true;
+}
+
 export function peakMarkerLayout(peaks,x,y,curves=[]){
  const width=160,height=24,leftLimit=70,rightLimit=1175-width,topLimit=4,bottomLimit=310-height;
  const markers=peaks.map(item=>({...item,px:x(comparisonDay(item.highest.date)),py:y(item.highest[item.metric])}));
@@ -67,15 +90,23 @@ export function peakMarkerLayout(peaks,x,y,curves=[]){
   const distance=({left,top})=>Math.hypot(Math.max(left-px,px-left-width,0),Math.max(top-py,py-top-height,0));
   candidates.sort((a,b)=>distance(a)-distance(b)||a.top-b.top);
   // The strip above the plotting area remains available if the nearby area is crowded.
-  const label=candidates.find(box=>!placed.some(other=>boxesOverlap(box,other,6))&&
-   !markerBoxes.some(dot=>boxesOverlap(box,dot,3))&&!segments.some(line=>boxesOverlap(box,line,2)));
-  if(label)placed.push(label);
+  const lineTo=box=>{
+   const end=labelAnchor(box,px,py);
+   return {x1:px,y1:py,x2:end.x,y2:end.y};
+  };
+  const label=candidates.find(box=>{
+   const leader=lineTo(box);
+   return !placed.some(other=>boxesOverlap(box,other.label,6)||
+    leaderTouchesLabel(leader,other.label)||leaderTouchesLabel(other.leader,box))&&
+    !markerBoxes.some(dot=>boxesOverlap(box,dot,3))&&!segments.some(line=>boxesOverlap(box,line,2));
+  });
+  if(label)placed.push({label,leader:lineTo(label)});
   return {...marker,label};
  });
 }
 function peakLabelMarkup(label,px,py,color,year,value){
  const {left,top,width,height}=label;
- const lineX=Math.max(left,Math.min(left+width,px)),lineY=Math.max(top,Math.min(top+height,py));
+ const {x:lineX,y:lineY}=labelAnchor(label,px,py);
  return `<line x1="${px}" y1="${py}" x2="${lineX}" y2="${lineY}" stroke="${color}" stroke-width="1"/><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="4" fill="white" stroke="${color}" stroke-opacity="0.55"/><text x="${left+width/2}" y="${top+16}" text-anchor="middle" style="fill:${color};font-size:13px;font-weight:600">${year} · ${number(value)} MW</text>`;
 }
 function comparisonScale(values,fromZero){

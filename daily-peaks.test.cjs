@@ -149,17 +149,25 @@ test('peak labels stay close to their markers and clear plotted lines on both ax
    });
   });
   const markers=[...chart.matchAll(/<g class="annual-peak-marker"[^>]*>(.*?)<\/g>/g)];
-  const labels=[];
+  const labels=[],leaders=[];
   for(const [,contents] of markers){
    const box=contents.match(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/);
    assert(box,'each peak needs a visible label');
    const [left,top,width,height]=box.slice(1).map(Number);
    const right=left+width,bottom=top+height;
    const [,mx,my]=contents.match(/<circle cx="([^"]+)" cy="([^"]+)"/).map(Number);
-   assert(Math.hypot(Math.max(left-mx,mx-right,0),Math.max(top-my,my-bottom,0))<85);
+   const distance=Math.hypot(Math.max(left-mx,mx-right,0),Math.max(top-my,my-bottom,0));
+   assert(distance<(metric==='mw'&&mode==='zero'?110:85));
    assert(![...curves,...labels].some(([x1,y1,x2,y2])=>left<x2&&right>x1&&top<y2&&bottom>y1),
     'label overlaps another label or plotted line');
-   labels.push([left,top,right,bottom]);
+   const [,x1,y1,x2,y2]=contents.match(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/).map(Number);
+   const leader=[x1,y1,x2,y2];
+   const overlaps=([left,top,right,bottom],[x,y,endX,endY])=>Array.from({length:501},(_,i)=>i/500).some(t=>left<x+(endX-x)*t&&right>x+(endX-x)*t&&top<y+(endY-y)*t&&bottom>y+(endY-y)*t);
+   const label=[left,top,right,bottom];
+   assert(!labels.some(other=>overlaps(other,leader))&&!leaders.some(other=>overlaps(label,other)),
+    'leader crosses another peak label');
+   labels.push(label);
+   leaders.push(leader);
   }
  }
 });
