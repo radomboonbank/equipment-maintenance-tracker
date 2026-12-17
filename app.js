@@ -1,3 +1,4 @@
+import {createHighlightHearts} from './highlight-hearts.js?v=20261217-hearts';
 import {setupWorkClosure,readWorkClosure} from './work-closure.js?v=20261206-close-autofill';
 import {createEquipmentRepairStore,canManageRepairs} from './equipment-repair-store.js?v=20261206-repair-history';
 import {openRepairCompletion,openRepairHistory} from './equipment-repair-history.js?v=20261206-history-columns';
@@ -22,7 +23,7 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261214-edit-peaks';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261217-hearts';
 import {canEditInventory,createInventoryStore,openInventoryEditor,openPeakEditor} from './equipment-inventory.js?v=20261214-edit-peaks';
 import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-necessity-filter';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
@@ -269,11 +270,13 @@ function filtered(){
   String(key==='equipment'?mergedEquipment(record):record[key]||'').toLowerCase().includes(query)
  ))).sort(compareTableRows);
 }
+const highlightHearts=createHighlightHearts({session:()=>({cloud,user,role}),root:()=>$('#dashboard'),notify:message=>toast(message)});
 function render(){
  $('#one-page').hidden=!canExportOnePage(role,memberDuty);
  $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState,repairHistoryData,repairHistoryState,specialWatchRows,specialWatchState,{
   counts:inventoryCounts??{},peaks:inventoryPeaks,editable:inventoryCounts!==null&&canEditInventory(repairSession()),loadError:inventoryLoadError
  }):'<p>กำลังโหลดข้อมูล Dashboard…</p>';
+ highlightHearts.sync();
  $('#export-pdf').disabled=!cloudReady||!data.length;
  for(const id of ['#add','#add-abnormal']){$(id).hidden=false;$(id).disabled=!canEdit();}
  if($('#add-construction'))$('#add-construction').disabled=!user;
@@ -615,6 +618,7 @@ $('#delete').onclick=async()=>{
  try{const original=editing,deletingUid=user.uid,deletingGeneration=generation;await cloud.runTransaction(cloud.db,async t=>{const ref=cloud.doc(cloud.db,'equipment',original.id),snap=await t.get(ref);if(generation!==deletingGeneration||user?.uid!==deletingUid||role!=='admin'||!['super admin','king admin'].includes(memberDuty))throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');if(!snap.exists()||snap.data().revision!==original.revision)throw Error('ข้อมูลเปลี่ยนแปลง กรุณาเปิดใหม่');t.delete(ref)});$('#editor').close();toast('ลบรายการแล้ว')}catch(err){toast('ลบไม่สำเร็จ: '+err.message)}finally{busy=false;$('#delete').disabled=false}
 };
 function resetSession(){
+ highlightHearts.reset();
  generation++;
  unsubscribeInventory?.();unsubscribeInventory=null;
  inventoryCounts=null;inventoryPeaks={};inventoryLoadError=false;inventoryStore=null;
@@ -730,6 +734,8 @@ $('#export-pdf').onclick=()=>{
 
 
 $('#dashboard').addEventListener('click',e=>{
+ const heart=e.target.closest('[data-highlight-heart]');
+ if(heart){void highlightHearts.toggle(heart.dataset.highlightHeart);return;}
  const peak=e.target.closest('[data-inventory-peak]');
  if(peak){
   if(inventoryStore&&inventoryCounts!==null&&canEditInventory(repairSession())){

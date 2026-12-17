@@ -574,6 +574,28 @@ service cloud.firestore {
       allow delete: if superAdmin();
     }
   }
+  // Hearts are private to members; each account can change only its own reaction.
+  match /HighlightReactions/{eventKey}/hearts/{uid} {
+   allow read: if boardMember();
+   allow create: if boardMember() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['kind','recordId','createdAt'])
+    && request.resource.data.keys().hasAll(['kind','recordId','createdAt'])
+    && request.resource.data.recordId is string && request.resource.data.recordId.size() > 0
+    && request.resource.data.recordId.size() <= 250
+    && request.resource.data.createdAt == request.time
+    && validHighlightHeart(eventKey,request.resource.data);
+   allow delete: if boardMember() && request.auth.uid == uid;
+   allow update: if false;
+  }
+  function validHighlightHeart(key,d) {
+   return (d.kind == 'equipment' && key == d.recordId
+     && get(/databases/$(database)/documents/equipment/$(d.recordId)).data.get('highlight',false) == true)
+    || (d.kind == 'alarm' && key == 'alarm:' + d.recordId
+     && get(/databases/$(database)/documents/AbnormalAlarm/$(d.recordId)).data.data.get('highlight',false) == true)
+    || (d.kind == 'construction' && key == 'construction:' + d.recordId
+     && get(/databases/$(database)/documents/ConstructionProjects/$(d.recordId)).data.data.get('highlight',false) == true);
+  }
+
 }
 }
 
