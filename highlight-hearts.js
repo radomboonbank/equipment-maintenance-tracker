@@ -20,7 +20,9 @@ export function createHighlightHearts({session,root,notify}){
    button.disabled=!user||!entry?.ready||view.pending;
    button.setAttribute('aria-pressed',String(view.liked));
    button.setAttribute('aria-busy',String(view.pending));
-   button.title=heartNames(entry,user?.uid,displayName,names);
+   button.title='';
+   const tooltip=button.parentElement?.querySelector('[data-heart-names]');
+   if(tooltip){tooltip.textContent=heartNames(entry,user?.uid,displayName,names);tooltip.hidden=!tooltip.textContent;}
    button.setAttribute('aria-label',`${view.liked?'ยกเลิกหัวใจ':'ส่งหัวใจ'} · ${view.count} หัวใจ`);
    button.querySelector('[data-heart-count]').textContent=String(view.count);
   }

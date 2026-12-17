@@ -10,11 +10,11 @@ test('hover text contains only names and follows optimistic add/remove',async()=
 });
 test('names resolve from public login profiles without exposing account IDs in the tooltip',async()=>{
  const {createHighlightHearts}=await modulePromise;
- const button={dataset:{highlightHeart:'event-1'},setAttribute(){},querySelector(){return {}}};let listener,reads=0;
+ const tooltip={};const button={dataset:{highlightHeart:'event-1'},parentElement:{querySelector:()=>tooltip},setAttribute(){},querySelector(){return {}}};let listener,reads=0;
  const cloud={db:{},collection:()=>({}),doc:(db,collection,uid)=>({collection,uid}),getDoc:async ref=>{reads++;assert.equal(ref.collection,'publicLoginStats');return {exists:()=>true,data:()=>({displayName:'ผู้กด หัวใจ'})}},onSnapshot(ref,next){listener=next;return ()=>{}}};
  const hearts=createHighlightHearts({root:()=>({querySelectorAll:()=>[button]}),session:()=>({cloud,user:{uid:'me'},displayName:'ชื่อ ฉัน',role:'viewer'}),notify(){}});
  hearts.sync();listener({docs:[{id:'private-user-id'}]});await new Promise(resolve=>setImmediate(resolve));
- assert.equal(button.title,'ผู้กด หัวใจ');listener({docs:[{id:'private-user-id'}]});assert.equal(reads,1);hearts.reset();
+ assert.equal(button.title,'');assert.equal(tooltip.textContent,'ผู้กด หัวใจ');assert.equal(tooltip.hidden,false);listener({docs:[{id:'private-user-id'}]});assert.equal(reads,1);hearts.reset();
 });
 test('optimistic counts do not double count a realtime snapshot of the pending heart',async()=>{
  const {heartView}=await modulePromise;
