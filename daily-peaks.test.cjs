@@ -1,20 +1,23 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const modulePromise=import('data:text/javascript;base64,'+fs.readFileSync(require.resolve('./daily-peaks.js')).toString('base64'));
 const book=JSON.parse(fs.readFileSync(require.resolve('./daily-peaks-data.json'),'utf8'));
-test('published peak rows preserve source counts, dates, blanks and MW totals',()=>{
- const controls={2567:{count:366,sum:2493294.6},2568:{count:365,sum:2239640.2},2569:{count:225,sum:1872389.5}};
+test('published peak rows preserve source counts, dates, missing evening readings and both peak totals',()=>{
+ const controls={2567:{count:366,sum:2493294.6,systemSum:10713912.5},2568:{count:365,sum:2239640.2,systemSum:10481612.7},2569:{count:350,sum:1872389.5,systemSum:10826906.5}};
  for(const sheet of book.sheets){
   assert.equal(sheet.rows.length,controls[sheet.year].count);
   assert.equal(new Set(sheet.rows.map(row=>row.date)).size,sheet.rows.length);
   assert(Math.abs(sheet.rows.reduce((total,row)=>total+(row.mw??0),0)-controls[sheet.year].sum)<1e-6);
-  assert(sheet.rows.every(row=>row.systemTime===null&&row.peak===null));
+  assert(sheet.rows.every(row=>/^\d{2}:\d{2}$/.test(row.systemTime)&&Number.isFinite(row.peak)));
+  assert(Math.abs(sheet.rows.reduce((total,row)=>total+row.peak,0)-controls[sheet.year].systemSum)<1e-6);
  }
  assert(book.sheets[0].rows.some(row=>row.date==='2024-02-29'));
- assert(!book.sheets[2].rows.some(row=>row.date>='2026-07-01'&&row.date<'2026-11-01'));
+ const july=book.sheets[2].rows.find(row=>row.date==='2026-07-01');
+ assert.equal(july.mw,null);assert.equal(july.eveningTime,null);assert.equal(july.systemTime,'20:48');assert.equal(july.peak,31845);
+ assert.equal(book.sheets[0].rows[0].systemTime,'18:55');assert.equal(book.sheets[0].rows[0].peak,21043.6);
 });
 test('year, month, date search and numeric sorting retain the correct peak time',async()=>{
  const {selectPeakRows,peakSummary,peakDate}=await modulePromise,rows=book.sheets.find(sheet=>sheet.year===2569).rows;
- const december=selectPeakRows(rows,{month:'12'});assert.equal(december.length,14);assert.equal(december[0].date,'2026-12-14');
+ const december=selectPeakRows(rows,{month:'12'});assert.equal(december.length,16);assert.equal(december[0].date,'2026-12-16');
  const top=selectPeakRows(rows,{sort:'mw'})[0];assert.equal(top.date,'2026-12-10');assert.equal(top.mw,9551.9);assert.equal(top.eveningTime,'18:46');
  assert.equal(selectPeakRows(rows,{query:'10 ธ.ค.'})[0].mw,9551.9);
  assert.equal(peakSummary(december).highest.mw,9551.9);

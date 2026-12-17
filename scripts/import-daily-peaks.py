@@ -17,6 +17,7 @@ for sheet in book:
             continue
         date, evening, mw, system, peak = cells[1:6]
         assert mw is None or isinstance(mw, (int, float)) and math.isfinite(mw)
+        assert peak is None or isinstance(peak, (int, float)) and math.isfinite(peak)
         def time_value(value):
             if value is None:
                 return None

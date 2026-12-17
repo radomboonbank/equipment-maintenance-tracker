@@ -43,7 +43,7 @@ if(typeof document!=='undefined'){
  $('chart-month').innerHTML+=months.map((name,index)=>`<option value="${String(index+1).padStart(2,'0')}">${name}</option>`).join('');
  const renderComparison=()=>{
   const month=$('chart-month').value;
-  $('chart-years').innerHTML=book.sheets.map(sheet=>`<label style="--year-color:${peakYearColors[sheet.year]}"><input type="checkbox" value="${sheet.year}" ${visibleYears.has(sheet.year)?'checked':''}><span class="year-swatch"></span>ปี ${sheet.year}<small>${sheet.rows.filter(row=>!month||row.date.slice(5,7)===month).length} วัน</small></label>`).join('');
+  $('chart-years').innerHTML=book.sheets.map(sheet=>`<label style="--year-color:${peakYearColors[sheet.year]}"><input type="checkbox" value="${sheet.year}" ${visibleYears.has(sheet.year)?'checked':''}><span class="year-swatch"></span>ปี ${sheet.year}<small>${sheet.rows.filter(row=>(!month||row.date.slice(5,7)===month)&&typeof row.mw==='number').length} วัน</small></label>`).join('');
   $('comparison-chart').innerHTML=comparisonChart(book.sheets,month,[...visibleYears]);
  };
  $('chart-month').addEventListener('change',()=>{if(book)renderComparison();});
@@ -56,7 +56,7 @@ if(typeof document!=='undefined'){
   if(position<70||position>1175){hideChartTooltip();return;}
   const month=$('chart-month').value,first=month?comparisonDay(`2024-${month}-01`):0,last=month?(Date.UTC(2024,Number(month),0)-Date.UTC(2024,0,1))/86400000:365,day=Math.round(first+(position-70)/1105*(last-first));
   const date=new Date(Date.UTC(2024,0,1+day)),label=date.getUTCDate()+' '+months[date.getUTCMonth()];
-  tip.innerHTML='<strong>'+esc(label)+'</strong>'+book.sheets.filter(sheet=>visibleYears.has(sheet.year)).map(sheet=>{const row=sheet.rows.find(row=>comparisonDay(row.date)===day);return `<div><i style="background:${peakYearColors[sheet.year]}"></i><span>ปี ${sheet.year}</span><b>${row?number(row.mw)+' MW':'ไม่มีข้อมูล'}</b><small>${esc(row?.eveningTime?row.eveningTime+' น.':'—')}</small></div>`;}).join('');tip.hidden=false;
+  tip.innerHTML='<strong>'+esc(label)+'</strong>'+book.sheets.filter(sheet=>visibleYears.has(sheet.year)).map(sheet=>{const row=sheet.rows.find(row=>comparisonDay(row.date)===day);return `<div><i style="background:${peakYearColors[sheet.year]}"></i><span>ปี ${sheet.year}</span><b>${typeof row?.mw==='number'?number(row.mw)+' MW':'ไม่มีข้อมูล'}</b><small>${esc(row?.eveningTime?row.eveningTime+' น.':'—')}</small></div>`;}).join('');tip.hidden=false;
   const cursor=svg.querySelector('[data-chart-cursor]'),x=70+(day-first)/(last-first)*1105;cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);cursor.setAttribute('visibility','visible');
  });
  const render=()=>{
@@ -64,7 +64,7 @@ if(typeof document!=='undefined'){
   $('years').innerHTML=book.sheets.map(item=>`<button type="button" data-year="${item.year}" aria-pressed="${item.year===year}">ปี ${item.year}</button>`).join('');
   $('period').textContent=sheet.period+' · วันที่ไม่มีข้อมูลในไฟล์จะไม่แสดงเป็นศูนย์';
   $('summary').innerHTML=`<article><span>วันที่แสดง</span><strong>${summary.count.toLocaleString('th-TH')} วัน</strong><small>จาก ${sheet.rows.length} วันในปีที่เลือก</small></article><article><span>Evening Peak สูงสุดในรายการที่แสดง</span><strong>${number(summary.highest?.mw)} MW</strong><small>${summary.highest?esc(peakDate(summary.highest.date)+' · '+(summary.highest.eveningTime||'—')+' น.'):'—'}</small></article><article><span>ค่าเฉลี่ย Evening Peak ในรายการที่แสดง</span><strong>${number(summary.average)} MW</strong></article>`;
-  $('rows').innerHTML=rows.map(row=>`<tr${row.mw===summary.highest?.mw?' class="maximum"':''}><td>${esc(peakDate(row.date))}</td><td>${esc(row.eveningTime??'—')}</td><td>${number(row.mw)}</td><td>${esc(row.systemTime??'—')}</td><td>${esc(row.peak??'—')}</td></tr>`).join('')||'<tr><td colspan="5">ไม่พบข้อมูลตามเงื่อนไข</td></tr>';
+  $('rows').innerHTML=rows.map(row=>`<tr${row.mw===summary.highest?.mw?' class="maximum"':''}><td>${esc(peakDate(row.date))}</td><td>${esc(row.eveningTime??'—')}</td><td>${number(row.mw)}</td><td>${esc(row.systemTime??'—')}</td><td>${number(row.peak)}</td></tr>`).join('')||'<tr><td colspan="5">ไม่พบข้อมูลตามเงื่อนไข</td></tr>';
   $('status').textContent=`แสดง ${rows.length} จาก ${sheet.rows.length} วัน · แถวสีฟ้าคือ Evening Peak สูงสุดในรายการที่แสดง`;
   $('source').textContent='แหล่งข้อมูล: '+book.sourceFile+' · ชีต '+year+' · ช่องว่างในไฟล์แสดงเป็น —';
  };
@@ -72,5 +72,5 @@ if(typeof document!=='undefined'){
  $('month').addEventListener('change',()=>{if(book)render();});$('search').addEventListener('input',()=>{if(book)render();});
  document.querySelectorAll('[data-sort]').forEach(button=>button.addEventListener('click',()=>{if(!book)return;direction=sort===button.dataset.sort?-direction:-1;sort=button.dataset.sort;render();}));
  document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>{window.close();if(!window.closed)location.href='./';}));
- fetch('./daily-peaks-data.json?v=20261217').then(response=>{if(!response.ok)throw Error();return response.json();}).then(data=>{book=data;book.sheets.forEach(sheet=>visibleYears.add(sheet.year));year=Math.max(...book.sheets.map(sheet=>sheet.year));render();renderComparison();}).catch(()=>{$('status').textContent='โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้าเว็บเพื่อลองอีกครั้ง';$('comparison-chart').textContent='โหลดข้อมูลกราฟไม่สำเร็จ';});
+ fetch('./daily-peaks-data.json?v=20261217-system-peak').then(response=>{if(!response.ok)throw Error();return response.json();}).then(data=>{book=data;book.sheets.forEach(sheet=>visibleYears.add(sheet.year));year=Math.max(...book.sheets.map(sheet=>sheet.year));render();renderComparison();}).catch(()=>{$('status').textContent='โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้าเว็บเพื่อลองอีกครั้ง';$('comparison-chart').textContent='โหลดข้อมูลกราฟไม่สำเร็จ';});
 }
