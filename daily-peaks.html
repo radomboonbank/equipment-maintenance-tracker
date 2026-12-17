@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>พีครายวัน อปก · CROD GRID CARE</title><link rel="stylesheet" href="daily-peaks.css?v=20261217-table-copy"><script type="module" src="brand-icons.js?v=20261115-orange-favicon"></script></head>
+<title>พีครายวัน อปก · CROD GRID CARE</title><link rel="stylesheet" href="daily-peaks.css?v=20261217-y-axis-options"><script type="module" src="brand-icons.js?v=20261115-orange-favicon"></script></head>
 <body><main>
 <header class="page-heading"><div><small>CROD GRID CARE</small><h1>พีครายวัน อปก</h1><p>Evening Peak และ System Peak · หน่วยเมกะวัตต์ (MW)</p></div><button type="button" class="close-page" data-close>ปิด ×</button></header>
 <section class="comparison-panel" aria-labelledby="comparison-title">
-<div class="comparison-heading"><div><h2 id="comparison-title">กราฟ Evening Peak เปรียบเทียบปี 2567–2569</h2><p>Evening Peak (MW) · เปรียบเทียบวันและเดือนเดียวกันของแต่ละปี</p></div><label>เดือนที่แสดงในกราฟ<select id="chart-month"><option value="">ทั้งปี</option></select></label></div>
+<div class="comparison-heading"><div><h2 id="comparison-title">กราฟ Evening Peak เปรียบเทียบปี 2567–2569</h2><p>Evening Peak (MW) · เปรียบเทียบวันและเดือนเดียวกันของแต่ละปี</p></div><div class="comparison-controls"><label>เดือนที่แสดงในกราฟ<select id="chart-month"><option value="">ทั้งปี</option></select></label><label>แกน Y<select id="chart-y-axis"><option value="auto">ปรับอัตโนมัติ</option><option value="zero">เริ่มจาก 0 MW</option></select></label></div></div>
 <fieldset class="chart-years"><legend>ปีที่แสดง</legend><div id="chart-years"></div></fieldset>
 <div id="comparison-chart" class="comparison-chart"><p>กำลังโหลดกราฟ…</p></div>
 <p class="chart-note">วางเมาส์บนกราฟเพื่อดูวันที่ ค่า MW และเวลา · ช่วงที่ไม่มีข้อมูลจะเว้นช่องว่าง · เส้นโค้งผ่านค่าจริงทุกวัน</p>
@@ -12,7 +12,7 @@
 <div id="evening-maxima" class="annual-stats-wrap"></div>
 </section>
 <section class="comparison-panel" aria-labelledby="system-title">
-<div class="comparison-heading"><div><h2 id="system-title">กราฟ System Peak เปรียบเทียบปี 2567–2569</h2><p>System Peak (MW) · เปรียบเทียบวันและเดือนเดียวกันของแต่ละปี</p></div><label>เดือนที่แสดงในกราฟ System Peak<select id="system-month"><option value="">ทั้งปี</option></select></label></div>
+<div class="comparison-heading"><div><h2 id="system-title">กราฟ System Peak เปรียบเทียบปี 2567–2569</h2><p>System Peak (MW) · เปรียบเทียบวันและเดือนเดียวกันของแต่ละปี</p></div><div class="comparison-controls"><label>เดือนที่แสดงในกราฟ System Peak<select id="system-month"><option value="">ทั้งปี</option></select></label><label>แกน Y<select id="system-y-axis"><option value="auto">ปรับอัตโนมัติ</option><option value="zero">เริ่มจาก 0 MW</option></select></label></div></div>
 <fieldset class="chart-years"><legend>ปีที่แสดงในกราฟ System Peak</legend><div id="system-years"></div></fieldset>
 <div id="system-chart" class="comparison-chart"><p>กำลังโหลดกราฟ…</p></div>
 <p class="chart-note">วางเมาส์บนกราฟเพื่อดูวันที่ ค่า System Peak และเวลา System Peak · เส้นโค้งผ่านค่าจริงทุกวัน</p>
@@ -27,4 +27,4 @@
 <div class="table-wrap"><table><thead><tr><th scope="col"><button type="button" data-sort="date">วันที่ (พ.ศ.) ↕</button></th><th scope="col">เวลา Evening Peak</th><th scope="col"><button type="button" data-sort="mw">Requirement (MW) ↕</button></th><th scope="col">เวลา system Peak</th><th scope="col">Peak</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p id="status" role="status">กำลังโหลดข้อมูล…</p><p class="source" id="source"></p>
 </section><footer><button type="button" class="close-page" data-close>ปิด ×</button></footer>
-</main><script type="module" src="daily-peaks.js?v=20261217-fit-y-axis"></script></body></html>
+</main><script type="module" src="daily-peaks.js?v=20261217-y-axis-options"></script></body></html>

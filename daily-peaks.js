@@ -49,24 +49,24 @@ export function peakMarkerLayout(peaks,x,y){
   return {...item,px,py,label};
  });
 }
-function comparisonScale(values){
- const low=Math.min(...values),high=Math.max(...values);
+function comparisonScale(values,fromZero){
+ const low=fromZero?0:Math.min(...values),high=fromZero?Math.max(0,...values):Math.max(...values);
  const span=high-low;
  const padding=span>0?span*0.05:Math.max(Math.abs(high)*0.05,1);
  const roughStep=Math.max((span||padding*2)/7,1);
  const magnitude=10**Math.floor(Math.log10(roughStep));
  const step=[1,2,2.5,5,10].map(factor=>factor*magnitude).find(increment=>increment>=roughStep);
  const floor=Math.floor((low-padding)/step)*step;
- const min=low>=0?Math.max(0,floor):floor;
+ const min=fromZero?0:low>=0?Math.max(0,floor):floor;
  const max=Math.ceil((high+padding)/step)*step;
  const ticks=Array.from({length:Math.round((max-min)/step)+1},(_,index)=>min+index*step);
  return {min,max,ticks};
 }
-export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.year),metric='mw'){
+export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.year),metric='mw',yMode='auto'){
  const series=comparisonSeries(sheets,month,enabled,metric),points=series.flatMap(item=>item.rows);
  if(!points.length)return '<p class="chart-empty">'+(enabled.length?'ไม่มีข้อมูลในเดือนที่เลือก':'เลือกอย่างน้อย 1 ปีเพื่อแสดงกราฟ')+'</p>';
  const first=month?comparisonDay(`2024-${month}-01`):0,last=month?(Date.UTC(2024,Number(month),0)-Date.UTC(2024,0,1))/86400000:365;
- const {min,max,ticks:yTicks}=comparisonScale(points.map(row=>row[metric]));
+ const {min,max,ticks:yTicks}=comparisonScale(points.map(row=>row[metric]),yMode==='zero');
  const x=day=>70+(day-first)/(last-first)*1105,y=value=>310-(value-min)/(max-min)*280;
  const metricLabel=metric==='peak'?'System Peak':'Evening Peak';
  let svg='<svg viewBox="0 0 1200 360" role="img" aria-label="กราฟเส้นเปรียบเทียบ '+metricLabel+' รายวัน หน่วย MW"><desc>แสดงแต่ละปีด้วยคนละสี และเว้นช่องว่างเมื่อไม่มีข้อมูล ดูตัวเลขและเวลาได้จากตารางด้านล่าง</desc>';
@@ -103,15 +103,15 @@ if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id);let book,year,sort='date',direction=-1;
  const monthOptions=months.map((name,index)=>`<option value="${String(index+1).padStart(2,'0')}">${name}</option>`).join('');
  $('month').innerHTML+=monthOptions;
- const initComparison=(monthId,yearsId,chartId,metric,timeField)=>{
-  const monthSelect=$(monthId),yearsBox=$(yearsId),chart=$(chartId),visibleYears=new Set();
+ const initComparison=(monthId,axisId,yearsId,chartId,metric,timeField)=>{
+  const monthSelect=$(monthId),axisSelect=$(axisId),yearsBox=$(yearsId),chart=$(chartId),visibleYears=new Set();
   monthSelect.innerHTML+=monthOptions;
   const render=()=>{
    const month=monthSelect.value;
    yearsBox.innerHTML=book.sheets.map(sheet=>`<label style="--year-color:${peakYearColors[sheet.year]}"><input type="checkbox" value="${sheet.year}" ${visibleYears.has(sheet.year)?'checked':''}><span class="year-swatch"></span>ปี ${sheet.year}<small>${sheet.rows.filter(row=>(!month||row.date.slice(5,7)===month)&&typeof row[metric]==='number').length} วัน</small></label>`).join('');
-   chart.innerHTML=comparisonChart(book.sheets,month,[...visibleYears],metric);
+   chart.innerHTML=comparisonChart(book.sheets,month,[...visibleYears],metric,axisSelect.value);
   };
-  monthSelect.addEventListener('change',()=>{if(book)render();});
+  for(const select of [monthSelect,axisSelect])select.addEventListener('change',()=>{if(book)render();});
   yearsBox.addEventListener('change',event=>{const input=event.target;if(input.type!=='checkbox')return;if(input.checked)visibleYears.add(Number(input.value));else visibleYears.delete(Number(input.value));render();});
   const hideTooltip=()=>{const tip=chart.querySelector('.chart-tooltip'),cursor=chart.querySelector('[data-chart-cursor]');if(tip)tip.hidden=true;if(cursor)cursor.setAttribute('visibility','hidden');};
   chart.addEventListener('pointerleave',hideTooltip);
@@ -126,8 +126,8 @@ if(typeof document!=='undefined'){
   });
   return ()=>{book.sheets.forEach(sheet=>visibleYears.add(sheet.year));render();};
  };
- const renderEvening=initComparison('chart-month','chart-years','comparison-chart','mw','eveningTime');
- const renderSystem=initComparison('system-month','system-years','system-chart','peak','systemTime');
+ const renderEvening=initComparison('chart-month','chart-y-axis','chart-years','comparison-chart','mw','eveningTime');
+ const renderSystem=initComparison('system-month','system-y-axis','system-years','system-chart','peak','systemTime');
  const render=()=>{
   const sheet=book.sheets.find(item=>item.year===year),rows=selectPeakRows(sheet.rows,{month:$('month').value,query:$('search').value,sort,direction}),summary=peakSummary(rows);
   $('years').innerHTML=book.sheets.map(item=>`<button type="button" data-year="${item.year}" aria-pressed="${item.year===year}">ปี ${item.year}</button>`).join('');

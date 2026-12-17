@@ -120,6 +120,9 @@ test('both Y axes fit the visible years and month, including a single reading',a
   for(const [month,years] of [['',[2567,2568,2569]],['12',[2569]]]){
    const values=comparisonSeries(book.sheets,month,years,metric).flatMap(item=>item.rows.map(row=>row[metric]));
    const visibleTicks=ticks(comparisonChart(book.sheets,month,years,metric));
+   const zeroTicks=ticks(comparisonChart(book.sheets,month,years,metric,'zero'));
+   assert.equal(zeroTicks[0],0);
+   assert(zeroTicks.at(-1)>Math.max(...values));
    assert(visibleTicks[0]>0&&visibleTicks[0]<Math.min(...values));
    assert(visibleTicks.at(-1)>Math.max(...values));
    assert(visibleTicks.slice(1).every((value,index)=>value-visibleTicks[index]===visibleTicks[1]-visibleTicks[0]));

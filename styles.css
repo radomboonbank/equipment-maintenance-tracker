@@ -700,7 +700,7 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 #editor:has(#capacitor-severity-field:not([hidden])) .severity-picks,
 #editor:has(#capacitor-severity-field:not([hidden])) .assessment-reference-card .criticality-unassessed{display:none}
 @media(max-width:420px){#editor .capacitor-severity-options{gap:6px}#editor .capacitor-severity-options label{padding:10px 4px;gap:4px;font-size:13px}}
-#humidity-open{display:grid;place-items:center;align-self:center;padding:0;width:48px;height:48px;background:transparent;border:0;cursor:pointer}
+#humidity-open{display:inline-flex;align-items:center;align-self:center;gap:8px;padding:0 4px;min-height:48px;background:transparent;border:0;color:inherit;font-weight:600;cursor:pointer}
 #humidity-open:hover,#humidity-open:focus-visible{background:#dff2ff;border-radius:12px}
 #humidity-dialog{box-sizing:border-box;width:min(690px,calc(100vw - 24px));padding:clamp(12px,2vw,22px)}
 #humidity-dialog form{display:flex;align-items:center;justify-content:space-between;gap:10px}
