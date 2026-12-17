@@ -3,22 +3,39 @@ export function heartView(entry,uid){
  const saved=entry.users.has(uid),liked=entry.pending??saved;
  return {liked,count:entry.users.size+Number(liked)-Number(saved),pending:entry.pending!==null};
 }
+export function heartNames(entry,uid,currentName,names){
+ if(!entry)return '';
+ const users=new Set(entry.users);
+ if(entry.pending===true)users.add(uid);
+ if(entry.pending===false)users.delete(uid);
+ return [...new Set([...users].map(id=>(id===uid?currentName:'')||names.get(id)||'').map(name=>name.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th')).join('\n');
+}
 export function createHighlightHearts({session,root,notify}){
- const entries=new Map();let epoch=0,sessionUid=null;
+ const entries=new Map(),names=new Map(),requestedNames=new Set();let epoch=0,sessionUid=null;
  const paint=()=>{
-  const {user}=session();
+  const {user,displayName}=session();
   for(const button of root().querySelectorAll('[data-highlight-heart]')){
    const entry=entries.get(button.dataset.highlightHeart);
    const view=entry?heartView(entry,user?.uid):{liked:false,count:0,pending:false};
    button.disabled=!user||!entry?.ready||view.pending;
    button.setAttribute('aria-pressed',String(view.liked));
    button.setAttribute('aria-busy',String(view.pending));
-   button.title=!user?'เข้าสู่ระบบเพื่อกดหัวใจ':entry?.error?'โหลดหัวใจไม่สำเร็จ':view.liked?'ยกเลิกหัวใจ':'ส่งหัวใจ';
+   button.title=heartNames(entry,user?.uid,displayName,names);
    button.setAttribute('aria-label',`${view.liked?'ยกเลิกหัวใจ':'ส่งหัวใจ'} · ${view.count} หัวใจ`);
    button.querySelector('[data-heart-count]').textContent=String(view.count);
   }
  };
- const reset=()=>{epoch++;entries.forEach(entry=>entry.stop?.());entries.clear();sessionUid=null;};
+ const reset=()=>{epoch++;entries.forEach(entry=>entry.stop?.());entries.clear();names.clear();requestedNames.clear();sessionUid=null;};
+ const loadName=uid=>{
+  if(requestedNames.has(uid))return;
+  requestedNames.add(uid);const current=epoch,{cloud}=session();
+  cloud.getDoc(cloud.doc(cloud.db,'publicLoginStats',uid)).then(snapshot=>{
+   if(epoch!==current)return;
+   const name=snapshot.exists()?snapshot.data().displayName:'';
+   if(typeof name==='string')names.set(uid,name.trim());
+   paint();
+  }).catch(()=>{});
+ };
  const sync=()=>{
   const {cloud,user,role}=session(),uid=user&&role!=='guest'?user.uid:null;
   if(sessionUid!==uid){reset();sessionUid=uid;}
@@ -29,7 +46,7 @@ export function createHighlightHearts({session,root,notify}){
    const current=epoch;
    entry.stop=cloud.onSnapshot(cloud.collection(cloud.db,'HighlightReactions',key,'hearts'),snapshot=>{
     if(epoch!==current||entries.get(key)!==entry)return;
-    entry.users=new Set(snapshot.docs.map(doc=>doc.id));entry.ready=true;entry.error=false;paint();
+    entry.users=new Set(snapshot.docs.map(doc=>doc.id));entry.users.forEach(loadName);entry.ready=true;entry.error=false;paint();
    },()=>{if(epoch!==current||entries.get(key)!==entry)return;entry.ready=false;entry.error=true;paint();});
   }
   paint();

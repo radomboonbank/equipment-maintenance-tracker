@@ -1,4 +1,4 @@
-import {createHighlightHearts} from './highlight-hearts.js?v=20261217-hearts';
+import {createHighlightHearts} from './highlight-hearts.js?v=20261217-heart-names';
 import {setupWorkClosure,readWorkClosure} from './work-closure.js?v=20261206-close-autofill';
 import {createEquipmentRepairStore,canManageRepairs} from './equipment-repair-store.js?v=20261206-repair-history';
 import {openRepairCompletion,openRepairHistory} from './equipment-repair-history.js?v=20261206-history-columns';
@@ -270,7 +270,7 @@ function filtered(){
   String(key==='equipment'?mergedEquipment(record):record[key]||'').toLowerCase().includes(query)
  ))).sort(compareTableRows);
 }
-const highlightHearts=createHighlightHearts({session:()=>({cloud,user,role}),root:()=>$('#dashboard'),notify:message=>toast(message)});
+const highlightHearts=createHighlightHearts({session:()=>({cloud,user,role,displayName}),root:()=>$('#dashboard'),notify:message=>toast(message)});
 function render(){
  $('#one-page').hidden=!canExportOnePage(role,memberDuty);
  $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState,repairHistoryData,repairHistoryState,specialWatchRows,specialWatchState,{

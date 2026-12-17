@@ -859,10 +859,12 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .highlight-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:4px}
 .dashboard-highlights .highlight-title-button{font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0;min-width:0;white-space:normal;cursor:pointer}
 .dashboard-highlights .highlight-title-button strong{font-size:15px;line-height:1.5;font-weight:600}
-.dashboard-highlights .highlight-heart{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 9px;min-height:34px;border:1px solid #e4cfcb;background:#fffdf7;border-radius:20px;color:#946f70;font:inherit;font-size:13px;cursor:pointer;flex-shrink:0}
-.highlight-heart svg{width:20px;height:20px;fill:transparent;stroke:currentColor;stroke-width:1.8;transition:fill .15s,transform .15s}
+.dashboard-highlights .highlight-heart{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:3px 6px;min-height:26px;border:1px solid #e4cfcb;background:#fffdf7;border-radius:20px;color:#946f70;font:inherit;font-size:11px;cursor:pointer;flex-shrink:0}
+.highlight-heart svg{width:14px;height:14px;fill:transparent;stroke:currentColor;stroke-width:1.8;transition:fill .15s,transform .15s}
 .dashboard-highlights .highlight-heart[aria-pressed="true"]{color:#d62e57;background:#fff0f3;border-color:#ef9db0}
 .highlight-heart[aria-pressed="true"] svg{fill:currentColor;transform:scale(1.08)}
 .highlight-heart:focus-visible,.highlight-title-button:focus-visible{outline:3px solid #087f85;outline-offset:3px}
 .dashboard-highlights .highlight-heart:disabled{cursor:default;opacity:.65}
 @media(prefers-reduced-motion:reduce){.highlight-heart svg{transition:none}}
+
+.dashboard-highlights .highlight-record-link:has(.highlight-heart:hover) .highlight-content>p{display:none}

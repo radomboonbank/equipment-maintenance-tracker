@@ -1,5 +1,21 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const modulePromise=import('data:text/javascript;base64,'+fs.readFileSync(require.resolve('./highlight-hearts.js')).toString('base64'));
+test('hover text contains only names and follows optimistic add/remove',async()=>{
+ const {heartNames}=await modulePromise;
+ const entry={users:new Set(['other','unknown']),pending:null},names=new Map([['other','ผู้ใช้งาน ทดสอบ']]);
+ assert.equal(heartNames(entry,'me','ชื่อ ของฉัน',names),'ผู้ใช้งาน ทดสอบ');
+ entry.pending=true;assert.match(heartNames(entry,'me','ชื่อ ของฉัน',names),/ชื่อ ของฉัน/);
+ entry.users.add('me');entry.pending=false;assert.equal(heartNames(entry,'me','ชื่อ ของฉัน',names),'ผู้ใช้งาน ทดสอบ');
+ assert.equal(heartNames({users:new Set(),pending:null},'me','ชื่อ ของฉัน',names),'');
+});
+test('names resolve from public login profiles without exposing account IDs in the tooltip',async()=>{
+ const {createHighlightHearts}=await modulePromise;
+ const button={dataset:{highlightHeart:'event-1'},setAttribute(){},querySelector(){return {}}};let listener,reads=0;
+ const cloud={db:{},collection:()=>({}),doc:(db,collection,uid)=>({collection,uid}),getDoc:async ref=>{reads++;assert.equal(ref.collection,'publicLoginStats');return {exists:()=>true,data:()=>({displayName:'ผู้กด หัวใจ'})}},onSnapshot(ref,next){listener=next;return ()=>{}}};
+ const hearts=createHighlightHearts({root:()=>({querySelectorAll:()=>[button]}),session:()=>({cloud,user:{uid:'me'},displayName:'ชื่อ ฉัน',role:'viewer'}),notify(){}});
+ hearts.sync();listener({docs:[{id:'private-user-id'}]});await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(button.title,'ผู้กด หัวใจ');listener({docs:[{id:'private-user-id'}]});assert.equal(reads,1);hearts.reset();
+});
 test('optimistic counts do not double count a realtime snapshot of the pending heart',async()=>{
  const {heartView}=await modulePromise;
  const entry={users:new Set(['other']),pending:true};
