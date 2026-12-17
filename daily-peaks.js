@@ -39,6 +39,16 @@ export function smoothPeakPath(points){
  }
  return start+points.slice(1).map((point,i)=>{const previous=points[i],third=(point.x-previous.x)/3;return ' C'+fmt(previous.x+third)+','+fmt(previous.y+third*tangents[i])+' '+fmt(point.x-third)+','+fmt(point.y-third*tangents[i+1])+' '+fmt(point.x)+','+fmt(point.y);}).join('');
 }
+export function peakMarkerLayout(peaks,x,y){
+ const placed=[];
+ return peaks.map(item=>{
+  const px=x(comparisonDay(item.highest.date)),py=y(item.highest[item.metric]),width=160,height=24;
+  const candidates=[-30,8,-60,38,68,98].flatMap(offset=>[px+12,px-width-12].map(left=>({left:Math.max(70,Math.min(1175-width,left)),top:Math.max(4,Math.min(286,py+offset))})));
+  const position=candidates.find(box=>placed.every(other=>box.left+width+6<=other.left||other.left+width+6<=box.left||box.top+height+6<=other.top||other.top+height+6<=box.top))||candidates.at(-1);
+  const label={...position,width,height};placed.push(label);
+  return {...item,px,py,label};
+ });
+}
 export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.year),metric='mw'){
  const series=comparisonSeries(sheets,month,enabled,metric),points=series.flatMap(item=>item.rows);
  if(!points.length)return '<p class="chart-empty">'+(enabled.length?'ไม่มีข้อมูลในเดือนที่เลือก':'เลือกอย่างน้อย 1 ปีเพื่อแสดงกราฟ')+'</p>';
@@ -53,6 +63,12 @@ export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.
  for(const item of series)for(const segment of item.segments){
   svg+=`<path d="${smoothPeakPath(segment.map(row=>({x:x(row.day),y:y(row[metric])})))}" fill="none" stroke="${item.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
   if(segment.length===1)svg+=`<circle cx="${x(segment[0].day)}" cy="${y(segment[0][metric])}" r="3" fill="${item.color}"/>`;
+ }
+ const annual=annualPeaks(sheets,metric).filter(item=>enabled.includes(item.year)&&item.highest&&(!month||item.highest.date.slice(5,7)===month)).map(item=>({...item,metric}));
+ for(const marker of peakMarkerLayout(annual,x,y)){
+  const {highest,year,color,px,py,label}=marker,time=highest[metric==='peak'?'systemTime':'eveningTime']||'—';
+  const lineX=px<label.left?label.left:px>label.left+label.width?label.left+label.width:px,lineY=py<label.top?label.top:py>label.top+label.height?label.top+label.height:py;
+  svg+=`<g class="annual-peak-marker" data-peak-year="${year}" data-peak-date="${esc(highest.date)}" aria-label="ปี ${year} สูงสุด ${number(highest[metric])} MW วันที่ ${esc(peakDate(highest.date))} เวลา ${esc(time)}"><line x1="${px}" y1="${py}" x2="${lineX}" y2="${lineY}" stroke="${color}" stroke-width="1"/><circle cx="${px}" cy="${py}" r="6" fill="white" stroke="${color}" stroke-width="2"/><circle cx="${px}" cy="${py}" r="2.5" fill="${color}"/><rect x="${label.left}" y="${label.top}" width="${label.width}" height="${label.height}" rx="4" fill="white" stroke="${color}" stroke-opacity="0.55"/><text x="${label.left+label.width/2}" y="${label.top+16}" text-anchor="middle" style="fill:${color};font-size:13px;font-weight:600">${year} · ${number(highest[metric])} MW</text></g>`;
  }
  return svg+'<line data-chart-cursor x1="0" x2="0" y1="30" y2="310" stroke="#8295a1" stroke-dasharray="4 4" visibility="hidden"/></svg><div class="chart-readout"><div class="chart-tooltip" role="tooltip" hidden></div></div>';
 }

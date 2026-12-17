@@ -97,3 +97,17 @@ test('smoothing passes through actual readings without control points overshooti
  });
  for(const metric of ['mw','peak'])assert.match(comparisonChart(book.sheets,'',[2567,2568,2569],metric),/ C/);
 });
+
+test('annual markers use annual maxima, follow visible years and only appear in their actual month',async()=>{
+ const {comparisonChart,annualPeaks,peakMarkerLayout}=await modulePromise;
+ for(const metric of ['mw','peak']){
+  const chart=comparisonChart(book.sheets,'',[2567,2568,2569],metric);
+  assert.equal((chart.match(/class="annual-peak-marker"/g)||[]).length,3);
+  for(const item of annualPeaks(book.sheets,metric))assert(chart.includes('data-peak-date="'+item.highest.date+'"'));
+  assert.equal((comparisonChart(book.sheets,'',[2569],metric).match(/class="annual-peak-marker"/g)||[]).length,1);
+  assert(!comparisonChart(book.sheets,'07',[2567,2568,2569],metric).includes('annual-peak-marker'));
+ }
+ const peaks=annualPeaks(book.sheets,'peak').map(item=>({...item,metric:'peak'}));
+ const markers=peakMarkerLayout(peaks,day=>70+day/365*1105,value=>310-value/37000*280);
+ markers.forEach((a,i)=>{assert(a.label.left>=70&&a.label.left+a.label.width<=1175);assert(a.label.top>=4);for(const b of markers.slice(i+1))assert(a.label.left+a.label.width<=b.label.left||b.label.left+b.label.width<=a.label.left||a.label.top+a.label.height<=b.label.top||b.label.top+b.label.height<=a.label.top);});
+});
