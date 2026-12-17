@@ -39,15 +39,44 @@ export function smoothPeakPath(points){
  }
  return start+points.slice(1).map((point,i)=>{const previous=points[i],third=(point.x-previous.x)/3;return ' C'+fmt(previous.x+third)+','+fmt(previous.y+third*tangents[i])+' '+fmt(point.x-third)+','+fmt(point.y-third*tangents[i+1])+' '+fmt(point.x)+','+fmt(point.y);}).join('');
 }
-export function peakMarkerLayout(peaks,x,y){
+function boxesOverlap(a,b,gap){
+ return a.left<b.left+b.width+gap&&a.left+a.width+gap>b.left&&
+  a.top<b.top+b.height+gap&&a.top+a.height+gap>b.top;
+}
+
+export function peakMarkerLayout(peaks,x,y,curves=[]){
+ const width=160,height=24,leftLimit=70,rightLimit=1175-width,topLimit=4,bottomLimit=310-height;
+ const markers=peaks.map(item=>({...item,px:x(comparisonDay(item.highest.date)),py:y(item.highest[item.metric])}));
+ const markerBoxes=markers.map(({px,py})=>({left:px-7,top:py-7,width:14,height:14}));
+ // The smoothed curves stay inside the bounds of each adjacent pair of points.
+ const segments=curves.flatMap(points=>points.map((end,index)=>{
+  const start=points[Math.max(0,index-1)];
+  return {left:start.x,top:Math.min(start.y,end.y),width:end.x-start.x,height:Math.abs(end.y-start.y)};
+ }));
  const placed=[];
- return peaks.map(item=>{
-  const px=x(comparisonDay(item.highest.date)),py=y(item.highest[item.metric]),width=160,height=24;
-  const candidates=[-30,8,-60,38,68,98].flatMap(offset=>[px+12,px-width-12].map(left=>({left:Math.max(70,Math.min(1175-width,left)),top:Math.max(4,Math.min(286,py+offset))})));
-  const position=candidates.find(box=>placed.every(other=>box.left+width+6<=other.left||other.left+width+6<=box.left||box.top+height+6<=other.top||other.top+height+6<=box.top))||candidates.at(-1);
-  const label={...position,width,height};placed.push(label);
-  return {...item,px,py,label};
+ return markers.map(marker=>{
+  const {px,py}=marker;
+  const lefts=[px+12,px-width-12,px-width/2,rightLimit];
+  const tops=[py-height-12,py+12,bottomLimit];
+  for(let left=leftLimit;left<rightLimit;left+=16)lefts.push(left);
+  for(let top=topLimit;top<bottomLimit;top+=8)tops.push(top);
+  const candidates=lefts.flatMap(left=>tops.map(top=>({
+   left:Math.max(leftLimit,Math.min(rightLimit,left)),
+   top:Math.max(topLimit,Math.min(bottomLimit,top)),width,height
+  })));
+  const distance=({left,top})=>Math.hypot(Math.max(left-px,px-left-width,0),Math.max(top-py,py-top-height,0));
+  candidates.sort((a,b)=>distance(a)-distance(b)||a.top-b.top);
+  // The strip above the plotting area remains available if the nearby area is crowded.
+  const label=candidates.find(box=>!placed.some(other=>boxesOverlap(box,other,6))&&
+   !markerBoxes.some(dot=>boxesOverlap(box,dot,3))&&!segments.some(line=>boxesOverlap(box,line,2)));
+  if(label)placed.push(label);
+  return {...marker,label};
  });
+}
+function peakLabelMarkup(label,px,py,color,year,value){
+ const {left,top,width,height}=label;
+ const lineX=Math.max(left,Math.min(left+width,px)),lineY=Math.max(top,Math.min(top+height,py));
+ return `<line x1="${px}" y1="${py}" x2="${lineX}" y2="${lineY}" stroke="${color}" stroke-width="1"/><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="4" fill="white" stroke="${color}" stroke-opacity="0.55"/><text x="${left+width/2}" y="${top+16}" text-anchor="middle" style="fill:${color};font-size:13px;font-weight:600">${year} · ${number(value)} MW</text>`;
 }
 function comparisonScale(values,fromZero){
  const low=fromZero?0:Math.min(...values),high=fromZero?Math.max(0,...values):Math.max(...values);
@@ -67,24 +96,28 @@ export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.
  if(!points.length)return '<p class="chart-empty">'+(enabled.length?'ไม่มีข้อมูลในเดือนที่เลือก':'เลือกอย่างน้อย 1 ปีเพื่อแสดงกราฟ')+'</p>';
  const first=month?comparisonDay(`2024-${month}-01`):0,last=month?(Date.UTC(2024,Number(month),0)-Date.UTC(2024,0,1))/86400000:365;
  const {min,max,ticks:yTicks}=comparisonScale(points.map(row=>row[metric]),yMode==='zero');
- const x=day=>70+(day-first)/(last-first)*1105,y=value=>310-(value-min)/(max-min)*280;
+ const plotTop=60,plotBottom=310;
+ const x=day=>70+(day-first)/(last-first)*1105,y=value=>plotBottom-(value-min)/(max-min)*(plotBottom-plotTop);
  const metricLabel=metric==='peak'?'System Peak':'Evening Peak';
  let svg='<svg viewBox="0 0 1200 360" role="img" aria-label="กราฟเส้นเปรียบเทียบ '+metricLabel+' รายวัน หน่วย MW"><desc>แสดงแต่ละปีด้วยคนละสี และเว้นช่องว่างเมื่อไม่มีข้อมูล ดูตัวเลขและเวลาได้จากตารางด้านล่าง</desc>';
  for(const value of yTicks){svg+=`<line class="chart-grid" x1="70" x2="1175" y1="${y(value)}" y2="${y(value)}"/><text x="60" y="${y(value)+4}" text-anchor="end">${value.toLocaleString('en-US')}</text>`;}
  svg+='<text x="15" y="20">MW</text>';
  const ticks=month?[1,5,10,15,20,25,new Date(Date.UTC(2024,Number(month),0)).getUTCDate()].map(day=>({day:first+day-1,label:String(day)})):months.map((label,index)=>({day:(Date.UTC(2024,index,15)-Date.UTC(2024,0,1))/86400000,label:['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][index]}));
  for(const tick of ticks)svg+=`<text x="${x(tick.day)}" y="338" text-anchor="middle">${tick.label}</text>`;
+ const curves=[];
  for(const item of series)for(const segment of item.segments){
-  svg+=`<path d="${smoothPeakPath(segment.map(row=>({x:x(row.day),y:y(row[metric])})))}" fill="none" stroke="${item.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
-  if(segment.length===1)svg+=`<circle cx="${x(segment[0].day)}" cy="${y(segment[0][metric])}" r="3" fill="${item.color}"/>`;
+  const coordinates=segment.map(row=>({x:x(row.day),y:y(row[metric])}));
+  curves.push(coordinates);
+  svg+=`<path d="${smoothPeakPath(coordinates)}" fill="none" stroke="${item.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  if(coordinates.length===1)svg+=`<circle cx="${coordinates[0].x}" cy="${coordinates[0].y}" r="3" fill="${item.color}"/>`;
  }
  const annual=annualPeaks(sheets,metric).filter(item=>enabled.includes(item.year)&&item.highest&&(!month||item.highest.date.slice(5,7)===month)).map(item=>({...item,metric}));
- for(const marker of peakMarkerLayout(annual,x,y)){
+ for(const marker of peakMarkerLayout(annual,x,y,curves)){
   const {highest,year,color,px,py,label}=marker,time=highest[metric==='peak'?'systemTime':'eveningTime']||'—';
-  const lineX=px<label.left?label.left:px>label.left+label.width?label.left+label.width:px,lineY=py<label.top?label.top:py>label.top+label.height?label.top+label.height:py;
-  svg+=`<g class="annual-peak-marker" data-peak-year="${year}" data-peak-date="${esc(highest.date)}" aria-label="ปี ${year} สูงสุด ${number(highest[metric])} MW วันที่ ${esc(peakDate(highest.date))} เวลา ${esc(time)}"><line x1="${px}" y1="${py}" x2="${lineX}" y2="${lineY}" stroke="${color}" stroke-width="1"/><circle cx="${px}" cy="${py}" r="6" fill="white" stroke="${color}" stroke-width="2"/><circle cx="${px}" cy="${py}" r="2.5" fill="${color}"/><rect x="${label.left}" y="${label.top}" width="${label.width}" height="${label.height}" rx="4" fill="white" stroke="${color}" stroke-opacity="0.55"/><text x="${label.left+label.width/2}" y="${label.top+16}" text-anchor="middle" style="fill:${color};font-size:13px;font-weight:600">${year} · ${number(highest[metric])} MW</text></g>`;
+  const labelMarkup=label?peakLabelMarkup(label,px,py,color,year,highest[metric]):'';
+  svg+=`<g class="annual-peak-marker" data-peak-year="${year}" data-peak-date="${esc(highest.date)}" aria-label="ปี ${year} สูงสุด ${number(highest[metric])} MW วันที่ ${esc(peakDate(highest.date))} เวลา ${esc(time)}">${labelMarkup}<circle cx="${px}" cy="${py}" r="6" fill="white" stroke="${color}" stroke-width="2"/><circle cx="${px}" cy="${py}" r="2.5" fill="${color}"/></g>`;
  }
- return svg+'<line data-chart-cursor x1="0" x2="0" y1="30" y2="310" stroke="#8295a1" stroke-dasharray="4 4" visibility="hidden"/></svg><div class="chart-readout"><div class="chart-tooltip" role="tooltip" hidden></div></div>';
+ return svg+'<line data-chart-cursor x1="0" x2="0" y1="'+plotTop+'" y2="'+plotBottom+'" stroke="#8295a1" stroke-dasharray="4 4" visibility="hidden"/></svg><div class="chart-readout"><div class="chart-tooltip" role="tooltip" hidden></div></div>';
 }
 if(typeof document!=='undefined'){
  const protectedTableSelector = '.annual-stats-wrap table, .table-wrap table';

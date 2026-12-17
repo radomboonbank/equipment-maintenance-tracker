@@ -134,3 +134,32 @@ test('both Y axes fit the visible years and month, including a single reading',a
   assert(!/NaN|Infinity/.test(chart));
  }
 });
+
+test('peak labels stay close to their markers and clear plotted lines on both axes',async()=>{
+ const {comparisonChart}=await modulePromise;
+ const years=[2567,2568,2569];
+ const months=['',...Array.from({length:12},(_,index)=>String(index+1).padStart(2,'0'))];
+ for(const metric of ['mw','peak'])for(const mode of ['auto','zero'])for(const month of months){
+  const chart=comparisonChart(book.sheets,month,years,metric,mode);
+  const curves=[...chart.matchAll(/<path d="([^"]+)"/g)].flatMap(([,path])=>{
+   const points=[...path.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(([,x,y])=>[Number(x),Number(y)]);
+   return points.slice(1).map(([x,y],index)=>{
+    const [px,py]=points[index];
+    return [Math.min(x,px),Math.min(y,py),Math.max(x,px),Math.max(y,py)];
+   });
+  });
+  const markers=[...chart.matchAll(/<g class="annual-peak-marker"[^>]*>(.*?)<\/g>/g)];
+  const labels=[];
+  for(const [,contents] of markers){
+   const box=contents.match(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/);
+   assert(box,'each peak needs a visible label');
+   const [left,top,width,height]=box.slice(1).map(Number);
+   const right=left+width,bottom=top+height;
+   const [,mx,my]=contents.match(/<circle cx="([^"]+)" cy="([^"]+)"/).map(Number);
+   assert(Math.hypot(Math.max(left-mx,mx-right,0),Math.max(top-my,my-bottom,0))<85);
+   assert(![...curves,...labels].some(([x1,y1,x2,y2])=>left<x2&&right>x1&&top<y2&&bottom>y1),
+    'label overlaps another label or plotted line');
+   labels.push([left,top,right,bottom]);
+  }
+ }
+});
