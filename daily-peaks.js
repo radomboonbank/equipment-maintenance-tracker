@@ -73,6 +73,19 @@ export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.
  return svg+'<line data-chart-cursor x1="0" x2="0" y1="30" y2="310" stroke="#8295a1" stroke-dasharray="4 4" visibility="hidden"/></svg><div class="chart-readout"><div class="chart-tooltip" role="tooltip" hidden></div></div>';
 }
 if(typeof document!=='undefined'){
+ const protectedTableSelector = '.annual-stats-wrap table, .table-wrap table';
+ document.addEventListener('copy', (event) => {
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed) return;
+  const tables = document.querySelectorAll(protectedTableSelector);
+  for (let index = 0; index < selection.rangeCount; index++) {
+   const range = selection.getRangeAt(index);
+   if (Array.from(tables).some((table) => range.intersectsNode(table))) {
+    event.preventDefault();
+    return;
+   }
+  }
+ });
  const $=id=>document.getElementById(id);let book,year,sort='date',direction=-1;
  const monthOptions=months.map((name,index)=>`<option value="${String(index+1).padStart(2,'0')}">${name}</option>`).join('');
  $('month').innerHTML+=monthOptions;
