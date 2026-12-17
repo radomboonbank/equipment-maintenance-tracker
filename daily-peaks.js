@@ -67,6 +67,21 @@ function leaderTouchesLabel(leader,box){
  return true;
 }
 
+function leadersIntersect(a,b){
+ const ax=a.x2-a.x1,ay=a.y2-a.y1,bx=b.x2-b.x1,by=b.y2-b.y1;
+ const dx=b.x1-a.x1,dy=b.y1-a.y1,det=ax*by-ay*bx;
+ const sameOrigin=dx===0&&dy===0;
+ if(det!==0){
+  if(sameOrigin)return false; // Two years can share the same measured peak.
+  const alongA=(dx*by-dy*bx)/det,alongB=(dx*ay-dy*ax)/det;
+  return alongA>=0&&alongA<=1&&alongB>=0&&alongB<=1;
+ }
+ if(dx*ay-dy*ax!==0)return false;
+ const first=dx*ax+dy*ay,last=first+bx*ax+by*ay;
+ const left=Math.max(0,Math.min(first,last)),right=Math.min(ax*ax+ay*ay,Math.max(first,last));
+ return sameOrigin?left<right:left<=right;
+}
+
 export function peakMarkerLayout(peaks,x,y,curves=[]){
  const width=160,height=24,leftLimit=70,rightLimit=1175-width,topLimit=4,bottomLimit=310-height;
  const markers=peaks.map(item=>({...item,px:x(comparisonDay(item.highest.date)),py:y(item.highest[item.metric])}));
@@ -97,7 +112,7 @@ export function peakMarkerLayout(peaks,x,y,curves=[]){
   const label=candidates.find(box=>{
    const leader=lineTo(box);
    return !placed.some(other=>boxesOverlap(box,other.label,6)||
-    leaderTouchesLabel(leader,other.label)||leaderTouchesLabel(other.leader,box))&&
+    leaderTouchesLabel(leader,other.label)||leaderTouchesLabel(other.leader,box)||leadersIntersect(leader,other.leader))&&
     !markerBoxes.some(dot=>boxesOverlap(box,dot,3))&&!segments.some(line=>boxesOverlap(box,line,2));
   });
   if(label)placed.push({label,leader:lineTo(label)});

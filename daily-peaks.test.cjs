@@ -137,9 +137,9 @@ test('both Y axes fit the visible years and month, including a single reading',a
 
 test('peak labels stay close to their markers and clear plotted lines on both axes',async()=>{
  const {comparisonChart}=await modulePromise;
- const years=[2567,2568,2569];
+ const yearSets=[[2567],[2568],[2569],[2567,2568],[2567,2569],[2568,2569],[2567,2568,2569]];
  const months=['',...Array.from({length:12},(_,index)=>String(index+1).padStart(2,'0'))];
- for(const metric of ['mw','peak'])for(const mode of ['auto','zero'])for(const month of months){
+ for(const metric of ['mw','peak'])for(const mode of ['auto','zero'])for(const month of months)for(const years of yearSets){
   const chart=comparisonChart(book.sheets,month,years,metric,mode);
   const curves=[...chart.matchAll(/<path d="([^"]+)"/g)].flatMap(([,path])=>{
    const points=[...path.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(([,x,y])=>[Number(x),Number(y)]);
@@ -167,6 +167,10 @@ test('peak labels stay close to their markers and clear plotted lines on both ax
    assert(!labels.some(other=>overlaps(other,leader))&&!leaders.some(other=>overlaps(label,other)),
     'leader crosses another peak label');
    labels.push(label);
+   const side=([a,b,c,d],x,y)=>(c-a)*(y-b)-(d-b)*(x-a);
+   const straddles=(a,b)=>side(a,b[0],b[1])*side(a,b[2],b[3])<0;
+   assert(!leaders.some(other=>straddles(leader,other)&&straddles(other,leader)),
+    'peak leader lines cross');
    leaders.push(leader);
   }
  }
