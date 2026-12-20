@@ -16,6 +16,7 @@ import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-s
 import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261206-plant-admin-edit';
 import {encodeSeverityRecord,decodeSeverityRecord,capacitorSeverityLabels,readCapacitorSeverity,capacitorSeverityLabel} from './severity-record.js?v=20261207-capacitor-options-layout';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
+import {createPeakDashboardBridge} from './daily-peak-store.js?v=20261219-dashboard-session';
 import {createConstructionStore} from './construction-store.js?v=20261201-blue-stamp';
 import {createAlarmStore} from './alarm-store.js?v=20261201-blue-stamp';
 import {createLoginGuard,createPresence} from './presence.js?v=20261112-single-login';
@@ -618,6 +619,7 @@ $('#delete').onclick=async()=>{
  try{const original=editing,deletingUid=user.uid,deletingGeneration=generation;await cloud.runTransaction(cloud.db,async t=>{const ref=cloud.doc(cloud.db,'equipment',original.id),snap=await t.get(ref);if(generation!==deletingGeneration||user?.uid!==deletingUid||role!=='admin'||!['super admin','king admin'].includes(memberDuty))throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');if(!snap.exists()||snap.data().revision!==original.revision)throw Error('ข้อมูลเปลี่ยนแปลง กรุณาเปิดใหม่');t.delete(ref)});$('#editor').close();toast('ลบรายการแล้ว')}catch(err){toast('ลบไม่สำเร็จ: '+err.message)}finally{busy=false;$('#delete').disabled=false}
 };
 function resetSession(){
+ peakDashboardBridge.invalidate();
  highlightHearts.reset();
  generation++;
  unsubscribeInventory?.();unsubscribeInventory=null;
@@ -694,6 +696,9 @@ async function logoutSession(expired=false){
  try{await cloud.signOut(cloud.auth)}catch(err){toast(err.message)}
 }
 const loginGuard=createLoginGuard({onLost:async message=>{await logoutSession();$('#login-status').textContent=message}});
+const peakDashboardBridge=createPeakDashboardBridge({origin:location.origin,getSession:()=>({cloud,user,generation}),onActivity:()=>{idleSession.check();idleSession.activity();}});
+window.addEventListener('message',peakDashboardBridge.handle);
+window.addEventListener('pagehide',peakDashboardBridge.invalidate);
 const idleSession=createIdleSession({timeout:()=>memberDuty==='super admin'?45*60*1000:15*60*1000,isExempt:()=>role==='admin'&&memberDuty==='king admin',onExpire:()=>{void logoutSession(true)}});
 for(const event of ['pointerdown','pointermove','keydown','input','scroll','touchstart'])document.addEventListener(event,e=>{if(e.isTrusted)idleSession.activity()},{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)idleSession.check()});
@@ -734,6 +739,15 @@ $('#export-pdf').onclick=()=>{
 
 
 $('#dashboard').addEventListener('click',e=>{
+ const dailyPeak=e.target.closest('.daily-peaks-link');
+ if(dailyPeak&&user){
+  e.preventDefault();
+  const url=new URL(dailyPeak.href);url.searchParams.set('dashboard','1');
+  const page=window.open(url.href,'_blank');
+  if(page){peakDashboardBridge.register(page);page.focus();}
+  else toast('กรุณาอนุญาตให้เปิดแท็บใหม่เพื่อดูข้อมูลพีครายวัน');
+  return;
+ }
  const heart=e.target.closest('[data-highlight-heart]');
  if(heart){void highlightHearts.toggle(heart.dataset.highlightHeart);return;}
  const peak=e.target.closest('[data-inventory-peak]');

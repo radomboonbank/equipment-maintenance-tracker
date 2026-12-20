@@ -235,12 +235,27 @@ if(typeof document!=='undefined'){
  document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>{window.close();if(!window.closed)location.href='./';}));
  const refreshAll=()=>{render();renderEvening();renderSystem();for(const [id,metric,timeField] of [['evening-maxima','mw','eveningTime'],['system-maxima','peak','systemTime']])$(id).innerHTML='<table class="annual-stats"><thead><tr><th>ปี พ.ศ.</th><th>ค่าสูงสุด (MW)</th><th>วันที่</th><th>เวลา (น.)</th></tr></thead><tbody>'+annualPeaks(book.sheets,metric).map(item=>`<tr><th>${item.year}</th><td class="peak-value">${number(item.highest?.[metric])}</td><td>${item.highest?esc(peakDate(item.highest.date)):'—'}</td><td>${esc(item.highest?.[timeField]||'—')}</td></tr>`).join('')+'</tbody></table>';};
  async function setupPeakActions(){
-  const {topPeakRows,validateDailyPeak,mergeDailyPeaks,connectDailyPeaks}=await import('./daily-peak-store.js?v=20261219-row-delete');
-  const top=$('top-five-dialog'),add=$('daily-add-dialog'),form=$('daily-peak-form'),status=$('daily-save-status');let cloud,updates=[],expectedRevision=0,connectingError='',mode='add';
+  const {topPeakRows,validateDailyPeak,mergeDailyPeaks,connectDailyPeaks}=await import('./daily-peak-store.js?v=20261219-dashboard-session');
+  const top=$('top-five-dialog'),add=$('daily-add-dialog'),form=$('daily-peak-form'),status=$('daily-save-status');let cloud,updates=[],expectedRevision=0,connectingError='',mode='add',accessState='login';
   const f=name=>form.elements.namedItem(name);
   const renderTop=()=>{$('top-five-results').innerHTML=[['mw','Evening Peak · อปก.','eveningTime'],['peak','System Peak · กฟผ.','systemTime']].map(([metric,title,time])=>'<section><h3>'+title+'</h3><table><thead><tr><th>อันดับ</th><th>MW</th><th>วันที่</th><th>เวลา</th></tr></thead><tbody>'+topPeakRows(book.sheets,metric,$('top-five-year').value).map((r,i)=>`<tr><td>${i+1}</td><td>${number(r[metric])}</td><td>${esc(peakDate(r.date))}</td><td>${esc(r[time]||'—')}</td></tr>`).join('')+'</tbody></table></section>').join('');};
   const topYears=()=>{const selected=$('top-five-year').value;$('top-five-year').innerHTML='<option value="">ทุกปี</option>'+book.sheets.map(s=>`<option value="${s.year}">ปี ${s.year}</option>`).join('');$('top-five-year').value=selected;};topYears();
-  $('top-five-open').disabled=$('daily-add-open').disabled=false;peakActionsReady=true;render();
+  $('top-five-open').disabled=false;
+  function updateAccess(access){
+   accessState=access.state;
+   const authorized=accessState==='authorized';
+   $('daily-login').hidden=authorized||accessState==='denied'||accessState==='expired';
+   peakActionsReady=authorized||accessState==='login';
+   $('daily-access-status').textContent=authorized
+    ?'เข้าสู่ระบบแล้ว'+(access.name?' · '+access.name:'')+' · เพิ่ม แก้ไข และลบข้อมูลได้'
+    :accessState==='denied'?'บัญชีนี้มีสิทธิ์ดูข้อมูลเท่านั้น'
+    :accessState==='expired'?'เซสชัน Dashboard สิ้นสุดแล้ว กรุณาเข้าสู่ระบบและเปิดหน้าพีครายวันใหม่'
+    :'เข้าสู่ระบบเมื่อบันทึกข้อมูล';
+   if(inlineEditor&&accessState==='expired'){
+    inlineEditor.details.querySelector('[role=status]').textContent=$('daily-access-status').textContent;
+   }
+   render();
+  }
   $('top-five-open').onclick=()=>{renderTop();top.showModal();};$('top-five-year').onchange=renderTop;
   document.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>{if(b.closest('dialog')!==add||!form.querySelector('[type=submit]').disabled)b.closest('dialog').close();});
   const checkDate=()=>{
@@ -255,6 +270,7 @@ if(typeof document!=='undefined'){
   f('date').onchange=checkDate;add.addEventListener('close',()=>{f('password').value='';});
   add.addEventListener('cancel',event=>{if(form.querySelector('[type=submit]').disabled)event.preventDefault();});
   const openForm=(date,action='add')=>{
+   if(!peakActionsReady)return;
    form.reset();mode=action;f('date').readOnly=mode!=='add';status.textContent=connectingError;
    status.removeAttribute('data-success');status.removeAttribute('data-error');
    $('daily-add-title').textContent=mode==='delete'?'ยืนยันลบข้อมูล MW รายวัน':mode==='edit'?'แก้ไขข้อมูล MW รายวัน':'เพิ่มข้อมูล MW รายวัน';
@@ -268,7 +284,7 @@ if(typeof document!=='undefined'){
   };
   $('daily-add-open').onclick=()=>openForm(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
   function startInlineEdit(date){
-   if(inlineEditor)return;
+   if(inlineEditor||!peakActionsReady)return;
    const old=book.sheets.flatMap(s=>s.rows).find(row=>row.date===date);
    if(!old)return;
    const revision=updates.find(row=>row.date===date)?.revision||0;
@@ -305,12 +321,13 @@ if(typeof document!=='undefined'){
     const controls=[...Object.values(inputs),username,password,save,cancel];
     try{
      const value=validateDailyPeak({date,...Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value]))});
+     if(!peakActionsReady)throw Error($('daily-access-status').textContent);
      if(!cloud)throw Error(connectingError||'ยังเชื่อมต่อ Firebase ไม่สำเร็จ กรุณาลองอีกครั้ง');
      controls.forEach(control=>control.disabled=true);
      message.textContent='กำลังบันทึกลง Firebase…';message.removeAttribute('data-error');
      const savedRevision=await cloud.save(value,{username:username.value,password:password.value,replace:true,revision});
      if((updates.find(r=>r.date===date)?.revision||0)<=savedRevision)updates=[...updates.filter(r=>r.date!==date),{...value,revision:savedRevision}];
-     password.value='';$('daily-login').hidden=true;inlineEditor=null;
+     password.value='';$('daily-login').hidden=true;accessState='authorized';inlineEditor=null;
      book=mergeDailyPeaks(sourceBook,updates);refreshAll();topYears();if(top.open)renderTop();
      $('status').textContent='บันทึกการแก้ไขวันที่ '+peakDate(date)+' สำเร็จแล้ว · '+$('status').textContent;
     }catch(error){
@@ -326,14 +343,24 @@ if(typeof document!=='undefined'){
    if(button.dataset.deleteDate)openForm(button.dataset.deleteDate,'delete');
    else startInlineEdit(button.dataset.editDate);
   });
-  form.onsubmit=async event=>{event.preventDefault();const submit=form.querySelector('[type=submit]');status.removeAttribute('data-success');status.dataset.error='false';try{const row=mode==='delete'?{date:f('date').value,deleted:true}:validateDailyPeak(Object.fromEntries(new FormData(form)));if(!$('replace-label').hidden&&!f('replace').checked)throw Error('กรุณายืนยันแทนที่ข้อมูลเดิมของวันที่นี้');if(!cloud)throw Error(connectingError||'ยังเชื่อมต่อ Firebase ไม่สำเร็จ กรุณาลองอีกครั้ง');submit.disabled=true;status.textContent=mode==='delete'?'กำลังลบข้อมูลจาก Firebase…':'กำลังบันทึกลง Firebase…';
+  form.onsubmit=async event=>{event.preventDefault();const submit=form.querySelector('[type=submit]');status.removeAttribute('data-success');status.dataset.error='false';try{const row=mode==='delete'?{date:f('date').value,deleted:true}:validateDailyPeak(Object.fromEntries(new FormData(form)));if(!$('replace-label').hidden&&!f('replace').checked)throw Error('กรุณายืนยันแทนที่ข้อมูลเดิมของวันที่นี้');if(!peakActionsReady)throw Error($('daily-access-status').textContent);if(!cloud)throw Error(connectingError||'ยังเชื่อมต่อ Firebase ไม่สำเร็จ กรุณาลองอีกครั้ง');submit.disabled=true;status.textContent=mode==='delete'?'กำลังลบข้อมูลจาก Firebase…':'กำลังบันทึกลง Firebase…';
    const credentials={username:f('username').value,password:f('password').value,revision:expectedRevision};
-   const savedRevision=mode==='delete'?await cloud.remove(row.date,credentials):await cloud.save(row,{...credentials,replace:mode==='edit'||f('replace').checked});f('password').value='';f('username').value='';$('daily-login').hidden=true;if(mode==='add'){year=Number(row.date.slice(0,4))+543;$('month').value='';$('search').value='';}
+   const savedRevision=mode==='delete'?await cloud.remove(row.date,credentials):await cloud.save(row,{...credentials,replace:mode==='edit'||f('replace').checked});f('password').value='';f('username').value='';$('daily-login').hidden=true;accessState='authorized';if(mode==='add'){year=Number(row.date.slice(0,4))+543;$('month').value='';$('search').value='';}
    if((updates.find(r=>r.date===row.date)?.revision||0)<=savedRevision)updates=[...updates.filter(r=>r.date!==row.date),{...row,revision:savedRevision}];
    expectedRevision=savedRevision;book=mergeDailyPeaks(sourceBook,updates);refreshAll();topYears();$('replace-label').hidden=mode!=='add';f('replace').checked=true;status.dataset.success='true';
    if(mode==='delete'){add.close();$('status').textContent='ลบข้อมูลวันที่ '+peakDate(row.date)+' สำเร็จแล้ว · '+$('status').textContent;}
    else status.textContent='บันทึกข้อมูลลง Firebase สำเร็จแล้ว';}catch(error){status.dataset.error='true';status.textContent=error.code?.startsWith('auth/')?'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจรหัสพนักงานและรหัสผ่าน':error.code==='permission-denied'?'บันทึกไม่ได้ กรุณาตรวจสิทธิ์บัญชีและกฎ Firebase':error.message;}finally{submit.disabled=false;}};
-  try{cloud=await connectDailyPeaks();cloud.listen(rows=>{connectingError='';updates=rows;book=mergeDailyPeaks(sourceBook,updates);refreshAll();topYears();if(top.open)renderTop();},()=>{connectingError='ยังโหลดข้อมูลเพิ่มเติมจาก Firebase ไม่ได้ · กราฟแสดงข้อมูลต้นฉบับ';if(add.open)status.textContent=connectingError;});}catch{connectingError='เชื่อมต่อ Firebase ไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ต';}
+  try{
+   cloud=await connectDailyPeaks();
+   cloud.listen(rows=>{connectingError='';updates=rows;book=mergeDailyPeaks(sourceBook,updates);refreshAll();topYears();if(top.open)renderTop();},
+    ()=>{connectingError='ยังโหลดข้อมูลเพิ่มเติมจาก Firebase ไม่ได้ · กราฟแสดงข้อมูลต้นฉบับ';if(add.open)status.textContent=connectingError;});
+   cloud.onEnd?.(()=>updateAccess({state:'expired'}));
+   updateAccess(await cloud.access());
+  }catch(error){
+   connectingError=error.message||'เชื่อมต่อ Firebase ไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ต';
+   if(cloud?.dashboardSession)updateAccess({state:'expired'});
+   else updateAccess({state:'login'});
+  }
  }
  fetch('./daily-peaks-data.json?v=20261217-smooth').then(response=>{if(!response.ok)throw Error();return response.json();}).then(data=>{book=data;sourceBook=structuredClone(data);year=Math.max(...book.sheets.map(sheet=>sheet.year));render();renderEvening();renderSystem();for(const [id,metric,timeField] of [['evening-maxima','mw','eveningTime'],['system-maxima','peak','systemTime']])$(id).innerHTML='<table class="annual-stats" aria-label="'+(metric==='mw'?'Evening Peak':'System Peak')+' สูงสุดรายปี"><thead><tr><th scope="col">ปี พ.ศ.</th><th scope="col">ค่าสูงสุด (MW)</th><th scope="col">วันที่</th><th scope="col">เวลา (น.)</th></tr></thead><tbody>'+annualPeaks(book.sheets,metric).map(item=>`<tr><th scope="row"><i style="background:${item.color}" aria-hidden="true"></i>${item.year}</th><td class="peak-value">${number(item.highest?.[metric])}</td><td>${item.highest?esc(peakDate(item.highest.date)):'ไม่มีข้อมูล'}</td><td>${esc(item.highest?.[timeField]||'—')}</td></tr>`).join('')+'</tbody></table>';setupPeakActions();}).catch(()=>{$('status').textContent='โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้าเว็บเพื่อลองอีกครั้ง';$('comparison-chart').textContent=$('system-chart').textContent='โหลดข้อมูลกราฟไม่สำเร็จ';});
 }
