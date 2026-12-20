@@ -179,7 +179,7 @@ if(typeof document!=='undefined'){
    }
   }
  });
- const $=id=>document.getElementById(id);let book,sourceBook,year,sort='date',direction=-1,peakActionsReady=false;
+ const $=id=>document.getElementById(id);let book,sourceBook,year,sort='date',direction=-1,peakActionsReady=false,inlineEditor=null;
  const monthOptions=months.map((name,index)=>`<option value="${String(index+1).padStart(2,'0')}">${name}</option>`).join('');
  $('month').innerHTML+=monthOptions;
  const initComparison=(monthId,axisId,yearsId,chartId,metric,timeField)=>{
@@ -215,6 +215,17 @@ if(typeof document!=='undefined'){
   $('period').textContent=sheet.rows.length?'ข้อมูลวันที่ '+peakDate(sheet.rows[0].date)+'–'+peakDate(sheet.rows.at(-1).date)+' · ช่องที่ไม่มีข้อมูลในไฟล์แสดงเป็น —':'ไม่มีข้อมูลในปีที่เลือก';
   $('summary').innerHTML=`<article><span>วันที่แสดง</span><strong>${summary.count.toLocaleString('th-TH')} วัน</strong><small>จาก ${sheet.rows.length} วันในปีที่เลือก</small></article><article><span>Evening Peak สูงสุดในรายการที่แสดง</span><strong>${number(summary.highest?.mw)} MW</strong><small>${summary.highest?esc(peakDate(summary.highest.date)+' · '+(summary.highest.eveningTime||'—')+' น.'):'—'}</small></article><article><span>ค่าเฉลี่ย Evening Peak ในรายการที่แสดง</span><strong>${number(summary.average)} MW</strong></article>`;
   $('rows').innerHTML=rows.map(row=>`<tr${row.mw===summary.highest?.mw?' class="maximum"':''}><td>${esc(peakDate(row.date))}</td><td>${esc(row.eveningTime??'—')}</td><td>${number(row.mw)}</td><td>${esc(row.systemTime??'—')}</td><td>${number(row.peak)}</td><td><button type="button" class="peak-edit-button" data-edit-date="${esc(row.date)}" aria-label="แก้ไขข้อมูลวันที่ ${esc(peakDate(row.date))}" ${peakActionsReady?'':'disabled'}>แก้ไข</button> <button type="button" class="peak-delete-button" data-delete-date="${esc(row.date)}" aria-label="ลบข้อมูลวันที่ ${esc(peakDate(row.date))}" ${peakActionsReady?'':'disabled'}>ลบ</button></td></tr>`).join('')||'<tr><td colspan="6">ไม่พบข้อมูลตามเงื่อนไข</td></tr>';
+  if(inlineEditor){
+   const current=Array.from($('rows').querySelectorAll('[data-edit-date]')).find(button=>button.dataset.editDate===inlineEditor.date);
+   if(current)current.closest('tr').replaceWith(inlineEditor.row);
+   else $('rows').prepend(inlineEditor.row);
+   inlineEditor.row.after(inlineEditor.details);
+  }
+  const busyEditing=Boolean(inlineEditor);
+  for(const button of document.querySelectorAll('#years button,#rows [data-edit-date],#rows [data-delete-date],[data-sort],#daily-add-open')){
+   button.disabled=busyEditing||(!peakActionsReady&&(button.matches('[data-edit-date],[data-delete-date],#daily-add-open')));
+  }
+  $('month').disabled=$('search').disabled=busyEditing;
   $('status').textContent=`แสดง ${rows.length} จาก ${sheet.rows.length} วัน · แถวสีฟ้าคือ Evening Peak สูงสุดในรายการที่แสดง`;
   $('source').textContent='แหล่งข้อมูล: '+book.sourceFile+' · ชีต '+year+' · ช่องว่างในไฟล์แสดงเป็น —'+(book.supplementSource?' · '+book.supplementSource:'');
  };
@@ -256,9 +267,64 @@ if(typeof document!=='undefined'){
    f('date').value=date;checkDate();add.showModal();
   };
   $('daily-add-open').onclick=()=>openForm(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+  function startInlineEdit(date){
+   if(inlineEditor)return;
+   const old=book.sheets.flatMap(s=>s.rows).find(row=>row.date===date);
+   if(!old)return;
+   const revision=updates.find(row=>row.date===date)?.revision||0;
+   const original=Array.from($('rows').querySelectorAll('[data-edit-date]')).find(button=>button.dataset.editDate===date).closest('tr');
+   const row=original.cloneNode(true);
+   row.classList.add('inline-peak-edit');
+   const fields=[
+    ['eveningTime','time','เวลา Evening Peak'],['mw','number','Requirement (MW)'],
+    ['systemTime','time','เวลา System Peak'],['peak','number','Peak (MW)']
+   ];
+   const inputs={};
+   fields.forEach(([key,type,label],index)=>{
+    const input=document.createElement('input');
+    input.type=type;input.name=key;input.required=true;input.value=old[key]??'';
+    input.setAttribute('aria-label',label+' วันที่ '+peakDate(date));
+    if(type==='number'){input.min='0';input.max='1000000';input.step='any';}
+    row.cells[index+1].replaceChildren(input);inputs[key]=input;
+   });
+   row.cells[5].innerHTML='<button type="button" class="peak-edit-button" data-inline-save>บันทึก</button> <button type="button" class="peak-cancel-button" data-inline-cancel>ยกเลิก</button>';
+   const save=row.querySelector('[data-inline-save]'),cancel=row.querySelector('[data-inline-cancel]');
+   const details=document.createElement('tr');
+   details.className='inline-peak-details';
+   details.innerHTML='<td colspan="6"><div class="inline-peak-login"><label>รหัสพนักงาน<input name="username" autocomplete="username"></label><label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password"></label></div><p role="status" aria-live="polite"></p></td>';
+   const login=details.querySelector('.inline-peak-login'),message=details.querySelector('[role=status]');
+   const username=login.querySelector('[name=username]'),password=login.querySelector('[name=password]');
+   login.hidden=$('daily-login').hidden;
+   message.textContent=login.hidden?'แก้ไขค่าแล้วกดบันทึกหรือยกเลิก':'กรอกบัญชีที่มีสิทธิ์แก้ไขเพื่อบันทึก';
+   inlineEditor={date,row,details};
+   render();
+   inputs.eveningTime.focus({preventScroll:true});
+   cancel.onclick=()=>{password.value='';inlineEditor=null;render();};
+   save.onclick=async()=>{
+    if(!Object.values(inputs).every(input=>input.reportValidity()))return;
+    const controls=[...Object.values(inputs),username,password,save,cancel];
+    try{
+     const value=validateDailyPeak({date,...Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value]))});
+     if(!cloud)throw Error(connectingError||'ยังเชื่อมต่อ Firebase ไม่สำเร็จ กรุณาลองอีกครั้ง');
+     controls.forEach(control=>control.disabled=true);
+     message.textContent='กำลังบันทึกลง Firebase…';message.removeAttribute('data-error');
+     const savedRevision=await cloud.save(value,{username:username.value,password:password.value,replace:true,revision});
+     if((updates.find(r=>r.date===date)?.revision||0)<=savedRevision)updates=[...updates.filter(r=>r.date!==date),{...value,revision:savedRevision}];
+     password.value='';$('daily-login').hidden=true;inlineEditor=null;
+     book=mergeDailyPeaks(sourceBook,updates);refreshAll();topYears();if(top.open)renderTop();
+     $('status').textContent='บันทึกการแก้ไขวันที่ '+peakDate(date)+' สำเร็จแล้ว · '+$('status').textContent;
+    }catch(error){
+     message.dataset.error='true';
+     message.textContent=error.code?.startsWith('auth/')?'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจรหัสพนักงานและรหัสผ่าน':error.code==='permission-denied'?'บันทึกไม่ได้ กรุณาตรวจสิทธิ์บัญชีและกฎ Firebase':error.message;
+    }finally{controls.forEach(control=>control.disabled=false);}
+   };
+   row.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')){event.preventDefault();save.click();}});
+  }
   $('rows').addEventListener('click',event=>{
    const button=event.target.closest('[data-edit-date],[data-delete-date]');
-   if(button)openForm(button.dataset.deleteDate||button.dataset.editDate,button.dataset.deleteDate?'delete':'edit');
+   if(!button||inlineEditor)return;
+   if(button.dataset.deleteDate)openForm(button.dataset.deleteDate,'delete');
+   else startInlineEdit(button.dataset.editDate);
   });
   form.onsubmit=async event=>{event.preventDefault();const submit=form.querySelector('[type=submit]');status.removeAttribute('data-success');status.dataset.error='false';try{const row=mode==='delete'?{date:f('date').value,deleted:true}:validateDailyPeak(Object.fromEntries(new FormData(form)));if(!$('replace-label').hidden&&!f('replace').checked)throw Error('กรุณายืนยันแทนที่ข้อมูลเดิมของวันที่นี้');if(!cloud)throw Error(connectingError||'ยังเชื่อมต่อ Firebase ไม่สำเร็จ กรุณาลองอีกครั้ง');submit.disabled=true;status.textContent=mode==='delete'?'กำลังลบข้อมูลจาก Firebase…':'กำลังบันทึกลง Firebase…';
    const credentials={username:f('username').value,password:f('password').value,revision:expectedRevision};
