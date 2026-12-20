@@ -172,12 +172,13 @@ function bindPeakTimeChoices(input){
  wrapper.className='peak-time-choices';
  const details=document.createElement('details');
  const summary=document.createElement('summary');
- summary.textContent='เลือกเวลา';
+ summary.title='เลือกเวลาแบบ 24 ชั่วโมง';
  summary.setAttribute('aria-label','เลือก'+description+' แบบ 24 ชั่วโมง');
+ const icon=document.createElement('span');icon.className='peak-clock-icon';icon.setAttribute('aria-hidden','true');summary.append(icon);
  const selectors=document.createElement('div');selectors.className='peak-time-dropdowns';
  function makeSelect(part,count){
   const select=document.createElement('select');
-  select.setAttribute('aria-label',description+' '+part);
+  select.setAttribute('aria-label',description+' '+part);select.size=5;
   select.add(new Option('—',''));
   for(let i=0;i<count;i++){
    const value=String(i).padStart(2,'0');
@@ -188,21 +189,34 @@ function bindPeakTimeChoices(input){
  const hours=makeSelect('ชั่วโมง 00–23',24),minutes=makeSelect('นาที 00–59',60);
  const colon=document.createElement('span');colon.textContent=':';colon.setAttribute('aria-hidden','true');
  selectors.append(hours,colon,minutes);details.append(summary,selectors);
- const anchor=label||input;
- anchor.before(wrapper);wrapper.append(anchor,details);
+ const field=document.createElement('div');field.className='peak-time-field';
+ const anchor=label||input;anchor.before(wrapper);
+ if(label){
+  input.id=input.id||'daily-peak-time-'+input.name;
+  label.htmlFor=input.id;
+  wrapper.append(label);
+ }
+ field.append(input,details);wrapper.append(field);
  const sync=()=>{
   const match=input.value.match(/^([01][0-9]|2[0-3]):([0-5][0-9])$/);
   hours.value=match?.[1]||'';minutes.value=match?.[2]||'';
  };
  input.addEventListener('input',sync);
- details.addEventListener('toggle',()=>{if(details.open)sync();});
- function update(){
+ let minuteChosen=false;
+ summary.addEventListener('click',()=>{if(!details.open){minuteChosen=false;sync();}});
+ function update(event){
+  if(event.currentTarget===minutes)minuteChosen=true;
   if(hours.value!==''&&minutes.value!==''){
    input.value=hours.value+':'+minutes.value;
    input.dispatchEvent(new Event('change',{bubbles:true}));
+   if(minuteChosen)details.open=false;
   }else input.value='';
  }
  hours.addEventListener('change',update);minutes.addEventListener('change',update);
+ for(const select of [hours,minutes]){
+  select.addEventListener('click',event=>{if(details.open&&event.target.tagName==='OPTION')update(event);});
+  select.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();update(event);}});
+ }
  sync();
  return ()=>{sync();details.open=false;};
 }
