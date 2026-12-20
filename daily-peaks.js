@@ -292,8 +292,8 @@ if(typeof document!=='undefined'){
    const row=original.cloneNode(true);
    row.classList.add('inline-peak-edit');
    const fields=[
-    ['eveningTime','time','เวลา Evening Peak'],['mw','number','Requirement (MW)'],
-    ['systemTime','time','เวลา System Peak'],['peak','number','Peak (MW)']
+    ['eveningTime','text','เวลา Evening Peak'],['mw','number','Requirement (MW)'],
+    ['systemTime','text','เวลา System Peak'],['peak','number','Peak (MW)']
    ];
    const inputs={};
    fields.forEach(([key,type,label],index)=>{
@@ -301,6 +301,7 @@ if(typeof document!=='undefined'){
     input.type=type;input.name=key;input.required=true;input.value=old[key]??'';
     input.setAttribute('aria-label',label+' วันที่ '+peakDate(date));
     if(type==='number'){input.min='0';input.max='1000000';input.step='any';}
+    else{input.pattern='([01][0-9]|2[0-3]):[0-5][0-9]';input.maxLength=5;input.placeholder='HH:mm';input.title='กรอกเวลา 24 ชั่วโมง เช่น 21:30';}
     row.cells[index+1].replaceChildren(input);inputs[key]=input;
    });
    row.cells[5].innerHTML='<button type="button" class="peak-edit-button" data-inline-save>บันทึก</button> <button type="button" class="peak-cancel-button" data-inline-cancel>ยกเลิก</button>';
