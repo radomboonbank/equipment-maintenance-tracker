@@ -165,6 +165,47 @@ export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.
  }
  return svg+'<line data-chart-cursor x1="0" x2="0" y1="'+plotTop+'" y2="'+plotBottom+'" stroke="#8295a1" stroke-dasharray="4 4" visibility="hidden"/></svg><div class="chart-readout"><div class="chart-tooltip" role="tooltip" hidden></div></div>';
 }
+function bindPeakTimeChoices(input){
+ const label=input.closest('label');
+ const description=input.getAttribute('aria-label')||label?.firstChild?.textContent.trim()||'เวลา';
+ const wrapper=document.createElement('div');
+ wrapper.className='peak-time-choices';
+ const details=document.createElement('details');
+ const summary=document.createElement('summary');
+ summary.textContent='เลือกเวลา';
+ summary.setAttribute('aria-label','เลือก'+description+' แบบ 24 ชั่วโมง');
+ const selectors=document.createElement('div');selectors.className='peak-time-dropdowns';
+ function makeSelect(part,count){
+  const select=document.createElement('select');
+  select.setAttribute('aria-label',description+' '+part);
+  select.add(new Option('—',''));
+  for(let i=0;i<count;i++){
+   const value=String(i).padStart(2,'0');
+   select.add(new Option(value,value));
+  }
+  return select;
+ }
+ const hours=makeSelect('ชั่วโมง 00–23',24),minutes=makeSelect('นาที 00–59',60);
+ const colon=document.createElement('span');colon.textContent=':';colon.setAttribute('aria-hidden','true');
+ selectors.append(hours,colon,minutes);details.append(summary,selectors);
+ const anchor=label||input;
+ anchor.before(wrapper);wrapper.append(anchor,details);
+ const sync=()=>{
+  const match=input.value.match(/^([01][0-9]|2[0-3]):([0-5][0-9])$/);
+  hours.value=match?.[1]||'';minutes.value=match?.[2]||'';
+ };
+ input.addEventListener('input',sync);
+ details.addEventListener('toggle',()=>{if(details.open)sync();});
+ function update(){
+  if(hours.value!==''&&minutes.value!==''){
+   input.value=hours.value+':'+minutes.value;
+   input.dispatchEvent(new Event('change',{bubbles:true}));
+  }else input.value='';
+ }
+ hours.addEventListener('change',update);minutes.addEventListener('change',update);
+ sync();
+ return ()=>{sync();details.open=false;};
+}
 if(typeof document!=='undefined'){
  const protectedTableSelector = '.annual-stats-wrap table, .table-wrap table';
  document.addEventListener('copy', (event) => {
@@ -238,6 +279,7 @@ if(typeof document!=='undefined'){
   const {topPeakRows,validateDailyPeak,mergeDailyPeaks,connectDailyPeaks}=await import('./daily-peak-store.js?v=20261219-dashboard-session');
   const top=$('top-five-dialog'),add=$('daily-add-dialog'),form=$('daily-peak-form'),status=$('daily-save-status');let cloud,updates=[],expectedRevision=0,connectingError='',mode='add',accessState='login';
   const f=name=>form.elements.namedItem(name);
+  const resetTimeChoices=[f('eveningTime'),f('systemTime')].map(bindPeakTimeChoices);
   const renderTop=()=>{$('top-five-results').innerHTML=[['mw','Evening Peak · อปก.','eveningTime'],['peak','System Peak · กฟผ.','systemTime']].map(([metric,title,time])=>'<section><h3>'+title+'</h3><table><thead><tr><th>อันดับ</th><th>MW</th><th>วันที่</th><th>เวลา</th></tr></thead><tbody>'+topPeakRows(book.sheets,metric,$('top-five-year').value).map((r,i)=>`<tr><td>${i+1}</td><td>${number(r[metric])}</td><td>${esc(peakDate(r.date))}</td><td>${esc(r[time]||'—')}</td></tr>`).join('')+'</tbody></table></section>').join('');};
   const topYears=()=>{const selected=$('top-five-year').value;$('top-five-year').innerHTML='<option value="">ทุกปี</option>'+book.sheets.map(s=>`<option value="${s.year}">ปี ${s.year}</option>`).join('');$('top-five-year').value=selected;};topYears();
   $('top-five-open').disabled=false;
@@ -266,6 +308,7 @@ if(typeof document!=='undefined'){
     ?'ยืนยันลบข้อมูล Evening Peak และ System Peak ของวันที่ '+peakDate(f('date').value)+' ออกจากตารางและกราฟทั้งหมดหรือไม่?'
     :mode==='edit'?'แก้ไขข้อมูลของวันที่ '+peakDate(f('date').value):old?'วันที่นี้มีข้อมูลแล้ว หากบันทึกจะต้องยืนยันแทนที่ทั้งสองค่า':'';
    for(const k of ['eveningTime','mw','systemTime','peak'])f(k).value=old?.[k]??'';
+   resetTimeChoices.forEach(reset=>reset());
   };
   f('date').onchange=checkDate;add.addEventListener('close',()=>{f('password').value='';});
   add.addEventListener('cancel',event=>{if(form.querySelector('[type=submit]').disabled)event.preventDefault();});
@@ -303,6 +346,7 @@ if(typeof document!=='undefined'){
     if(type==='number'){input.min='0';input.max='1000000';input.step='any';}
     else{input.pattern='([01][0-9]|2[0-3]):[0-5][0-9]';input.maxLength=5;input.placeholder='HH:mm';input.title='กรอกเวลา 24 ชั่วโมง เช่น 21:30';}
     row.cells[index+1].replaceChildren(input);inputs[key]=input;
+    if(type==='text')bindPeakTimeChoices(input);
    });
    row.cells[5].innerHTML='<button type="button" class="peak-edit-button" data-inline-save>บันทึก</button> <button type="button" class="peak-cancel-button" data-inline-cancel>ยกเลิก</button>';
    const save=row.querySelector('[data-inline-save]'),cancel=row.querySelector('[data-inline-cancel]');
@@ -319,7 +363,7 @@ if(typeof document!=='undefined'){
    cancel.onclick=()=>{password.value='';inlineEditor=null;render();};
    save.onclick=async()=>{
     if(!Object.values(inputs).every(input=>input.reportValidity()))return;
-    const controls=[...Object.values(inputs),username,password,save,cancel];
+    const controls=[...Object.values(inputs),...row.querySelectorAll('.peak-time-dropdowns select'),username,password,save,cancel];
     try{
      const value=validateDailyPeak({date,...Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value]))});
      if(!peakActionsReady)throw Error($('daily-access-status').textContent);
