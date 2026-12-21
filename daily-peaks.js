@@ -314,9 +314,38 @@ if(typeof document!=='undefined'){
   }
   $('top-five-open').onclick=()=>{renderTop();top.showModal();};$('top-five-year').onchange=renderTop;
   document.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>{if(b.closest('dialog')!==add||!form.querySelector('[type=submit]').disabled)b.closest('dialog').close();});
-  const showDate=()=>{ document.getElementById("daily-date-display").textContent=f('date').value?peakDate(f('date').value):'เลือกวันที่'; };
+  const dateButton=$('daily-date-button'),calendar=$('daily-calendar-panel'),calendarMonth=$('daily-calendar-month'),calendarYear=$('daily-calendar-year');
+  const thaiMonths=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  thaiMonths.forEach((name,index)=>calendarMonth.add(new Option(name,String(index))));
+  for(let y=2000;y<=2099;y++)calendarYear.add(new Option(String(y+543),String(y)));
+  const showDate=()=>{$('daily-date-display').textContent=f('date').value?peakDate(f('date').value):'เลือกวันที่';dateButton.disabled=f('date').readOnly;};
+  const closeCalendar=()=>{calendar.hidden=true;dateButton.setAttribute('aria-expanded','false');};
+  const renderCalendar=()=>{
+   const y=Number(calendarYear.value),m=Number(calendarMonth.value),first=new Date(Date.UTC(y,m,1)).getUTCDay(),count=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+   const grid=$('daily-calendar-grid');grid.replaceChildren();
+   for(const day of ['อา','จ','อ','พ','พฤ','ศ','ส']){const heading=document.createElement('span');heading.textContent=day;grid.append(heading);}
+   for(let i=0;i<first;i++)grid.append(document.createElement('span'));
+   for(let d=1;d<=count;d++){
+    const iso=[y,String(m+1).padStart(2,'0'),String(d).padStart(2,'0')].join('-');
+    const button=document.createElement('button');button.type='button';button.textContent=String(d);
+    button.dataset.date=iso;button.setAttribute('aria-label',peakDate(iso));button.setAttribute('aria-pressed',String(f('date').value===iso));
+    button.onclick=()=>{f('date').value=iso;f('date').dispatchEvent(new Event('change',{bubbles:true}));closeCalendar();dateButton.focus();};grid.append(button);
+   }
+   calendar.querySelector('[data-calendar-step="-1"]').disabled=y===2000&&m===0;
+   calendar.querySelector('[data-calendar-step="1"]').disabled=y===2099&&m===11;
+  };
+  dateButton.onclick=()=>{
+   if(!calendar.hidden){closeCalendar();return;}
+   if(f('date').readOnly)return;
+   const [y,m]=f('date').value.split('-').map(Number);
+   calendarYear.value=String(y);calendarMonth.value=String(m-1);calendar.hidden=false;dateButton.setAttribute('aria-expanded','true');renderCalendar();
+  };
+  calendarMonth.onchange=calendarYear.onchange=renderCalendar;
+  for(const button of calendar.querySelectorAll('[data-calendar-step]'))button.onclick=()=>{
+   const next=new Date(Date.UTC(Number(calendarYear.value),Number(calendarMonth.value)+Number(button.dataset.calendarStep),1));
+   calendarYear.value=String(next.getUTCFullYear());calendarMonth.value=String(next.getUTCMonth());renderCalendar();
+  };
   f('date').addEventListener('input',showDate);
-  f('date').addEventListener('click',()=>{if(!f('date').readOnly&&f('date').showPicker)f('date').showPicker();});
   const checkDate=()=>{showDate();
    const old=book.sheets.flatMap(s=>s.rows).find(r=>r.date===f('date').value);
    expectedRevision=updates.find(r=>r.date===f('date').value)?.revision||0;
@@ -340,7 +369,7 @@ if(typeof document!=='undefined'){
    submit.disabled=false;
    $('daily-peak-values').hidden=mode==='delete';
    for(const key of ['eveningTime','mw','systemTime','peak'])f(key).disabled=mode==='delete';
-   f('date').value=date;checkDate();add.showModal();
+   f('date').value=date;closeCalendar();checkDate();add.showModal();
   };
   $('daily-add-open').onclick=()=>openForm(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
   function startInlineEdit(date){
