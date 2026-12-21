@@ -408,7 +408,7 @@ if(typeof document!=='undefined'){
    if((updates.find(r=>r.date===row.date)?.revision||0)<=savedRevision)updates=[...updates.filter(r=>r.date!==row.date),{...row,revision:savedRevision}];
    expectedRevision=savedRevision;book=mergeDailyPeaks(sourceBook,updates);refreshAll();topYears();$('replace-label').hidden=mode!=='add';f('replace').checked=true;status.dataset.success='true';
    if(mode==='delete'){add.close();$('status').textContent='ลบข้อมูลวันที่ '+peakDate(row.date)+' สำเร็จแล้ว · '+$('status').textContent;}
-   else status.textContent='บันทึกข้อมูลลง Firebase สำเร็จแล้ว';}catch(error){status.dataset.error='true';status.textContent=error.code?.startsWith('auth/')?'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจรหัสพนักงานและรหัสผ่าน':error.code==='permission-denied'?'บันทึกไม่ได้ กรุณาตรวจสิทธิ์บัญชีและกฎ Firebase':error.message;}finally{submit.disabled=false;}};
+   else{add.close();status.textContent='บันทึกข้อมูลวันที่ '+peakDate(row.date)+' ลง Firebase สำเร็จแล้ว · '+status.textContent;}}catch(error){status.dataset.error='true';status.textContent=error.code?.startsWith('auth/')?'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจรหัสพนักงานและรหัสผ่าน':error.code==='permission-denied'?'บันทึกไม่ได้ กรุณาตรวจสิทธิ์บัญชีและกฎ Firebase':error.message;}finally{submit.disabled=false;}};
   try{
    cloud=await connectDailyPeaks();
    cloud.listen(rows=>{connectingError='';updates=rows;book=mergeDailyPeaks(sourceBook,updates);refreshAll();topYears();if(top.open)renderTop();},
