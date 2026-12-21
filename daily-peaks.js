@@ -236,26 +236,32 @@ async function exportPeakExecutiveJpg(sheets,topPeakRows){
   if(images[index])ctx.drawImage(images[index],24,y+10,1152,345.6);
   else text('ไม่มีข้อมูล',600,y+180,18,muted,false,'center');
  }
- const tableY=820,tableWidth=568;
- text('Top5 อปก. และ กฟผ.  |  รวมปี 2567–2569',24,tableY,19,ink,true);
+ const tableY=812,tableWidth=568;
+ text('Top5 อปก. และ กฟผ.  |  รวมปี 2567–2569',24,tableY,23,ink,true);
  function drawTop(metric,title,timeField,x){
-  const top=tableY+16,cols=[x+13,x+72,x+300,x+480];
-  rect(x,top,tableWidth,29,teal);text(title,x+12,top+15,16,'#fff',true);
-  rect(x,top+29,tableWidth,28,'#eaf4f7');
-  ['อันดับ','MW','วันที่','เวลา'].forEach((value,i)=>text(value,cols[i],top+43,13,ink,true));
+  const top=tableY+20,rowHeight=30;
+  const rankX=x+40,mwX=x+213,dateX=x+242,timeX=x+504;
+  rect(x,top,tableWidth,30,teal);text(title,x+12,top+15,21,'#fff',true);
+  rect(x,top+30,tableWidth,28,'#eaf4f7');
+  text('อันดับ',rankX,top+44,17,ink,true,'center');
+  text('MW',mwX,top+44,17,ink,true,'right');
+  text('วันที่',dateX,top+44,17,ink,true);
+  text('เวลา',timeX,top+44,17,ink,true,'center');
   const rows=topPeakRows(selected,metric);
   for(let i=0;i<5;i++){
-   const row=rows[i],y=top+57+i*28;
-   rect(x,y,tableWidth,28,i===0?'#dff3f2':i%2?'#f3f8fa':'#fff');line(x,y+28,tableWidth);
+   const row=rows[i],y=top+58+i*rowHeight,mid=y+rowHeight/2;
+   rect(x,y,tableWidth,rowHeight,i===0?'#dff3f2':i%2?'#f3f8fa':'#fff');line(x,y+rowHeight,tableWidth);
    if(!row)continue;
-   text(i+1,cols[0],y+14,14,teal,true);text(number(row[metric]),cols[1],y+14,16,ink,true);
-   text(peakDate(row.date),cols[2],y+14,14);text(row[timeField]||'—',cols[3],y+14,14);
+   text(i+1,rankX,mid,20,teal,true,'center');
+   text(number(row[metric]),mwX,mid,23,ink,true,'right');
+   text(peakDate(row.date),dateX,mid,20,ink,true);
+   text(row[timeField]||'—',timeX,mid,20,ink,true,'center');
   }
  }
  drawTop('mw','Evening Peak · อปก.','eveningTime',24);
  drawTop('peak','System Peak · กฟผ.','systemTime',608);
- line(24,1041,1152);
- text('หน่วย MW',24,1053,11,muted);
+ line(24,1043,1152);
+ text('หน่วย MW',24,1054,11,muted);
  text('จัดทำเมื่อ '+new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}),1176,1053,11,muted,false,'right');
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.97));
  if(!blob)throw Error('สร้างไฟล์ JPG ไม่สำเร็จ');
