@@ -165,6 +165,76 @@ export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.
  }
  return svg+'<line data-chart-cursor x1="0" x2="0" y1="'+plotTop+'" y2="'+plotBottom+'" stroke="#8295a1" stroke-dasharray="4 4" visibility="hidden"/></svg><div class="chart-readout"><div class="chart-tooltip" role="tooltip" hidden></div></div>';
 }
+async function exportPeakExecutiveJpg(sheets,topPeakRows){
+ const years=[2567,2568,2569],selected=sheets.filter(sheet=>years.includes(sheet.year));
+ const canvas=document.createElement('canvas'),scale=3,width=1200,height=1064;
+ canvas.width=width*scale;canvas.height=height*scale;
+ const ctx=canvas.getContext('2d');
+ if(!ctx)throw Error('เบราว์เซอร์นี้ไม่รองรับการสร้างภาพ');
+ ctx.scale(scale,scale);
+ const ink='#193c50',muted='#587484',teal='#087f83';
+ const font='Tahoma, Arial, sans-serif';
+ const text=(value,x,y,size=15,color=ink,bold=false,align='left')=>{
+  ctx.font=(bold?'bold ':'')+size+'px '+font;
+  ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(String(value),x,y);
+ };
+ const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
+ const line=(x,y,w)=>{ctx.strokeStyle='#dbe7eb';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y);ctx.stroke();};
+ async function chartImage(metric){
+  const template=document.createElement('template');template.innerHTML=comparisonChart(selected,'',years,metric,'auto');
+  const svg=template.content.querySelector('svg');
+  if(!svg)return null;
+  svg.setAttribute('width','3600');svg.setAttribute('height','1080');
+  const style=document.createElementNS('http://www.w3.org/2000/svg','style');
+  style.textContent='text{font-family:Tahoma,Arial,sans-serif;font-size:12px;fill:#587484}.chart-grid{stroke:#dce7eb;stroke-width:1}';
+  svg.prepend(style);
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'}));
+  try{
+   const image=new Image();
+   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});
+   return image;
+  }finally{URL.revokeObjectURL(url);}
+ }
+ const images=await Promise.all([chartImage('mw'),chartImage('peak')]);
+ rect(0,0,width,height,'#ffffff');
+ rect(0,0,width,64,'#0f3748');
+ text('CROD GRID CARE',24,18,11,'#97dfd8',true);
+ text('รายงานพีครายวันสำหรับผู้บริหาร',24,42,24,'#fff',true);
+ text('เปรียบเทียบปี 2567–2569',1176,40,15,'#fff',true,'right');
+ for(const [index,title] of ['Evening Peak · อปก.','System Peak · กฟผ.'].entries()){
+  const y=82+index*368;
+  text(title+'  |  เปรียบเทียบปี 2567–2569',24,y,18,ink,true);
+  years.forEach((year,i)=>{const x=895+i*96;rect(x,y-2,18,4,peakYearColors[year]);text(String(year),x+23,y,13,muted);});
+  if(images[index])ctx.drawImage(images[index],24,y+10,1152,345.6);
+  else text('ไม่มีข้อมูล',600,y+180,18,muted,false,'center');
+ }
+ const tableY=820,tableWidth=568;
+ text('Top5 อปก. และ กฟผ.  |  รวมปี 2567–2569',24,tableY,19,ink,true);
+ function drawTop(metric,title,timeField,x){
+  const top=tableY+16,cols=[x+13,x+72,x+300,x+480];
+  rect(x,top,tableWidth,29,teal);text(title,x+12,top+15,16,'#fff',true);
+  rect(x,top+29,tableWidth,28,'#eaf4f7');
+  ['อันดับ','MW','วันที่','เวลา'].forEach((value,i)=>text(value,cols[i],top+43,13,ink,true));
+  const rows=topPeakRows(selected,metric);
+  for(let i=0;i<5;i++){
+   const row=rows[i],y=top+57+i*28;
+   rect(x,y,tableWidth,28,i===0?'#dff3f2':i%2?'#f3f8fa':'#fff');line(x,y+28,tableWidth);
+   if(!row)continue;
+   text(i+1,cols[0],y+14,14,teal,true);text(number(row[metric]),cols[1],y+14,16,ink,true);
+   text(peakDate(row.date),cols[2],y+14,14);text(row[timeField]||'—',cols[3],y+14,14);
+  }
+ }
+ drawTop('mw','Evening Peak · อปก.','eveningTime',24);
+ drawTop('peak','System Peak · กฟผ.','systemTime',608);
+ line(24,1041,1152);
+ text('หน่วย MW',24,1053,11,muted);
+ text('จัดทำเมื่อ '+new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}),1176,1053,11,muted,false,'right');
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.97));
+ if(!blob)throw Error('สร้างไฟล์ JPG ไม่สำเร็จ');
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='CROD_Executive_Peaks_2567-2569.jpg';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 function bindPeakTimeChoices(input){
  const label=input.closest('label');
  const description=input.getAttribute('aria-label')||label?.firstChild?.textContent.trim()||'เวลา';
@@ -296,6 +366,14 @@ if(typeof document!=='undefined'){
   const renderTop=()=>{$('top-five-results').innerHTML=[['mw','Evening Peak · อปก.','eveningTime'],['peak','System Peak · กฟผ.','systemTime']].map(([metric,title,time])=>'<section><h3>'+title+'</h3><table data-no-table-search><thead><tr><th>อันดับ</th><th>MW</th><th>วันที่</th><th>เวลา</th></tr></thead><tbody>'+topPeakRows(book.sheets,metric,$('top-five-year').value).map((r,i)=>`<tr><td>${i+1}</td><td>${number(r[metric])}</td><td>${esc(peakDate(r.date))}</td><td>${esc(r[time]||'—')}</td></tr>`).join('')+'</tbody></table></section>').join('');};
   const topYears=()=>{const selected=$('top-five-year').value;$('top-five-year').innerHTML='<option value="">ทุกปี</option>'+book.sheets.map(s=>`<option value="${s.year}">ปี ${s.year}</option>`).join('');$('top-five-year').value=selected;};topYears();
   $('top-five-open').disabled=false;
+  const exportButton=$('executive-export');
+  exportButton.disabled=false;
+  exportButton.onclick=async()=>{
+   exportButton.disabled=true;exportButton.textContent='กำลังสร้าง JPG…';
+   try{await exportPeakExecutiveJpg(book.sheets,topPeakRows);}
+   catch(error){$('status').textContent='สร้าง JPG ไม่สำเร็จ · '+error.message;}
+   finally{exportButton.disabled=false;exportButton.textContent='Export ผู้บริหาร jpg';}
+  };
   function updateAccess(access){
    accessState=access.state;
    const authorized=accessState==='authorized';
