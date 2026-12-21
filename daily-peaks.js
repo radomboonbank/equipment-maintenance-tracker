@@ -201,7 +201,17 @@ async function exportPeakExecutiveJpg(sheets,topPeakRows){
  if(!ctx)throw Error('เบราว์เซอร์นี้ไม่รองรับการสร้างภาพ');
  ctx.scale(scale,scale);
  const ink='#193c50',muted='#587484',teal='#087f83';
- const font='Tahoma, Arial, sans-serif';
+ const font='"Noto Sans Thai"';
+ const fontResponse=await fetch(new URL('./assets/NotoSansThai.ttf',import.meta.url));
+ if(!fontResponse.ok)throw Error('โหลดฟอนต์ Noto Sans Thai ไม่สำเร็จ');
+ const fontBytes=await fontResponse.arrayBuffer();
+ const fontFace=new FontFace('Noto Sans Thai',fontBytes,{weight:'100 900'});
+ document.fonts.add(await fontFace.load());
+ const fontData=await new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(reader.result);reader.onerror=reject;
+  reader.readAsDataURL(new Blob([fontBytes],{type:'font/ttf'}));
+ });
  const text=(value,x,y,size=15,color=ink,bold=false,align='left')=>{
   ctx.font=(bold?'bold ':'')+size+'px '+font;
   ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(String(value),x,y);
@@ -214,7 +224,7 @@ async function exportPeakExecutiveJpg(sheets,topPeakRows){
   if(!svg)return null;
   svg.setAttribute('width','3600');svg.setAttribute('height','1080');
   const style=document.createElementNS('http://www.w3.org/2000/svg','style');
-  style.textContent='text{font-family:Tahoma,Arial,sans-serif;font-size:18px;font-weight:600;fill:#425e70}.chart-grid{stroke:#dce7eb;stroke-width:1}';
+  style.textContent='@font-face{font-family:'+font+';src:url('+fontData+') format("truetype");font-weight:100 900}text{font-family:'+font+';font-size:18px;font-weight:600;fill:#425e70}.chart-grid{stroke:#dce7eb;stroke-width:1}';
   svg.prepend(style);
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'}));
   try{
