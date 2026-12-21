@@ -314,7 +314,10 @@ if(typeof document!=='undefined'){
   }
   $('top-five-open').onclick=()=>{renderTop();top.showModal();};$('top-five-year').onchange=renderTop;
   document.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>{if(b.closest('dialog')!==add||!form.querySelector('[type=submit]').disabled)b.closest('dialog').close();});
-  const checkDate=()=>{
+  const showDate=()=>{ document.getElementById("daily-date-display").textContent=f('date').value?peakDate(f('date').value):'เลือกวันที่'; };
+  f('date').addEventListener('input',showDate);
+  f('date').addEventListener('click',()=>{if(!f('date').readOnly&&f('date').showPicker)f('date').showPicker();});
+  const checkDate=()=>{showDate();
    const old=book.sheets.flatMap(s=>s.rows).find(r=>r.date===f('date').value);
    expectedRevision=updates.find(r=>r.date===f('date').value)?.revision||0;
    f('replace').checked=false;$('replace-label').hidden=mode!=='add'||!old;
