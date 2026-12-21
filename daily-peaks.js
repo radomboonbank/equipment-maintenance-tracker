@@ -83,7 +83,7 @@ function leadersIntersect(a,b){
 }
 
 export function peakMarkerLayout(peaks,x,y,curves=[],includeDateTime=false){
- const width=includeDateTime?174:160,height=includeDateTime?40:24,leftLimit=70,rightLimit=1175-width,topLimit=4,bottomLimit=310-height;
+ const width=includeDateTime?206:160,height=includeDateTime?48:24,leftLimit=70,rightLimit=1175-width,topLimit=4,bottomLimit=310-height;
  const markers=peaks.map(item=>({...item,px:x(comparisonDay(item.highest.date)),py:y(item.highest[item.metric])}));
  const markerBoxes=markers.map(({px,py})=>({left:px-7,top:py-7,width:14,height:14}));
  // The smoothed curves stay inside the bounds of each adjacent pair of points.
@@ -103,7 +103,8 @@ export function peakMarkerLayout(peaks,x,y,curves=[],includeDateTime=false){
    top:Math.max(topLimit,Math.min(bottomLimit,top)),width,height
   })));
   const distance=({left,top})=>Math.hypot(Math.max(left-px,px-left-width,0),Math.max(top-py,py-top-height,0));
-  candidates.sort((a,b)=>distance(a)-distance(b)||a.top-b.top);
+  const placementCost=box=>distance(box)+(includeDateTime&&box.top+box.height>101?180:0);
+  candidates.sort((a,b)=>placementCost(a)-placementCost(b)||a.top-b.top);
   // The strip above the plotting area remains available if the nearby area is crowded.
   const lineTo=box=>{
    const end=labelAnchor(box,px,py);
@@ -122,7 +123,7 @@ export function peakMarkerLayout(peaks,x,y,curves=[],includeDateTime=false){
 function peakLabelMarkup(label,px,py,color,year,value,dateTime){
  const {left,top,width,height}=label;
  const {x:lineX,y:lineY}=labelAnchor(label,px,py);
- return `<line x1="${px}" y1="${py}" x2="${lineX}" y2="${lineY}" stroke="${color}" stroke-width="1"/><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="4" fill="white" stroke="${color}" stroke-opacity="0.55"/><text x="${left+width/2}" y="${top+16}" text-anchor="middle" style="fill:${color};font-size:13px;font-weight:600">${year} · ${number(value)} MW</text>${dateTime?`<text x="${left+width/2}" y="${top+31}" text-anchor="middle" style="fill:${color};font-size:11px">${esc(dateTime)}</text>`:''}`;
+ return `<line x1="${px}" y1="${py}" x2="${lineX}" y2="${lineY}" stroke="${color}" stroke-width="1"/><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="4" fill="white" stroke="${color}" stroke-opacity="0.55"/><text x="${left+width/2}" y="${top+(dateTime?19:16)}" text-anchor="middle" style="fill:${color};font-size:${dateTime?15:13}px;font-weight:600">${year} · ${number(value)} MW</text>${dateTime?`<text x="${left+width/2}" y="${top+38}" text-anchor="middle" style="fill:${color};font-size:15px;font-weight:600">${esc(dateTime)}</text>`:''}`;
 }
 function comparisonScale(values,fromZero){
  const low=fromZero?0:Math.min(...values),high=fromZero?Math.max(0,...values):Math.max(...values);
@@ -142,7 +143,7 @@ export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.
  if(!points.length)return '<p class="chart-empty">'+(enabled.length?'ไม่มีข้อมูลในเดือนที่เลือก':'เลือกอย่างน้อย 1 ปีเพื่อแสดงกราฟ')+'</p>';
  const first=month?comparisonDay(`2024-${month}-01`):0,last=month?(Date.UTC(2024,Number(month),0)-Date.UTC(2024,0,1))/86400000:365;
  const {min,max,ticks:yTicks}=comparisonScale(points.map(row=>row[metric]),yMode==='zero');
- const plotTop=includeDateTime?84:60,plotBottom=310;
+ const plotTop=includeDateTime?101:60,plotBottom=310;
  const x=day=>70+(day-first)/(last-first)*1105,y=value=>plotBottom-(value-min)/(max-min)*(plotBottom-plotTop);
  const metricLabel=metric==='peak'?'System Peak':'Evening Peak';
  let svg='<svg viewBox="0 0 1200 360" role="img" aria-label="กราฟเส้นเปรียบเทียบ '+metricLabel+' รายวัน หน่วย MW"><desc>แสดงแต่ละปีด้วยคนละสี และเว้นช่องว่างเมื่อไม่มีข้อมูล ดูตัวเลขและเวลาได้จากตารางด้านล่าง</desc>';
