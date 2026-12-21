@@ -83,7 +83,7 @@ function leadersIntersect(a,b){
 }
 
 export function peakMarkerLayout(peaks,x,y,curves=[],includeDateTime=false){
- const width=includeDateTime?206:160,height=includeDateTime?48:24,leftLimit=70,rightLimit=1175-width,topLimit=4,bottomLimit=310-height;
+ const width=includeDateTime?206:160,height=includeDateTime?48:24,leftLimit=includeDateTime?90:70,rightLimit=1175-width,topLimit=4,bottomLimit=310-height;
  const markers=peaks.map(item=>({...item,px:x(comparisonDay(item.highest.date)),py:y(item.highest[item.metric])}));
  const markerBoxes=markers.map(({px,py})=>({left:px-7,top:py-7,width:14,height:14}));
  // The smoothed curves stay inside the bounds of each adjacent pair of points.
@@ -170,11 +170,11 @@ export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.
  if(!points.length)return '<p class="chart-empty">'+(enabled.length?'ไม่มีข้อมูลในเดือนที่เลือก':'เลือกอย่างน้อย 1 ปีเพื่อแสดงกราฟ')+'</p>';
  const first=month?comparisonDay(`2024-${month}-01`):0,last=month?(Date.UTC(2024,Number(month),0)-Date.UTC(2024,0,1))/86400000:365;
  const {min,max,ticks:yTicks}=comparisonScale(points.map(row=>row[metric]),yMode==='zero');
- const plotTop=includeDateTime?101:60,plotBottom=310;
- const x=day=>70+(day-first)/(last-first)*1105,y=value=>plotBottom-(value-min)/(max-min)*(plotBottom-plotTop);
+ const plotTop=includeDateTime?101:60,plotBottom=310,plotLeft=includeDateTime?90:70;
+ const x=day=>plotLeft+(day-first)/(last-first)*(1175-plotLeft),y=value=>plotBottom-(value-min)/(max-min)*(plotBottom-plotTop);
  const metricLabel=metric==='peak'?'System Peak':'Evening Peak';
  let svg='<svg viewBox="0 0 1200 360" role="img" aria-label="กราฟเส้นเปรียบเทียบ '+metricLabel+' รายวัน หน่วย MW"><desc>แสดงแต่ละปีด้วยคนละสี และเว้นช่องว่างเมื่อไม่มีข้อมูล ดูตัวเลขและเวลาได้จากตารางด้านล่าง</desc>';
- for(const value of yTicks){svg+=`<line class="chart-grid" x1="70" x2="1175" y1="${y(value)}" y2="${y(value)}"/><text x="60" y="${y(value)+4}" text-anchor="end">${value.toLocaleString('en-US')}</text>`;}
+ for(const value of yTicks){svg+=`<line class="chart-grid" x1="${plotLeft}" x2="1175" y1="${y(value)}" y2="${y(value)}"/><text x="${plotLeft-10}" y="${y(value)+(includeDateTime?6:4)}" text-anchor="end">${value.toLocaleString('en-US')}</text>`;}
  svg+='<text x="15" y="20">MW</text>';
  const ticks=month?[1,5,10,15,20,25,new Date(Date.UTC(2024,Number(month),0)).getUTCDate()].map(day=>({day:first+day-1,label:String(day)})):months.map((label,index)=>({day:(Date.UTC(2024,index,15)-Date.UTC(2024,0,1))/86400000,label:['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][index]}));
  for(const tick of ticks)svg+=`<text x="${x(tick.day)}" y="338" text-anchor="middle">${tick.label}</text>`;
@@ -214,7 +214,7 @@ async function exportPeakExecutiveJpg(sheets,topPeakRows){
   if(!svg)return null;
   svg.setAttribute('width','3600');svg.setAttribute('height','1080');
   const style=document.createElementNS('http://www.w3.org/2000/svg','style');
-  style.textContent='text{font-family:Tahoma,Arial,sans-serif;font-size:12px;fill:#587484}.chart-grid{stroke:#dce7eb;stroke-width:1}';
+  style.textContent='text{font-family:Tahoma,Arial,sans-serif;font-size:18px;font-weight:600;fill:#425e70}.chart-grid{stroke:#dce7eb;stroke-width:1}';
   svg.prepend(style);
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'}));
   try{
