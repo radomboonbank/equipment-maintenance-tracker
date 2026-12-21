@@ -282,7 +282,6 @@ if(typeof document!=='undefined'){
   }
   $('month').disabled=$('search').disabled=busyEditing;
   $('status').textContent=`แสดง ${rows.length} จาก ${sheet.rows.length} วัน · แถวสีฟ้าคือ Evening Peak สูงสุดในรายการที่แสดง`;
-  $('source').textContent='แหล่งข้อมูล: '+book.sourceFile+' · ชีต '+year+' · ช่องว่างในไฟล์แสดงเป็น —'+(book.supplementSource?' · '+book.supplementSource:'');
  };
  $('years').addEventListener('click',event=>{const button=event.target.closest('[data-year]');if(!button)return;year=Number(button.dataset.year);$('month').value='';$('search').value='';render();});
  $('month').addEventListener('change',()=>{if(book)render();});$('search').addEventListener('input',()=>{if(book)render();});
