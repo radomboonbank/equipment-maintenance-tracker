@@ -82,8 +82,8 @@ function leadersIntersect(a,b){
  return sameOrigin?left<right:left<=right;
 }
 
-export function peakMarkerLayout(peaks,x,y,curves=[]){
- const width=160,height=24,leftLimit=70,rightLimit=1175-width,topLimit=4,bottomLimit=310-height;
+export function peakMarkerLayout(peaks,x,y,curves=[],includeDateTime=false){
+ const width=includeDateTime?174:160,height=includeDateTime?40:24,leftLimit=70,rightLimit=1175-width,topLimit=4,bottomLimit=310-height;
  const markers=peaks.map(item=>({...item,px:x(comparisonDay(item.highest.date)),py:y(item.highest[item.metric])}));
  const markerBoxes=markers.map(({px,py})=>({left:px-7,top:py-7,width:14,height:14}));
  // The smoothed curves stay inside the bounds of each adjacent pair of points.
@@ -119,10 +119,10 @@ export function peakMarkerLayout(peaks,x,y,curves=[]){
   return {...marker,label};
  });
 }
-function peakLabelMarkup(label,px,py,color,year,value){
+function peakLabelMarkup(label,px,py,color,year,value,dateTime){
  const {left,top,width,height}=label;
  const {x:lineX,y:lineY}=labelAnchor(label,px,py);
- return `<line x1="${px}" y1="${py}" x2="${lineX}" y2="${lineY}" stroke="${color}" stroke-width="1"/><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="4" fill="white" stroke="${color}" stroke-opacity="0.55"/><text x="${left+width/2}" y="${top+16}" text-anchor="middle" style="fill:${color};font-size:13px;font-weight:600">${year} · ${number(value)} MW</text>`;
+ return `<line x1="${px}" y1="${py}" x2="${lineX}" y2="${lineY}" stroke="${color}" stroke-width="1"/><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="4" fill="white" stroke="${color}" stroke-opacity="0.55"/><text x="${left+width/2}" y="${top+16}" text-anchor="middle" style="fill:${color};font-size:13px;font-weight:600">${year} · ${number(value)} MW</text>${dateTime?`<text x="${left+width/2}" y="${top+31}" text-anchor="middle" style="fill:${color};font-size:11px">${esc(dateTime)}</text>`:''}`;
 }
 function comparisonScale(values,fromZero){
  const low=fromZero?0:Math.min(...values),high=fromZero?Math.max(0,...values):Math.max(...values);
@@ -137,12 +137,12 @@ function comparisonScale(values,fromZero){
  const ticks=Array.from({length:Math.round((max-min)/step)+1},(_,index)=>min+index*step);
  return {min,max,ticks};
 }
-export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.year),metric='mw',yMode='auto'){
+export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.year),metric='mw',yMode='auto',includeDateTime=false){
  const series=comparisonSeries(sheets,month,enabled,metric),points=series.flatMap(item=>item.rows);
  if(!points.length)return '<p class="chart-empty">'+(enabled.length?'ไม่มีข้อมูลในเดือนที่เลือก':'เลือกอย่างน้อย 1 ปีเพื่อแสดงกราฟ')+'</p>';
  const first=month?comparisonDay(`2024-${month}-01`):0,last=month?(Date.UTC(2024,Number(month),0)-Date.UTC(2024,0,1))/86400000:365;
  const {min,max,ticks:yTicks}=comparisonScale(points.map(row=>row[metric]),yMode==='zero');
- const plotTop=60,plotBottom=310;
+ const plotTop=includeDateTime?84:60,plotBottom=310;
  const x=day=>70+(day-first)/(last-first)*1105,y=value=>plotBottom-(value-min)/(max-min)*(plotBottom-plotTop);
  const metricLabel=metric==='peak'?'System Peak':'Evening Peak';
  let svg='<svg viewBox="0 0 1200 360" role="img" aria-label="กราฟเส้นเปรียบเทียบ '+metricLabel+' รายวัน หน่วย MW"><desc>แสดงแต่ละปีด้วยคนละสี และเว้นช่องว่างเมื่อไม่มีข้อมูล ดูตัวเลขและเวลาได้จากตารางด้านล่าง</desc>';
@@ -158,9 +158,9 @@ export function comparisonChart(sheets,month='',enabled=sheets.map(sheet=>sheet.
   if(coordinates.length===1)svg+=`<circle cx="${coordinates[0].x}" cy="${coordinates[0].y}" r="3" fill="${item.color}"/>`;
  }
  const annual=annualPeaks(sheets,metric).filter(item=>enabled.includes(item.year)&&item.highest&&(!month||item.highest.date.slice(5,7)===month)).map(item=>({...item,metric}));
- for(const marker of peakMarkerLayout(annual,x,y,curves)){
+ for(const marker of peakMarkerLayout(annual,x,y,curves,includeDateTime)){
   const {highest,year,color,px,py,label}=marker,time=highest[metric==='peak'?'systemTime':'eveningTime']||'—';
-  const labelMarkup=label?peakLabelMarkup(label,px,py,color,year,highest[metric]):'';
+  const labelMarkup=label?peakLabelMarkup(label,px,py,color,year,highest[metric],includeDateTime?peakDate(highest.date)+' · '+time+' น.':''):'';
   svg+=`<g class="annual-peak-marker" data-peak-year="${year}" data-peak-date="${esc(highest.date)}" aria-label="ปี ${year} สูงสุด ${number(highest[metric])} MW วันที่ ${esc(peakDate(highest.date))} เวลา ${esc(time)}">${labelMarkup}<circle cx="${px}" cy="${py}" r="6" fill="white" stroke="${color}" stroke-width="2"/><circle cx="${px}" cy="${py}" r="2.5" fill="${color}"/></g>`;
  }
  return svg+'<line data-chart-cursor x1="0" x2="0" y1="'+plotTop+'" y2="'+plotBottom+'" stroke="#8295a1" stroke-dasharray="4 4" visibility="hidden"/></svg><div class="chart-readout"><div class="chart-tooltip" role="tooltip" hidden></div></div>';
@@ -181,7 +181,7 @@ async function exportPeakExecutiveJpg(sheets,topPeakRows){
  const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
  const line=(x,y,w)=>{ctx.strokeStyle='#dbe7eb';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y);ctx.stroke();};
  async function chartImage(metric){
-  const template=document.createElement('template');template.innerHTML=comparisonChart(selected,'',years,metric,'auto');
+  const template=document.createElement('template');template.innerHTML=comparisonChart(selected,'',years,metric,'auto',true);
   const svg=template.content.querySelector('svg');
   if(!svg)return null;
   svg.setAttribute('width','3600');svg.setAttribute('height','1080');
