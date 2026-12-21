@@ -92,7 +92,7 @@ export function peakMarkerLayout(peaks,x,y,curves=[],includeDateTime=false){
   return {left:start.x,top:Math.min(start.y,end.y),width:end.x-start.x,height:Math.abs(end.y-start.y)};
  }));
  const placed=[];
- return markers.map(marker=>{
+ function options(marker){
   const {px,py}=marker;
   const lefts=[px+12,px-width-12,px-width/2,rightLimit];
   const tops=[py-height-12,py+12,bottomLimit];
@@ -103,21 +103,48 @@ export function peakMarkerLayout(peaks,x,y,curves=[],includeDateTime=false){
    top:Math.max(topLimit,Math.min(bottomLimit,top)),width,height
   })));
   const distance=({left,top})=>Math.hypot(Math.max(left-px,px-left-width,0),Math.max(top-py,py-top-height,0));
-  const placementCost=box=>distance(box)+(includeDateTime&&box.top+box.height>101?180:0);
-  candidates.sort((a,b)=>placementCost(a)-placementCost(b)||a.top-b.top);
-  // The strip above the plotting area remains available if the nearby area is crowded.
-  const lineTo=box=>{
-   const end=labelAnchor(box,px,py);
-   return {x1:px,y1:py,x2:end.x,y2:end.y};
-  };
-  const label=candidates.find(box=>{
-   const leader=lineTo(box);
-   return !placed.some(other=>boxesOverlap(box,other.label,6)||
-    leaderTouchesLabel(leader,other.label)||leaderTouchesLabel(other.leader,box)||leadersIntersect(leader,other.leader))&&
-    !markerBoxes.some(dot=>boxesOverlap(box,dot,3))&&!segments.some(line=>boxesOverlap(box,line,2));
+  const cost=box=>distance(box)+(includeDateTime?Math.abs(box.left+box.width/2-px)*0.12+(box.top+box.height>py?100:0):0);
+  candidates.sort((a,b)=>cost(a)-cost(b)||a.top-b.top);
+  const seen=new Set();
+  return candidates.filter(box=>{
+   const key=box.left+','+box.top;
+   if(seen.has(key))return false;
+   seen.add(key);
+   return !markerBoxes.some(dot=>boxesOverlap(box,dot,3))&&!segments.some(line=>boxesOverlap(box,line,2));
+  }).map(label=>{
+   const end=labelAnchor(label,px,py);
+   return {label,leader:{x1:px,y1:py,x2:end.x,y2:end.y},cost:cost(label)};
   });
-  if(label)placed.push({label,leader:lineTo(label)});
-  return {...marker,label};
+ }
+ function compatible(candidate,others){
+  const {label,leader}=candidate;
+  return !others.some(other=>boxesOverlap(label,other.label,6)||
+   leaderTouchesLabel(leader,other.label)||leaderTouchesLabel(other.leader,label)||leadersIntersect(leader,other.leader));
+ }
+ if(includeDateTime){
+  // Keep several complete placement alternatives so a nearby label cannot block another year.
+  let layouts=[{items:[],cost:0}];
+  for(const marker of markers){
+   const candidates=options(marker);
+   const next=[];
+   for(const layout of layouts){
+    let count=0;
+    for(const candidate of candidates){
+     if(!compatible(candidate,layout.items))continue;
+     next.push({items:[...layout.items,candidate],cost:layout.cost+candidate.cost});
+     if(++count===36)break;
+    }
+   }
+   if(!next.length)break;
+   layouts=next.sort((a,b)=>a.cost-b.cost).slice(0,120);
+  }
+  const best=layouts[0].items;
+  if(best.length===markers.length)return markers.map((marker,index)=>({...marker,label:best[index].label}));
+ }
+ return markers.map(marker=>{
+  const candidate=options(marker).find(option=>compatible(option,placed));
+  if(candidate)placed.push(candidate);
+  return {...marker,label:candidate?.label};
  });
 }
 function peakLabelMarkup(label,px,py,color,year,value,dateTime){
