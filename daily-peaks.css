@@ -65,3 +65,5 @@
 .peak-day-dialog img{display:block;width:100%;height:auto;border:1px solid #d8e5eb;border-radius:8px}
 button:not(:disabled):hover{background:#ffdbb5 !important;color:#922b15 !important;outline:3px solid #d52a20;outline-offset:-2px}
 @media(max-width:650px){.peak-title-row{gap:8px}.peak-day-dialog{padding:12px}.peak-day-dialog .dialog-heading{margin-bottom:12px}}
+
+@media(max-width:1050px){.page-heading{flex-direction:column;gap:14px}.heading-actions{justify-content:flex-start}}
