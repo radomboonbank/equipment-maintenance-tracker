@@ -400,6 +400,8 @@ if(typeof document!=='undefined'){
  $('years').addEventListener('click',event=>{const button=event.target.closest('[data-year]');if(!button)return;year=Number(button.dataset.year);$('month').value='';$('search').value='';render();});
  $('month').addEventListener('change',()=>{if(book)render();});$('search').addEventListener('input',()=>{if(book)render();});
  document.querySelectorAll('[data-sort]').forEach(button=>button.addEventListener('click',()=>{if(!book)return;direction=sort===button.dataset.sort?-direction:-1;sort=button.dataset.sort;render();}));
+ $('peak-day-open').onclick=()=>$('peak-day-dialog').showModal();
+ $('peak-day-close').onclick=()=>$('peak-day-dialog').close();
  document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>{window.close();if(!window.closed)location.href='./';}));
  const refreshAll=()=>{render();renderEvening();renderSystem();for(const [id,metric,timeField] of [['evening-maxima','mw','eveningTime'],['system-maxima','peak','systemTime']])$(id).innerHTML='<table class="annual-stats"><thead><tr><th>ปี พ.ศ.</th><th>ค่าสูงสุด (MW)</th><th>วันที่</th><th>เวลา (น.)</th></tr></thead><tbody>'+annualPeaks(book.sheets,metric).map(item=>`<tr><th>${item.year}</th><td class="peak-value">${number(item.highest?.[metric])}</td><td>${item.highest?esc(peakDate(item.highest.date)):'—'}</td><td>${esc(item.highest?.[timeField]||'—')}</td></tr>`).join('')+'</tbody></table>';};
  async function setupPeakActions(){
