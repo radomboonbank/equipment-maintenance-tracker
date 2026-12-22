@@ -50,11 +50,11 @@
 .table-title{color:#087f66;font-weight:800}
 .data-panel{border-top:4px solid #087f66}
 .data-panel .summary article{background:#e8f7f3}
-.data-panel .summary article:nth-child(2){background:#eaf5ff}
-.data-panel .summary article:nth-child(3){background:#f3edfb}
+.data-panel .summary article:nth-child(2),.data-panel .summary article:nth-child(3){background:#eaf5ff}
+.data-panel .summary article:nth-child(4),.data-panel .summary article:nth-child(5){background:#f3edfb}
 .data-panel .summary article strong{font-weight:800;color:#087f66}
-.data-panel .summary article:nth-child(2) strong{color:#1766a4}
-.data-panel .summary article:nth-child(3) strong{color:#7449a8}
+.data-panel .summary article:nth-child(2) strong,.data-panel .summary article:nth-child(3) strong{color:#1766a4}
+.data-panel .summary article:nth-child(4) strong,.data-panel .summary article:nth-child(5) strong{color:#7449a8}
 .data-panel .table-wrap thead th{background:#e0f1ec;color:#13594c;font-weight:700}
 .data-panel .table-wrap td:nth-child(3),.data-panel .table-wrap td:nth-child(5){font-weight:700}
 .top-five-grid section:first-child h3{color:#1766a4}
@@ -72,3 +72,7 @@ button:not(:disabled):hover{background:#ffdbb5 !important;color:#922b15 !importa
 
 .data-panel .table-wrap tr.system-maximum{background:#f0e6fb}
 .data-panel .table-wrap tr.maximum.system-maximum{background:linear-gradient(90deg,#e6f5fc 50%,#f0e6fb 50%)}
+
+.data-panel .summary{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1150px){.data-panel .summary{grid-template-columns:repeat(2,minmax(0,1fr))}.data-panel .summary article:first-child{grid-column:1/-1}}
+@media(max-width:650px){.data-panel .summary{grid-template-columns:1fr}}
