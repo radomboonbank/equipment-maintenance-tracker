@@ -68,4 +68,7 @@ button:not(:disabled):hover{background:#ffdbb5 !important;color:#922b15 !importa
 
 @media(max-width:1050px){.page-heading{flex-direction:column;gap:14px}.heading-actions{justify-content:flex-start}}
 
-.data-panel .table-wrap tr.maximum>td{font-weight:800}
+.data-panel .table-wrap tr.maximum>td,.data-panel .table-wrap tr.system-maximum>td{font-weight:800}
+
+.data-panel .table-wrap tr.system-maximum{background:#f0e6fb}
+.data-panel .table-wrap tr.maximum.system-maximum{background:linear-gradient(90deg,#e6f5fc 50%,#f0e6fb 50%)}

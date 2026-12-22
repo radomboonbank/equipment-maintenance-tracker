@@ -380,10 +380,11 @@ if(typeof document!=='undefined'){
   const sheet=book.sheets.find(item=>item.year===year)||book.sheets.at(-1);
   year=sheet.year;
   const rows=selectPeakRows(sheet.rows,{month:$('month').value,query:$('search').value,sort,direction}),summary=peakSummary(rows);
+  const systemMax=rows.reduce((max,row)=>Number.isFinite(row.peak)?Math.max(max,row.peak):max,-Infinity);
   $('years').innerHTML=book.sheets.map(item=>`<button type="button" data-year="${item.year}" aria-pressed="${item.year===year}">ปี ${item.year}</button>`).join('');
   $('period').textContent=sheet.rows.length?'ข้อมูลวันที่ '+peakDate(sheet.rows[0].date)+'–'+peakDate(sheet.rows.at(-1).date)+' · ช่องที่ไม่มีข้อมูลในไฟล์แสดงเป็น —':'ไม่มีข้อมูลในปีที่เลือก';
   $('summary').innerHTML=`<article><span>วันที่แสดง</span><strong>${summary.count.toLocaleString('th-TH')} วัน</strong><small>จาก ${sheet.rows.length} วันในปีที่เลือก</small></article><article><span>Evening Peak สูงสุดในรายการที่แสดง</span><strong>${number(summary.highest?.mw)} MW</strong><small>${summary.highest?esc(peakDate(summary.highest.date)+' · '+(summary.highest.eveningTime||'—')+' น.'):'—'}</small></article><article><span>ค่าเฉลี่ย Evening Peak ในรายการที่แสดง</span><strong>${number(summary.average)} MW</strong></article>`;
-  $('rows').innerHTML=rows.map(row=>`<tr${row.mw===summary.highest?.mw?' class="maximum"':''}><td>${esc(peakDate(row.date))}</td><td>${esc(row.eveningTime??'—')}</td><td>${number(row.mw)}</td><td>${esc(row.systemTime??'—')}</td><td>${number(row.peak)}</td><td><button type="button" class="peak-edit-button" data-edit-date="${esc(row.date)}" aria-label="แก้ไขข้อมูลวันที่ ${esc(peakDate(row.date))}" ${peakActionsReady?'':'disabled'}>แก้ไข</button> <button type="button" class="peak-delete-button" data-delete-date="${esc(row.date)}" aria-label="ลบข้อมูลวันที่ ${esc(peakDate(row.date))}" ${peakActionsReady?'':'disabled'}>ลบ</button></td></tr>`).join('')||'<tr><td colspan="6">ไม่พบข้อมูลตามเงื่อนไข</td></tr>';
+  $('rows').innerHTML=rows.map(row=>`<tr class="${summary.highest&&row.mw===summary.highest.mw?'maximum':''}${Number.isFinite(row.peak)&&row.peak===systemMax?' system-maximum':''}"><td>${esc(peakDate(row.date))}</td><td>${esc(row.eveningTime??'—')}</td><td>${number(row.mw)}</td><td>${esc(row.systemTime??'—')}</td><td>${number(row.peak)}</td><td><button type="button" class="peak-edit-button" data-edit-date="${esc(row.date)}" aria-label="แก้ไขข้อมูลวันที่ ${esc(peakDate(row.date))}" ${peakActionsReady?'':'disabled'}>แก้ไข</button> <button type="button" class="peak-delete-button" data-delete-date="${esc(row.date)}" aria-label="ลบข้อมูลวันที่ ${esc(peakDate(row.date))}" ${peakActionsReady?'':'disabled'}>ลบ</button></td></tr>`).join('')||'<tr><td colspan="6">ไม่พบข้อมูลตามเงื่อนไข</td></tr>';
   if(inlineEditor){
    const current=Array.from($('rows').querySelectorAll('[data-edit-date]')).find(button=>button.dataset.editDate===inlineEditor.date);
    if(current)current.closest('tr').replaceWith(inlineEditor.row);
@@ -395,7 +396,7 @@ if(typeof document!=='undefined'){
    button.disabled=busyEditing||(!peakActionsReady&&(button.matches('[data-edit-date],[data-delete-date],#daily-add-open')));
   }
   $('month').disabled=$('search').disabled=busyEditing;
-  $('status').textContent=`แสดง ${rows.length} จาก ${sheet.rows.length} วัน · แถวสีฟ้าคือ Evening Peak สูงสุดในรายการที่แสดง`;
+  $('status').textContent=`แสดง ${rows.length} จาก ${sheet.rows.length} วัน · สีฟ้า = Evening Peak สูงสุด · สีม่วง = System Peak สูงสุด · ฟ้า–ม่วง = สูงสุดทั้งสองค่า`;
  };
  $('years').addEventListener('click',event=>{const button=event.target.closest('[data-year]');if(!button)return;year=Number(button.dataset.year);$('month').value='';$('search').value='';render();});
  $('month').addEventListener('change',()=>{if(book)render();});$('search').addEventListener('input',()=>{if(book)render();});
