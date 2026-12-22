@@ -67,3 +67,5 @@ button:not(:disabled):hover{background:#ffdbb5 !important;color:#922b15 !importa
 @media(max-width:650px){.peak-title-row{gap:8px}.peak-day-dialog{padding:12px}.peak-day-dialog .dialog-heading{margin-bottom:12px}}
 
 @media(max-width:1050px){.page-heading{flex-direction:column;gap:14px}.heading-actions{justify-content:flex-start}}
+
+.data-panel .table-wrap tr.maximum>td{font-weight:800}
