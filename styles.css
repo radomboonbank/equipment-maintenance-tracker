@@ -283,6 +283,8 @@ svg.members-menu-icon{width:20px;height:24px;flex:0 0 20px;background:transparen
 .dashboard-highlights strong{display:block;overflow-wrap:anywhere}
 .dashboard-highlights li p{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .dashboard-highlights .highlight-empty{margin:0;color:#647581}
+.dashboard-highlights .highlight-attachment-link{display:block;width:fit-content;max-width:100%;margin:0 0 10px;color:#087f83;font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.dashboard-highlights .highlight-attachment-link:focus-visible{outline:3px solid #087f85;outline-offset:3px;border-radius:3px}
 @media(max-width:600px){.dashboard-highlights{padding:16px}}
 
 .dashboard-highlights li{display:flex;align-items:flex-start;gap:14px}
