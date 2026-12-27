@@ -8,26 +8,26 @@
   <style>
     @font-face{font-family:Noto Thai;src:url('assets/NotoSansThai.ttf') format('truetype');font-display:swap}
     *{box-sizing:border-box}body{margin:0;color:#193c50;background:#eef1f3;font:14px/1.55 'Noto Thai',Tahoma,sans-serif}
-    main{padding:24px;max-width:1920px;margin:auto}header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+    main{padding:14px;max-width:1920px;margin:auto}header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:12px}
     h1{font-size:26px;margin:4px 0;font-weight:700}header p{margin:0;color:#607987}.brand{font-size:12px;font-weight:700;letter-spacing:1.5px;color:#087f83}
     .close{display:inline-block;padding:10px 18px;background:#087f83;color:white;text-decoration:none;border-radius:5px;font-weight:600}
-    .schedule{background:white;padding:18px 0 0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 18px 16px}.toolbar label{display:flex;align-items:center;gap:8px}.toolbar select{font:inherit;color:inherit;background:white;border:1px solid #b8cbd3;padding:8px;border-radius:4px}.toolbar p{margin:0;color:#607987}
-    .table-scroll{overflow:auto;max-height:75vh;position:relative;overscroll-behavior:contain;scrollbar-gutter:stable}.table-scroll:focus-visible{outline:3px solid #087f83;outline-offset:2px}
-    table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;font-variant-numeric:tabular-nums;--name-width:330px;--hour-width:52px}
-    th,td{height:36px;padding:6px 8px;border-right:1px solid #e4eaed;border-bottom:1px solid #e4eaed;text-align:center;white-space:nowrap}
-    thead th{position:sticky;z-index:3;background:#e7eef2;color:#204657;font-size:12px}thead tr:first-child th{top:0;height:40px;font-size:14px}thead tr:nth-child(2) th{top:40px;width:var(--hour-width);min-width:var(--hour-width);padding:5px 4px}
-    .line-name{position:sticky;left:0;z-index:2;background:white;width:var(--name-width);min-width:var(--name-width);max-width:var(--name-width);text-align:left;white-space:normal}.line-heading{z-index:5;background:#193c50;color:white}.day-start{border-left:2px solid #9eb8c5}.day-alt{background:#f5f8fa}tbody tr:nth-child(even) td:not(.day-alt){background:#fafcfd}
+    .schedule{background:white;padding:10px 0 0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 12px 10px}.toolbar label{display:flex;align-items:center;gap:8px}.toolbar select{font:inherit;color:inherit;background:white;border:1px solid #b8cbd3;padding:8px;border-radius:4px}.toolbar p{margin:0;color:#607987}
+    .table-scroll{position:relative;overflow:visible}.table-scroll:focus-visible{outline:3px solid #087f83;outline-offset:2px}
+    table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;font-variant-numeric:tabular-nums;--name-width:26%}.line-col{width:var(--name-width)}
+    th,td{height:32px;padding:4px 4px;border-right:1px solid #e4eaed;border-bottom:1px solid #e4eaed;text-align:center;white-space:nowrap}
+    thead th{position:sticky;z-index:3;background:#e7eef2;color:#204657;font-size:12px}thead tr:first-child th{top:0;height:32px;font-size:12px}thead tr:nth-child(2) th{top:32px;height:24px;padding:2px 0;font-size:clamp(7px,.6vw,10px);font-weight:600}
+    .line-name{position:sticky;left:0;z-index:2;background:white;text-align:left;white-space:normal}.line-heading{z-index:5;background:#193c50;color:white}.day-start{border-left:1px solid #9eb8c5}.day-alt{background:#f5f8fa}tbody tr:nth-child(even) td:not(.day-alt){background:#fafcfd}
     .group th{position:sticky;left:0;text-align:left;background:#d9eeea;color:#075d58;font-size:15px;font-weight:700;z-index:2}.group.reserve th{background:#e7ebf5;color:#40557a}.group td{background:#d9eeea}.group.reserve td{background:#e7ebf5}.line-name span{display:inline-block;width:26px;color:#718996;font-size:11px}
-    .note{margin:14px 18px;color:#607987;font-size:12px;padding-bottom:14px}@media(max-width:700px){main{padding:12px}h1{font-size:20px}table{--name-width:205px;--hour-width:48px}.line-name{font-size:12px}.toolbar{padding:0 12px 12px}}
-    .line-pick{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;padding:0}.line-add{font-size:19px;color:#087f83;font-weight:700}.hour-cell{padding:0;position:relative;cursor:pointer}.hour-cell:hover{outline:2px solid #087f83;outline-offset:-2px;z-index:1}.hour-cell:focus-visible,.line-pick:focus-visible{outline:2px solid #087f83;outline-offset:-2px}.outage-segment{position:absolute;top:6px;bottom:6px;background:#087f83;border:0;cursor:pointer;min-width:1px;padding:0}.reserve-line .outage-segment{background:#7953a6}.outage-segment:hover{filter:brightness(.85)}.key{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px}.key i{display:inline-block;width:16px;height:10px;margin-right:6px;background:#087f83}.key .reserve-key{background:#7953a6}.entry-dialog{width:min(560px,94vw);border:0;padding:24px;color:#193c50;box-shadow:0 16px 50px #193c5040}.entry-dialog::backdrop{background:#193c5088}.entry-dialog h2{margin:0 0 4px;font-size:20px}.entry-dialog p{margin:0 0 16px}.entry-dialog label{display:grid;gap:5px}.entry-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}.entry-dialog select,.entry-dialog input{font:inherit;padding:9px;border:1px solid #b8cbd3;background:white;color:inherit;width:100%;min-width:0}.entry-dialog button{font:inherit;padding:9px 14px;border:1px solid #b8cbd3;background:white;color:#193c50;cursor:pointer}.entry-dialog .save{background:#087f83;border-color:#087f83;color:white}.entry-dialog .delete{color:#a52b2b}.entry-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;flex-wrap:wrap}.entry-error{color:#a52b2b;min-height:20px;margin-top:10px}.entry-dialog [hidden]{display:none!important}
+    .note{margin:14px 18px;color:#607987;font-size:12px;padding-bottom:14px}@media(max-width:700px){main{padding:12px}h1{font-size:20px}table{--name-width:36%}.line-name{font-size:12px}.toolbar{padding:0 12px 12px}}
+    .line-pick{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;padding:0}.line-add{font-size:19px;color:#087f83;font-weight:700}.hour-cell{padding:0;position:relative;cursor:pointer;border-right:0}.hour-cell.six-hour{border-left:1px solid #d5e0e5}.hour-cell.day-start{border-left:1px solid #8da7b3}.hour-cell .outage-segment{top:5px;bottom:5px}.line-pick{font-size:clamp(10px,0.85vw,14px);gap:3px}.line-name span{width:16px;flex:none}.line-add{flex:none}.hour-cell:hover{outline:2px solid #087f83;outline-offset:-2px;z-index:1}.hour-cell:focus-visible,.line-pick:focus-visible{outline:2px solid #087f83;outline-offset:-2px}.outage-segment{position:absolute;top:6px;bottom:6px;background:#087f83;border:0;cursor:pointer;min-width:1px;padding:0}.reserve-line .outage-segment{background:#7953a6}.outage-segment:hover{filter:brightness(.85)}.key{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px}.key i{display:inline-block;width:16px;height:10px;margin-right:6px;background:#087f83}.key .reserve-key{background:#7953a6}.entry-dialog{width:min(560px,94vw);border:0;padding:24px;color:#193c50;box-shadow:0 16px 50px #193c5040}.entry-dialog::backdrop{background:#193c5088}.entry-dialog h2{margin:0 0 4px;font-size:20px}.entry-dialog p{margin:0 0 16px}.entry-dialog label{display:grid;gap:5px}.entry-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}.entry-dialog select,.entry-dialog input{font:inherit;padding:9px;border:1px solid #b8cbd3;background:white;color:inherit;width:100%;min-width:0}.entry-dialog button{font:inherit;padding:9px 14px;border:1px solid #b8cbd3;background:white;color:#193c50;cursor:pointer}.entry-dialog .save{background:#087f83;border-color:#087f83;color:white}.entry-dialog .delete{color:#a52b2b}.entry-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;flex-wrap:wrap}.entry-error{color:#a52b2b;min-height:20px;margin-top:10px}.entry-dialog [hidden]{display:none!important}
     .time-field{display:grid;gap:5px}.time-parts{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}.time-parts select{font-variant-numeric:tabular-nums;text-align:center}
   </style>
 </head>
 <body><main>
-  <header><div><div class="brand">CROD GRID CARE</div><h1>ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</h1><p>มาตรการควบคุมระบบช่วงปีใหม่ · 27 ธ.ค. 2569 – 6 ม.ค. 2570</p></div><a class="close" href="./index.html" id="close">ปิด ×</a></header>
+  <header><div><div class="brand">CROD GRID CARE</div><h1>ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</h1><p>มาตรการควบคุมระบบช่วงปีใหม่ · 27 ธ.ค. 2569 – 3 ม.ค. 2570</p></div><a class="close" href="./index.html" id="close">ปิด ×</a></header>
   <section class="schedule" aria-label="แผนปลดสายส่งไฟฟ้า">
-    <div class="toolbar"><label>ไปยังวันที่ <select id="day-select" aria-label="เลือกวันที่แสดง"></select></label><div class="key"><span><i></i>แผนหลัก</span><span><i class="reserve-key"></i>แผนสำรอง</span></div><p>คลิกช่องเวลา หรือเครื่องหมาย + เพื่อเพิ่มช่วงปลด</p></div>
-    <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="ตารางเวลาแผนปลดสายส่ง เลื่อนแนวนอนได้"><table id="plan"><thead></thead><tbody></tbody></table></div>
+    <div class="toolbar"><label>วันที่เริ่มต้นเมื่อกด + <select id="day-select" aria-label="เลือกวันที่เริ่มต้นสำหรับเพิ่มช่วงปลด"></select></label><div class="key"><span><i></i>แผนหลัก</span><span><i class="reserve-key"></i>แผนสำรอง</span></div><p>คลิกช่องเวลา หรือเครื่องหมาย + เพื่อเพิ่มช่วงปลด</p></div>
+    <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="ตารางเวลาแผนปลดสายส่ง 8 วัน"><table id="plan"><thead></thead><tbody></tbody></table></div>
     <p class="note">คลิกแถบสีเพื่อแก้ไขหรือลบช่วงเวลา · บันทึกในเบราว์เซอร์นี้</p>
   </section>
 </main>
@@ -41,18 +41,19 @@ const groups = [
     '500 kV อยุธยา4-ภาชี2 วงจร 1', '500 kV อยุธยา4-ท่าตะโก วงจร 1', '500 kV ปลวกแดง-วังน้อย วงจร 2', '500 kV บางปะกง-ฉะเชิงเทรา2 วงจร 1', '500 kV บางละมุง2-ปลวกแดง วงจร 1', '500 kV วังน้อย-ไทรน้อย วงจร 1', '230 kV บางปะกง-หนองจอก วงจร 1'
   ] }
 ];
-const dates = Array.from({length:11},(_,index)=>new Date(Date.UTC(2026,11,27+index)));
+const dates = Array.from({length:8},(_,index)=>new Date(Date.UTC(2026,11,27+index)));
 const dateLabel = new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const hours = Array.from({length:24},(_,hour)=>String(hour).padStart(2,'0')+':00');
 const table=document.querySelector('#plan');
 const select=document.querySelector('#day-select');
 const dayHeaders=dates.map((date,index)=>`<th scope="colgroup" colspan="24" id="day-${index}" class="day-start">${dateLabel.format(date)}</th>`).join('');
-const hourHeaders=dates.map((_,index)=>hours.map((hour,column)=>`<th scope="col" class="${column===0?'day-start':''}" data-day="${index}">${hour}</th>`).join('')).join('');
+const hourHeaders=dates.map(()=>[0,6,12,18].map(hour=>`<th scope="colgroup" colspan="6" class="${hour===0?'day-start':''}">${String(hour).padStart(2,'0')}</th>`).join('')).join('');
+table.insertAdjacentHTML('afterbegin','<colgroup><col class="line-col"><col span="192"></colgroup>');
 table.tHead.innerHTML=`<tr><th rowspan="2" scope="col" class="line-name line-heading">สายส่งไฟฟ้า</th>${dayHeaders}</tr><tr>${hourHeaders}</tr>`;
-const columns=dates.map((_,index)=>hours.map((hour,column)=>`<td class="hour-cell ${column===0?'day-start ':''}${index%2?'day-alt':''}" data-hour="${index*24+column}" role="cell" aria-label="${dateLabel.format(dates[index])} ${hour}"></td>`).join('')).join('');
+const columns=dates.map((_,index)=>hours.map((hour,column)=>`<td class="hour-cell ${column===0?'day-start ':column%6===0?'six-hour ':''}${index%2?'day-alt':''}" data-hour="${index*24+column}" role="cell" aria-label="${dateLabel.format(dates[index])} ${hour}"></td>`).join('')).join('');
 const lineNames=groups.flatMap(group=>group.lines);
 let lineIndex=0;
-table.tBodies[0].innerHTML=groups.map((group,index)=>`<tr class="group ${index?'reserve':''}"><th class="line-name" scope="rowgroup">${group.name}</th><td colspan="264"></td></tr>${group.lines.map((line,number)=>`<tr class="${index?'reserve-line':''}" data-line="${lineIndex++}"><th scope="row" class="line-name"><button type="button" class="line-pick" aria-label="เพิ่มช่วงปลด ${line}"><span>${number+1}</span>${line}<b class="line-add">+</b></button></th>${columns}</tr>`).join('')}`).join('');
+table.tBodies[0].innerHTML=groups.map((group,index)=>`<tr class="group ${index?'reserve':''}"><th class="line-name" scope="rowgroup">${group.name}</th><td colspan="192"></td></tr>${group.lines.map((line,number)=>`<tr class="${index?'reserve-line':''}" data-line="${lineIndex++}"><th scope="row" class="line-name"><button type="button" class="line-pick" aria-label="เพิ่มช่วงปลด ${line}"><span>${number+1}</span>${line}<b class="line-add">+</b></button></th>${columns}</tr>`).join('')}`).join('');
 const storageKey='crod-newyear-line-plan-2569-2570';
 let periods=[];
 try{const stored=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(stored))periods=stored.filter(p=>Number.isInteger(p.line)&&p.line>=0&&p.line<lineNames.length&&Number.isInteger(p.start)&&Number.isInteger(p.end)&&p.start>=0&&p.end<=264*60&&p.start<p.end&&typeof p.id==='string');}catch{}
@@ -63,9 +64,11 @@ const timeOptions=count=>Array.from({length:count},(_,n)=>`<option value="${n}">
 for(const prefix of ['start','end']){document.querySelector('#'+prefix+'-hour').innerHTML=timeOptions(24);document.querySelector('#'+prefix+'-minute').innerHTML=timeOptions(60);}
 function setTime(prefix,minute){document.querySelector('#'+prefix+'-hour').value=String(Math.floor(minute/60)%24);document.querySelector('#'+prefix+'-minute').value=String(minute%60);}
 const entryError=document.querySelector('#entry-error');
+const visibleEnd=dates.length*1440;
 const dateOptions=dates.map((date,index)=>`<option value="${index}">${dateLabel.format(date)}</option>`).join('');
 startDate.innerHTML=dateOptions;
-endDate.innerHTML=dateOptions+`<option value="11">${dateLabel.format(new Date(Date.UTC(2027,0,7)))} (00:00)</option>`;
+const defaultEndOptions=dateOptions+`<option value="8">${dateLabel.format(new Date(Date.UTC(2027,0,4)))} (00:00)</option>`;
+endDate.innerHTML=defaultEndOptions;
 let selectedLine=0,editingId=null;
 const clock=minute=>String(Math.floor(minute/60)%24).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
 const formatted=minute=>dateLabel.format(new Date(Date.UTC(2026,11,27+Math.floor(minute/1440))))+' '+clock(minute);
@@ -74,7 +77,7 @@ function paint(){
   for(const period of periods){
     const row=table.querySelector(`tr[data-line="${period.line}"]`);
     const label=formatted(period.start)+' – '+formatted(period.end);
-    for(let hour=Math.floor(period.start/60);hour<Math.ceil(period.end/60);hour++){
+    for(let hour=Math.floor(period.start/60);hour<Math.min(dates.length*24,Math.ceil(period.end/60));hour++){
       const cell=row.querySelector(`[data-hour="${hour}"]`);
       const segment=document.createElement('button');segment.type='button';segment.className='outage-segment';segment.dataset.period=period.id;
       const left=Math.max(0,period.start-hour*60),right=Math.min(60,period.end-hour*60);
@@ -84,6 +87,8 @@ function paint(){
 }
 function openEntry(line,start,end,period=null){
   selectedLine=line;editingId=period?.id??null;
+  endDate.innerHTML=defaultEndOptions;
+  if(period&&period.end>visibleEnd&&Math.floor(period.end/1440)>dates.length){const option=document.createElement('option');option.value=String(Math.floor(period.end/1440));option.textContent=dateLabel.format(new Date(Date.UTC(2026,11,27+Math.floor(period.end/1440))));endDate.append(option);}
   document.querySelector('#entry-title').textContent=period?'แก้ไขช่วงปลดสายส่ง':'เพิ่มช่วงปลดสายส่ง';
   document.querySelector('#entry-line').textContent=lineNames[line];
   startDate.value=String(Math.floor(start/1440));setTime('start',start);endDate.value=String(Math.floor(end/1440));setTime('end',end);
@@ -95,7 +100,7 @@ function persist(next){
 function minutes(date,prefix){const h=Number(document.querySelector('#'+prefix+'-hour').value),m=Number(document.querySelector('#'+prefix+'-minute').value);return Number(date.value)*1440+h*60+m;}
 form.addEventListener('submit',event=>{
   event.preventDefault();const start=minutes(startDate,'start'),end=minutes(endDate,'end');
-  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>264*60||start>=end){entryError.textContent='กรุณาระบุช่วงเวลาที่ถูกต้องภายในตาราง เวลานำเข้าต้องหลังเวลาปลด';return;}
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>Math.max(visibleEnd,periods.find(p=>p.id===editingId)?.end??0)||start>=end){entryError.textContent='กรุณาระบุช่วงเวลาที่ถูกต้องภายในตาราง เวลานำเข้าต้องหลังเวลาปลด';return;}
   if(periods.some(p=>p.line===selectedLine&&p.id!==editingId&&start<p.end&&end>p.start)){entryError.textContent='ช่วงเวลาซ้อนกับรายการเดิม กรุณาเลือกเวลาใหม่';return;}
   persist([...periods.filter(p=>p.id!==editingId),{id:editingId??crypto.randomUUID(),line:selectedLine,start,end}]);
 });
@@ -110,12 +115,6 @@ table.addEventListener('click',event=>{
 });
 paint();
 select.innerHTML=dates.map((date,index)=>`<option value="${index}">${dateLabel.format(date)}</option>`).join('');
-select.addEventListener('change',()=>{
-  const scroller=document.querySelector('#table-scroll');
-  const header=document.querySelector('#day-'+select.value);
-  const name=table.querySelector('.line-heading');
-  scroller.scrollLeft+=header.getBoundingClientRect().left-name.getBoundingClientRect().right;
-});
 document.querySelector('#close').addEventListener('click',event=>{if(window.opener){event.preventDefault();window.close();}});
 </script>
 </body></html>
