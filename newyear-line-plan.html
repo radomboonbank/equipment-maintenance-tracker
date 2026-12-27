@@ -20,6 +20,7 @@
     .group th{position:sticky;left:0;text-align:left;background:#d9eeea;color:#075d58;font-size:15px;font-weight:700;z-index:2}.group.reserve th{background:#e7ebf5;color:#40557a}.group td{background:#d9eeea}.group.reserve td{background:#e7ebf5}.line-name span{display:inline-block;width:26px;color:#718996;font-size:11px}
     .note{margin:14px 18px;color:#607987;font-size:12px;padding-bottom:14px}@media(max-width:700px){main{padding:12px}h1{font-size:20px}table{--name-width:205px;--hour-width:48px}.line-name{font-size:12px}.toolbar{padding:0 12px 12px}}
     .line-pick{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;padding:0}.line-add{font-size:19px;color:#087f83;font-weight:700}.hour-cell{padding:0;position:relative;cursor:pointer}.hour-cell:hover{outline:2px solid #087f83;outline-offset:-2px;z-index:1}.hour-cell:focus-visible,.line-pick:focus-visible{outline:2px solid #087f83;outline-offset:-2px}.outage-segment{position:absolute;top:6px;bottom:6px;background:#087f83;border:0;cursor:pointer;min-width:1px;padding:0}.reserve-line .outage-segment{background:#7953a6}.outage-segment:hover{filter:brightness(.85)}.key{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px}.key i{display:inline-block;width:16px;height:10px;margin-right:6px;background:#087f83}.key .reserve-key{background:#7953a6}.entry-dialog{width:min(560px,94vw);border:0;padding:24px;color:#193c50;box-shadow:0 16px 50px #193c5040}.entry-dialog::backdrop{background:#193c5088}.entry-dialog h2{margin:0 0 4px;font-size:20px}.entry-dialog p{margin:0 0 16px}.entry-dialog label{display:grid;gap:5px}.entry-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}.entry-dialog select,.entry-dialog input{font:inherit;padding:9px;border:1px solid #b8cbd3;background:white;color:inherit;width:100%;min-width:0}.entry-dialog button{font:inherit;padding:9px 14px;border:1px solid #b8cbd3;background:white;color:#193c50;cursor:pointer}.entry-dialog .save{background:#087f83;border-color:#087f83;color:white}.entry-dialog .delete{color:#a52b2b}.entry-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;flex-wrap:wrap}.entry-error{color:#a52b2b;min-height:20px;margin-top:10px}.entry-dialog [hidden]{display:none!important}
+    .time-field{display:grid;gap:5px}.time-parts{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}.time-parts select{font-variant-numeric:tabular-nums;text-align:center}
   </style>
 </head>
 <body><main>
@@ -30,7 +31,7 @@
     <p class="note">คลิกแถบสีเพื่อแก้ไขหรือลบช่วงเวลา · บันทึกในเบราว์เซอร์นี้</p>
   </section>
 </main>
-<dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><label>เวลาปลด (24 ชั่วโมง)<input id="start-time" type="time" required></label><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><label>เวลานำเข้าใช้งาน (24 ชั่วโมง)<input id="end-time" type="time" required></label></div><div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบช่วงเวลา</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
+<dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><div class="time-field"><span>เวลาปลด (24 ชั่วโมง)</span><div class="time-parts"><select id="start-hour" aria-label="เวลาปลด ชั่วโมง" required></select><span>:</span><select id="start-minute" aria-label="เวลาปลด นาที" required></select></div></div><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><div class="time-field"><span>เวลานำเข้าใช้งาน (24 ชั่วโมง)</span><div class="time-parts"><select id="end-hour" aria-label="เวลานำเข้าใช้งาน ชั่วโมง" required></select><span>:</span><select id="end-minute" aria-label="เวลานำเข้าใช้งาน นาที" required></select></div></div></div><div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบช่วงเวลา</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
 <script>
 const groups = [
   { name: 'แผนปลดหลัก', lines: [
@@ -57,7 +58,10 @@ let periods=[];
 try{const stored=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(stored))periods=stored.filter(p=>Number.isInteger(p.line)&&p.line>=0&&p.line<lineNames.length&&Number.isInteger(p.start)&&Number.isInteger(p.end)&&p.start>=0&&p.end<=264*60&&p.start<p.end&&typeof p.id==='string');}catch{}
 const dialog=document.querySelector('#entry-dialog');
 const form=document.querySelector('#entry-form');
-const startDate=document.querySelector('#start-date'),endDate=document.querySelector('#end-date'),startTime=document.querySelector('#start-time'),endTime=document.querySelector('#end-time');
+const startDate=document.querySelector('#start-date'),endDate=document.querySelector('#end-date');
+const timeOptions=count=>Array.from({length:count},(_,n)=>`<option value="${n}">${String(n).padStart(2,'0')}</option>`).join('');
+for(const prefix of ['start','end']){document.querySelector('#'+prefix+'-hour').innerHTML=timeOptions(24);document.querySelector('#'+prefix+'-minute').innerHTML=timeOptions(60);}
+function setTime(prefix,minute){document.querySelector('#'+prefix+'-hour').value=String(Math.floor(minute/60)%24);document.querySelector('#'+prefix+'-minute').value=String(minute%60);}
 const entryError=document.querySelector('#entry-error');
 const dateOptions=dates.map((date,index)=>`<option value="${index}">${dateLabel.format(date)}</option>`).join('');
 startDate.innerHTML=dateOptions;
@@ -82,15 +86,15 @@ function openEntry(line,start,end,period=null){
   selectedLine=line;editingId=period?.id??null;
   document.querySelector('#entry-title').textContent=period?'แก้ไขช่วงปลดสายส่ง':'เพิ่มช่วงปลดสายส่ง';
   document.querySelector('#entry-line').textContent=lineNames[line];
-  startDate.value=String(Math.floor(start/1440));startTime.value=clock(start);endDate.value=String(Math.floor(end/1440));endTime.value=clock(end);
+  startDate.value=String(Math.floor(start/1440));setTime('start',start);endDate.value=String(Math.floor(end/1440));setTime('end',end);
   document.querySelector('#entry-delete').hidden=!period;entryError.textContent='';dialog.showModal();
 }
 function persist(next){
   try{localStorage.setItem(storageKey,JSON.stringify(next));periods=next;paint();dialog.close();}catch{entryError.textContent='บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์';}
 }
-function minutes(date,time){const [h,m]=time.value.split(':').map(Number);return Number(date.value)*1440+h*60+m;}
+function minutes(date,prefix){const h=Number(document.querySelector('#'+prefix+'-hour').value),m=Number(document.querySelector('#'+prefix+'-minute').value);return Number(date.value)*1440+h*60+m;}
 form.addEventListener('submit',event=>{
-  event.preventDefault();const start=minutes(startDate,startTime),end=minutes(endDate,endTime);
+  event.preventDefault();const start=minutes(startDate,'start'),end=minutes(endDate,'end');
   if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>264*60||start>=end){entryError.textContent='กรุณาระบุช่วงเวลาที่ถูกต้องภายในตาราง เวลานำเข้าต้องหลังเวลาปลด';return;}
   if(periods.some(p=>p.line===selectedLine&&p.id!==editingId&&start<p.end&&end>p.start)){entryError.textContent='ช่วงเวลาซ้อนกับรายการเดิม กรุณาเลือกเวลาใหม่';return;}
   persist([...periods.filter(p=>p.id!==editingId),{id:editingId??crypto.randomUUID(),line:selectedLine,start,end}]);
