@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>แผนปลดสายส่งไฟฟ้า · CROD GRID CARE</title>
+  <script type="module" src="brand-icons.js?v=20261115-orange-favicon"></script>
+  <style>
+    @font-face{font-family:Noto Thai;src:url('assets/NotoSansThai.ttf') format('truetype');font-display:swap}
+    *{box-sizing:border-box}body{margin:0;color:#193c50;background:#eef1f3;font:14px/1.55 'Noto Thai',Tahoma,sans-serif}
+    main{padding:24px;max-width:1920px;margin:auto}header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+    h1{font-size:26px;margin:4px 0;font-weight:700}header p{margin:0;color:#607987}.brand{font-size:12px;font-weight:700;letter-spacing:1.5px;color:#087f83}
+    .close{display:inline-block;padding:10px 18px;background:#087f83;color:white;text-decoration:none;border-radius:5px;font-weight:600}
+    .schedule{background:white;padding:18px 0 0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 18px 16px}.toolbar label{display:flex;align-items:center;gap:8px}.toolbar select{font:inherit;color:inherit;background:white;border:1px solid #b8cbd3;padding:8px;border-radius:4px}.toolbar p{margin:0;color:#607987}
+    .table-scroll{overflow:auto;max-height:75vh;position:relative;overscroll-behavior:contain;scrollbar-gutter:stable}.table-scroll:focus-visible{outline:3px solid #087f83;outline-offset:2px}
+    table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;font-variant-numeric:tabular-nums;--name-width:330px;--hour-width:52px}
+    th,td{height:36px;padding:6px 8px;border-right:1px solid #e4eaed;border-bottom:1px solid #e4eaed;text-align:center;white-space:nowrap}
+    thead th{position:sticky;z-index:3;background:#e7eef2;color:#204657;font-size:12px}thead tr:first-child th{top:0;height:40px;font-size:14px}thead tr:nth-child(2) th{top:40px;width:var(--hour-width);min-width:var(--hour-width);padding:5px 4px}
+    .line-name{position:sticky;left:0;z-index:2;background:white;width:var(--name-width);min-width:var(--name-width);max-width:var(--name-width);text-align:left;white-space:normal}.line-heading{z-index:5;background:#193c50;color:white}.day-start{border-left:2px solid #9eb8c5}.day-alt{background:#f5f8fa}tbody tr:nth-child(even) td:not(.day-alt){background:#fafcfd}
+    .group th{position:sticky;left:0;text-align:left;background:#d9eeea;color:#075d58;font-size:15px;font-weight:700;z-index:2}.group.reserve th{background:#e7ebf5;color:#40557a}.group td{background:#d9eeea}.group.reserve td{background:#e7ebf5}.line-name span{display:inline-block;width:26px;color:#718996;font-size:11px}
+    .note{margin:14px 18px;color:#607987;font-size:12px;padding-bottom:14px}@media(max-width:700px){main{padding:12px}h1{font-size:20px}table{--name-width:205px;--hour-width:48px}.line-name{font-size:12px}.toolbar{padding:0 12px 12px}}
+  </style>
+</head>
+<body><main>
+  <header><div><div class="brand">CROD GRID CARE</div><h1>ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</h1><p>มาตรการควบคุมระบบช่วงปีใหม่ · 27 ธ.ค. 2569 – 6 ม.ค. 2570</p></div><a class="close" href="./index.html" id="close">ปิด ×</a></header>
+  <section class="schedule" aria-label="แผนปลดสายส่งไฟฟ้า">
+    <div class="toolbar"><label>ไปยังวันที่ <select id="day-select" aria-label="เลือกวันที่แสดง"></select></label><p>เวลา 24 ชั่วโมง (00:00–23:00 น.) · เลื่อนตารางเพื่อดูวันถัดไป</p></div>
+    <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="ตารางเวลาแผนปลดสายส่ง เลื่อนแนวนอนได้"><table id="plan"><thead></thead><tbody></tbody></table></div>
+    <p class="note">ช่องว่างแสดงว่ายังไม่ได้ระบุช่วงเวลาปลดสายส่ง</p>
+  </section>
+</main>
+<script>
+const groups = [
+  { name: 'แผนปลดหลัก', lines: [
+    '500 kV ภาชี2-จอมบึง', '500 kV อยุธยา4-ภาชี2 วงจร 3', '500 kV อยุธยา4-ท่าตะโก วงจร 3', '500 kV ฉะเชิงเทรา2-ปลวกแดง วงจร 3', '500 kV ปลวกแดง-วังน้อย วงจร 1', '500 kV ฉะเชิงเทรา2-หนองจอก วงจร 1', '230 kV อยุธยา4-สีคิ้ว3 วงจร 1', '115 kV ชัยบาดาล-ลพบุรี2'
+  ] },
+  { name: 'แผนปลดสำรอง', lines: [
+    '500 kV อยุธยา4-ภาชี2 วงจร 1', '500 kV อยุธยา4-ท่าตะโก วงจร 1', '500 kV ปลวกแดง-วังน้อย วงจร 2', '500 kV บางปะกง-ฉะเชิงเทรา2 วงจร 1', '500 kV บางละมุง2-ปลวกแดง วงจร 1', '500 kV วังน้อย-ไทรน้อย วงจร 1', '230 kV บางปะกง-หนองจอก วงจร 1'
+  ] }
+];
+const dates = Array.from({length:11},(_,index)=>new Date(Date.UTC(2026,11,27+index)));
+const dateLabel = new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const hours = Array.from({length:24},(_,hour)=>String(hour).padStart(2,'0')+':00');
+const table=document.querySelector('#plan');
+const select=document.querySelector('#day-select');
+const dayHeaders=dates.map((date,index)=>`<th scope="colgroup" colspan="24" id="day-${index}" class="day-start">${dateLabel.format(date)}</th>`).join('');
+const hourHeaders=dates.map((_,index)=>hours.map((hour,column)=>`<th scope="col" class="${column===0?'day-start':''}" data-day="${index}">${hour}</th>`).join('')).join('');
+table.tHead.innerHTML=`<tr><th rowspan="2" scope="col" class="line-name line-heading">สายส่งไฟฟ้า</th>${dayHeaders}</tr><tr>${hourHeaders}</tr>`;
+const columns=dates.map((_,index)=>hours.map((hour,column)=>`<td class="${column===0?'day-start ':''}${index%2?'day-alt':''}" aria-label="${dateLabel.format(dates[index])} ${hour}"></td>`).join('')).join('');
+table.tBodies[0].innerHTML=groups.map((group,index)=>`<tr class="group ${index?'reserve':''}"><th class="line-name" scope="rowgroup">${group.name}</th><td colspan="264"></td></tr>${group.lines.map((line,number)=>`<tr><th scope="row" class="line-name"><span>${number+1}</span>${line}</th>${columns}</tr>`).join('')}`).join('');
+select.innerHTML=dates.map((date,index)=>`<option value="${index}">${dateLabel.format(date)}</option>`).join('');
+select.addEventListener('change',()=>{
+  const scroller=document.querySelector('#table-scroll');
+  const header=document.querySelector('#day-'+select.value);
+  const name=table.querySelector('.line-heading');
+  scroller.scrollLeft+=header.getBoundingClientRect().left-name.getBoundingClientRect().right;
+});
+document.querySelector('#close').addEventListener('click',event=>{if(window.opener){event.preventDefault();window.close();}});
+</script>
+</body></html>
