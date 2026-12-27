@@ -7,28 +7,35 @@ const humidityUpperBounds = [5, 10, 40, 70, 85, 100, Infinity];
 const shortThaiDate = new Intl.DateTimeFormat('th-TH', { ...thaiZone, day: 'numeric', month: 'short' });
 let currentRequest;
 
-async function loadStation(station, days, endDate, signal) {
+async function loadStation(station, days, endDate, signal, snapshot) {
   const cells = Array.from(station.cells).slice(1);
   for (const cell of cells) cell.textContent = 'รอข้อมูล…';
   const query = new URLSearchParams({
     station_id: station.dataset.station, start_date: days.at(-1), end_date: endDate
   });
   try {
-    const response = await fetch('https://api-v3.thaiwater.net/api/v1/thaiwater30/public/humid_graph?' + query,
-      { signal, cache: 'no-store', credentials: 'omit' });
-    if (!response.ok) throw new Error('ThaiWater HTTP ' + response.status);
-    const payload = await response.json();
-    if (payload.result !== 'OK') throw new Error('ThaiWater data unavailable');
+    let values;
+    try {
+      const response = await fetch('https://api-v3.thaiwater.net/api/v1/thaiwater30/public/humid_graph?' + query,
+        { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]), cache: 'no-store', credentials: 'omit' });
+      if (!response.ok) throw new Error('ThaiWater HTTP ' + response.status);
+      const payload = await response.json();
+      if (payload.result !== 'OK') throw new Error('ThaiWater data unavailable');
+      values = days.map(day => payload.data.graph_data.find(row => row.datetime === day + ' 05:00')?.value ?? null);
+    } catch (error) {
+      if (signal.aborted) return;
+      console.warn('ThaiWater station ' + station.dataset.station, error);
+      const saved = (await snapshot)?.stations?.[station.dataset.station];
+      if (!saved) throw error;
+      values = days.map(day => Object.hasOwn(saved, day) ? saved[day] : undefined);
+    }
     if (signal.aborted) return;
-    const values = days.map(day => {
-      const value = payload.data.graph_data.find(row => row.datetime === day + ' 05:00')?.value;
-      return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
-    });
-    const previous = values[1] === null ? null : Number(values[1].toFixed(2));
+    values = values.map(value => Number.isFinite(value) && value >= 0 && value <= 100 ? value : value === undefined ? undefined : null);
+    const previous = values[1] == null ? null : Number(values[1].toFixed(2));
     cells.forEach((cell, index) => {
       const value = values[index];
-      if (value === null) {
-        cell.textContent = 'ไม่มีข้อมูล';
+      if (value == null) {
+        cell.textContent = value === undefined ? 'โหลดไม่ได้' : 'ไม่มีข้อมูล';
         return;
       }
       if (index > 0) {
@@ -58,7 +65,7 @@ async function loadStation(station, days, endDate, signal) {
       cell.replaceChildren(badge);
     });
   } catch {
-    if (signal.aborted && signal.reason?.name !== 'TimeoutError') return;
+    if (signal.aborted) return;
     for (const cell of cells) cell.textContent = 'โหลดไม่ได้';
   }
 }
@@ -77,9 +84,12 @@ document.querySelector('#humidity-open').addEventListener('click', () => {
   dialog.showModal();
   currentRequest?.abort();
   currentRequest = new AbortController();
-  const signal = AbortSignal.any([currentRequest.signal, AbortSignal.timeout(20000)]);
+  const signal = currentRequest.signal;
+  const snapshot = fetch('humidity-data.json', { cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) })
+    .then(response => response.ok ? response.json() : null)
+    .catch(() => null);
   for (const output of dialog.querySelectorAll('[data-station]')) {
-    loadStation(output, days, endDate, signal);
+    loadStation(output, days, endDate, signal, snapshot);
   }
 });
 dialog.addEventListener('close', () => {
