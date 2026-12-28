@@ -8,6 +8,7 @@ const actionSelector = '.dialog-actions,.work-action-buttons,.alarm-section-save
 export function installPageActions(win = window, popup = false) {
  function install() {
   const doc = win.document;
+  if (doc.documentElement.dataset.noPageActions !== undefined) return;
   installTableSearch(win);
   if (!doc.body || doc.body.classList.contains('board-window') || doc.documentElement.dataset.pageActions === 'ready') return;
   doc.documentElement.dataset.pageActions = 'ready';

@@ -79,6 +79,21 @@ test('page actions ignore independent clock updates but enhance new edit buttons
  observer([{target:workspace,addedNodes:[button],removedNodes:[]}]);observer([{target:workspace,addedNodes:[button],removedNodes:[]}]);
  assert.equal(f.jobs.length,1);f.flush();assert.ok(button.classList.contains('edit-text-action'));
 });
+test('standalone timeline opts out of inherited popup styles and table search',()=>{
+ const f=fixture(),timeline=tableFixture(f.document);
+ f.document.documentElement.dataset.noPageActions='';
+ f.document.documentElement.dataset.pageActions='ready';
+ timeline.table.dataset.noTableSearch='';
+ const source=fs.readFileSync(require.resolve('./page-actions.js'),'utf8').replace(/^import .*;\r?\n/gm,'').replace('export function','function').replace('import.meta.url',"'https://example.test/page-actions.js'");
+ let searchCalls=0;
+ vm.runInNewContext(source+';installPageActions(window,true);',{window:f.window,document:f.document,installTableSearch:()=>searchCalls++,URL:class{constructor(){this.href='responsive.css';}}});
+ assert.equal(searchCalls,0);
+ assert.equal(f.document.head.children.length,0);
+ assert.equal(f.callbacks.length,0);
+ const search=fs.readFileSync(require.resolve('./table-search.js'),'utf8').replace('export function','function');
+ vm.runInNewContext(search+';installTableSearch(window);',{window:f.window});
+ assert.equal(timeline.section.querySelector('.table-search-bar'),null,'older popup enhancement still skips timeline search');
+});
 test('date pickers ignore clocks, enhance dynamic inputs once and clean detached calendars',()=>{
  const f=fixture(),context=pickerContext(f),source=fs.readFileSync(require.resolve('./date-pickers.js'),'utf8');
  vm.runInNewContext(source,context);vm.runInNewContext(source,context);

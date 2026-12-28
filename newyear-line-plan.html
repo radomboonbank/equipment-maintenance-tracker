@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th">
+<html lang="th" data-no-page-actions data-page-actions="ready">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,7 +32,7 @@
   <header><div><div class="brand">CROD GRID CARE</div><h1>ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</h1><p>มาตรการควบคุมระบบช่วงปีใหม่ · 27 ธ.ค. 2569 – 3 ม.ค. 2570</p></div><div class="header-actions"><button type="button" id="export-jpg" class="export-jpg" disabled>JPG หน้ารวม</button><a class="close" href="./index.html" id="close">ปิด ×</a></div></header>
   <section class="schedule" aria-label="แผนปลดสายส่งไฟฟ้า">
     <div class="toolbar"><label>วันที่เริ่มต้นเมื่อกด + <select id="day-select" aria-label="เลือกวันที่เริ่มต้นสำหรับเพิ่มช่วงปลด"></select></label><div class="key"><span><i></i>แผนหลัก</span><span><i class="reserve-key"></i>แผนสำรอง</span></div><p>คลิกช่องเวลา หรือเครื่องหมาย + เพื่อเพิ่มช่วงปลด</p></div>
-    <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="ตารางเวลาแผนปลดสายส่ง 8 วัน"><div id="now-label" class="now-label"></div><div id="now-line" class="now-line" hidden></div><table id="plan"><thead></thead><tbody></tbody></table></div>
+    <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="ตารางเวลาแผนปลดสายส่ง 8 วัน"><div id="now-label" class="now-label"></div><div id="now-line" class="now-line" hidden></div><table id="plan" data-no-table-search><thead></thead><tbody></tbody></table></div>
     <p class="note"><span class="ongoing-key">➜</span> ยังไม่นำเข้าใช้งาน (ถึงเวลาปัจจุบัน) · คลิกแถบสีเพื่อแก้ไขหรือลบช่วงเวลา · <span id="sync-status" role="status">กำลังเชื่อมต่อข้อมูลส่วนกลาง…</span> <button type="button" id="import-local" hidden>นำเข้าข้อมูลเดิมจากเครื่องนี้</button></p>
   </section>
 </main>
@@ -286,6 +286,7 @@ function refreshOngoing(){
 }
 setInterval(refreshOngoing,1000);
 window.addEventListener('resize',()=>positionNow(currentMinute()));
+if(typeof ResizeObserver==='function')new ResizeObserver(()=>positionNow(currentMinute())).observe(table);
 if(document.fonts)document.fonts.ready.then(()=>positionNow(currentMinute()));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshOngoing();});
 select.innerHTML=dates.map((date,index)=>`<option value="${index}">${dateLabel.format(date)}</option>`).join('');
