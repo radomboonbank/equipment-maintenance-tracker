@@ -16,7 +16,7 @@ import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-s
 import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261227-weekly-attachment';
 import {encodeSeverityRecord,decodeSeverityRecord,capacitorSeverityLabels,readCapacitorSeverity,capacitorSeverityLabel} from './severity-record.js?v=20261207-capacitor-options-layout';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
-import {createPlanBridge} from './newyear-plan-store.js?v=shared';
+import {createPlanBridge} from './newyear-plan-store.js?v=delete';
 import {createPeakDashboardBridge} from './daily-peak-store.js?v=20261219-dashboard-session';
 import {createConstructionStore} from './construction-store.js?v=20261201-blue-stamp';
 import {createAlarmStore} from './alarm-store.js?v=20261201-blue-stamp';
@@ -25,7 +25,7 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261227-newyear-shared';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261227-newyear-delete';
 import {canEditInventory,createInventoryStore,openInventoryEditor,openPeakEditor} from './equipment-inventory.js?v=20261214-edit-peaks';
 import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-necessity-filter';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';

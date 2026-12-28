@@ -39,9 +39,14 @@ export function createPlanBridge({origin,getSession,onActivity}){
    const ref=f.doc(f.db,'NewYearLinePlans',String(m.line));
    await f.runTransaction(f.db,async tx=>{
     const snap=await tx.get(ref);session();
-    const rows=snap.exists()?snap.data().periods:[];
+    const data=snap.exists()?snap.data():null;
+    const rows=data?.periods??[],deletedIds=data?.deletedIds??[];
+    if(deletedIds.includes(m.period?.id)){
+     if(m.action==='import'||m.action==='delete')return;
+     throw Error('Period was deleted. Reopen the latest entry.');
+    }
     const next=changePeriods(rows,m);
-    if(next!==rows)tx.set(ref,{periods:next,revision:(snap.exists()?snap.data().revision:0)+1,updatedBy:b.uid,updatedAt:f.serverTimestamp()});
+    if(next!==rows)tx.set(ref,{periods:next,deletedIds:m.action==='delete'?[...deletedIds,m.period.id]:deletedIds,revision:(data?.revision??0)+1,updatedBy:b.uid,updatedAt:f.serverTimestamp()});
    });
    send(page,{id:m.id,result:true});
   }catch(error){send(page,{id:m.id,event:m.action==='listen'?'error':undefined,error:error.message});}
