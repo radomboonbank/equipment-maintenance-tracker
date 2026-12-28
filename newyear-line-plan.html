@@ -32,7 +32,7 @@
   <section class="schedule" aria-label="แผนปลดสายส่งไฟฟ้า">
     <div class="toolbar"><label>วันที่เริ่มต้นเมื่อกด + <select id="day-select" aria-label="เลือกวันที่เริ่มต้นสำหรับเพิ่มช่วงปลด"></select></label><div class="key"><span><i></i>แผนหลัก</span><span><i class="reserve-key"></i>แผนสำรอง</span></div><p>คลิกช่องเวลา หรือเครื่องหมาย + เพื่อเพิ่มช่วงปลด</p></div>
     <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="ตารางเวลาแผนปลดสายส่ง 8 วัน"><table id="plan"><thead></thead><tbody></tbody></table></div>
-    <p class="note"><span class="ongoing-key">➜</span> ยังไม่นำเข้าใช้งาน · คลิกแถบสีเพื่อแก้ไขหรือลบช่วงเวลา · <span id="sync-status" role="status">กำลังเชื่อมต่อข้อมูลส่วนกลาง…</span> <button type="button" id="import-local" hidden>นำเข้าข้อมูลเดิมจากเครื่องนี้</button></p>
+    <p class="note"><span class="ongoing-key">➜</span> ยังไม่นำเข้าใช้งาน (ถึงเวลาปัจจุบัน) · คลิกแถบสีเพื่อแก้ไขหรือลบช่วงเวลา · <span id="sync-status" role="status">กำลังเชื่อมต่อข้อมูลส่วนกลาง…</span> <button type="button" id="import-local" hidden>นำเข้าข้อมูลเดิมจากเครื่องนี้</button></p>
   </section>
 </main>
 <dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><div class="time-field"><span>เวลาปลด (24 ชั่วโมง)</span><div class="time-parts"><select id="start-hour" aria-label="เวลาปลด ชั่วโมง" required></select><span>:</span><select id="start-minute" aria-label="เวลาปลด นาที" required></select></div></div><label class="ongoing-choice"><input type="checkbox" id="ongoing">ยังไม่นำเข้าใช้งาน</label><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><div class="time-field"><span>เวลานำเข้าใช้งาน (24 ชั่วโมง)</span><div class="time-parts"><select id="end-hour" aria-label="เวลานำเข้าใช้งาน ชั่วโมง" required></select><span>:</span><select id="end-minute" aria-label="เวลานำเข้าใช้งาน นาที" required></select></div></div></div><div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบ</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
@@ -81,16 +81,22 @@ endDate.innerHTML=defaultEndOptions;
 let selectedLine=0,editingId=null,editingPrevious=null;
 const clock=minute=>String(Math.floor(minute/60)%24).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
 const formatted=minute=>dateLabel.format(new Date(Date.UTC(2026,11,27+Math.floor(minute/1440))))+' '+clock(minute);
+// Midnight in Bangkok on 27 December 2026 is 17:00 UTC on 26 December.
+const planStart=Date.UTC(2026,11,26,17);
+const currentMinute=()=>Math.floor((Date.now()-planStart)/60000);
+let paintedMinute;
 function paint(){
+  const now=currentMinute();
+  paintedMinute=now;
   table.querySelectorAll('.outage-segment').forEach(node=>node.remove());
   for(const period of periods){
     const row=table.querySelector(`tr[data-line="${period.line}"]`);
-    const end=period.end??Math.min(visibleEnd,(Math.floor(period.start/1440)+1)*1440);
+    const end=period.end??Math.min(visibleEnd,Math.max(period.start+1,now));
     const label=formatted(period.start)+' – '+(period.end===null?'ยังไม่นำเข้าใช้งาน':formatted(period.end));
     for(let hour=Math.floor(period.start/60);hour<Math.min(dates.length*24,Math.ceil(end/60));hour++){
       const cell=row.querySelector(`[data-hour="${hour}"]`);
       const segment=document.createElement('button');segment.type='button';segment.className='outage-segment';segment.dataset.period=period.id;
-      if(period.end===null&&hour===Math.ceil(end/60)-1)segment.classList.add('ongoing-end');
+      if(period.end===null&&now>=period.start&&hour===Math.ceil(end/60)-1)segment.classList.add('ongoing-end');
       const left=Math.max(0,period.start-hour*60),right=Math.min(60,end-hour*60);
       segment.style.left=left/60*100+'%';segment.style.width=(right-left)/60*100+'%';segment.title=label;segment.setAttribute('aria-label','แก้ไขช่วงปลด '+label);cell.append(segment);
     }
@@ -186,6 +192,11 @@ table.addEventListener('click',event=>{
   if(event.target.closest('.line-pick')){const start=Number(select.value)*1440;openEntry(line,start,start+60);}
 });
 paint();
+function refreshOngoing(){
+  if(ready&&periods.some(p=>p.end===null)&&currentMinute()!==paintedMinute)paint();
+}
+setInterval(refreshOngoing,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshOngoing();});
 select.innerHTML=dates.map((date,index)=>`<option value="${index}">${dateLabel.format(date)}</option>`).join('');
 document.querySelector('#close').addEventListener('click',event=>{if(window.opener){event.preventDefault();window.close();}});
 </script>
