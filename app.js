@@ -16,6 +16,7 @@ import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-s
 import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261227-weekly-attachment';
 import {encodeSeverityRecord,decodeSeverityRecord,capacitorSeverityLabels,readCapacitorSeverity,capacitorSeverityLabel} from './severity-record.js?v=20261207-capacitor-options-layout';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
+import {createPlanBridge} from './newyear-plan-store.js?v=shared';
 import {createPeakDashboardBridge} from './daily-peak-store.js?v=20261219-dashboard-session';
 import {createConstructionStore} from './construction-store.js?v=20261201-blue-stamp';
 import {createAlarmStore} from './alarm-store.js?v=20261201-blue-stamp';
@@ -24,7 +25,7 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261227-newyear-day-arrow';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261227-newyear-shared';
 import {canEditInventory,createInventoryStore,openInventoryEditor,openPeakEditor} from './equipment-inventory.js?v=20261214-edit-peaks';
 import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-necessity-filter';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
@@ -620,6 +621,7 @@ $('#delete').onclick=async()=>{
 };
 function resetSession(){
  peakDashboardBridge.invalidate();
+ planBridge.invalidate();
  highlightHearts.reset();
  generation++;
  unsubscribeInventory?.();unsubscribeInventory=null;
@@ -697,6 +699,9 @@ async function logoutSession(expired=false){
 }
 const loginGuard=createLoginGuard({onLost:async message=>{await logoutSession();$('#login-status').textContent=message}});
 const peakDashboardBridge=createPeakDashboardBridge({origin:location.origin,getSession:()=>({cloud,user,generation}),onActivity:()=>{idleSession.check();idleSession.activity();}});
+const planBridge=createPlanBridge({origin:location.origin,getSession:()=>({cloud,user,generation,role,duty:memberDuty}),onActivity:()=>{idleSession.check();idleSession.activity();}});
+window.addEventListener('message',planBridge.handle);
+window.addEventListener('pagehide',planBridge.invalidate);
 window.addEventListener('message',peakDashboardBridge.handle);
 window.addEventListener('pagehide',peakDashboardBridge.invalidate);
 const idleSession=createIdleSession({timeout:()=>memberDuty==='super admin'?45*60*1000:15*60*1000,isExempt:()=>role==='admin'&&memberDuty==='king admin',onExpire:()=>{void logoutSession(true)}});
@@ -739,6 +744,8 @@ $('#export-pdf').onclick=()=>{
 
 
 $('#dashboard').addEventListener('click',e=>{
+ const plan=e.target.closest('.newyear-plan-link');
+ if(plan&&user){e.preventDefault();const page=window.open(plan.href,'_blank');if(page){planBridge.register(page);page.focus();}return;}
  const dailyPeak=e.target.closest('.daily-peaks-link');
  if(dailyPeak&&user){
   e.preventDefault();

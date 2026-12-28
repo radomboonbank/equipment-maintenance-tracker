@@ -203,6 +203,15 @@ service cloud.firestore {
        && h.state == 'restored' && before.revision == h.sourceRevision + 1
        && h.restoredBy == request.auth.uid && h.restoredAt == request.time));
   }
+  match /NewYearLinePlans/{id} {
+   allow read: if account() && role() in ['admin','editor','viewer'];
+   allow create, update: if editor() && id.matches('([0-9]|1[0-4])')
+    && request.resource.data.keys().hasOnly(['periods','revision','updatedBy','updatedAt'])
+    && request.resource.data.periods is list && request.resource.data.periods.size() <= 1000
+    && request.resource.data.revision == (exists(/databases/$(database)/documents/NewYearLinePlans/$(id)) ? resource.data.revision + 1 : 1)
+    && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+   allow delete: if false;
+  }
   match /DailyPeaks/{id} {
    allow read: if true;
    allow create, update: if editor()

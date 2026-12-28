@@ -32,7 +32,7 @@
   <section class="schedule" aria-label="แผนปลดสายส่งไฟฟ้า">
     <div class="toolbar"><label>วันที่เริ่มต้นเมื่อกด + <select id="day-select" aria-label="เลือกวันที่เริ่มต้นสำหรับเพิ่มช่วงปลด"></select></label><div class="key"><span><i></i>แผนหลัก</span><span><i class="reserve-key"></i>แผนสำรอง</span></div><p>คลิกช่องเวลา หรือเครื่องหมาย + เพื่อเพิ่มช่วงปลด</p></div>
     <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="ตารางเวลาแผนปลดสายส่ง 8 วัน"><table id="plan"><thead></thead><tbody></tbody></table></div>
-    <p class="note"><span class="ongoing-key">➜</span> ยังไม่นำเข้าใช้งาน · คลิกแถบสีเพื่อแก้ไขหรือลบช่วงเวลา · บันทึกในเบราว์เซอร์นี้</p>
+    <p class="note"><span class="ongoing-key">➜</span> ยังไม่นำเข้าใช้งาน · คลิกแถบสีเพื่อแก้ไขหรือลบช่วงเวลา · <span id="sync-status" role="status">กำลังเชื่อมต่อข้อมูลส่วนกลาง…</span> <button type="button" id="import-local" hidden>นำเข้าข้อมูลเดิมจากเครื่องนี้</button></p>
   </section>
 </main>
 <dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><div class="time-field"><span>เวลาปลด (24 ชั่วโมง)</span><div class="time-parts"><select id="start-hour" aria-label="เวลาปลด ชั่วโมง" required></select><span>:</span><select id="start-minute" aria-label="เวลาปลด นาที" required></select></div></div><label class="ongoing-choice"><input type="checkbox" id="ongoing">ยังไม่นำเข้าใช้งาน</label><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><div class="time-field"><span>เวลานำเข้าใช้งาน (24 ชั่วโมง)</span><div class="time-parts"><select id="end-hour" aria-label="เวลานำเข้าใช้งาน ชั่วโมง" required></select><span>:</span><select id="end-minute" aria-label="เวลานำเข้าใช้งาน นาที" required></select></div></div></div><div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบช่วงเวลา</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
@@ -59,8 +59,8 @@ const lineNames=groups.flatMap(group=>group.lines);
 let lineIndex=0;
 table.tBodies[0].innerHTML=groups.map((group,index)=>`<tr class="group ${index?'reserve':''}"><th class="line-name" scope="rowgroup">${group.name}</th><td colspan="192"></td></tr>${group.lines.map((line,number)=>`<tr class="${index?'reserve-line':''}" data-line="${lineIndex++}"><th scope="row" class="line-name"><button type="button" class="line-pick" aria-label="เพิ่มช่วงปลด ${line}"><span>${number+1}</span>${line}<b class="line-add">+</b></button></th>${columns}</tr>`).join('')}`).join('');
 const storageKey='crod-newyear-line-plan-2569-2570';
-let periods=[];
-try{const stored=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(stored))periods=stored.filter(p=>Number.isInteger(p.line)&&p.line>=0&&p.line<lineNames.length&&Number.isInteger(p.start)&&p.start>=0&&p.start<264*60&&(p.end===null||(Number.isInteger(p.end)&&p.end<=264*60&&p.start<p.end))&&typeof p.id==='string');}catch{}
+let periods=[],legacy=[],ready=false,writable=false,saving=false;
+try{const stored=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(stored))legacy=stored.filter(p=>Number.isInteger(p.line)&&p.line>=0&&p.line<lineNames.length&&Number.isInteger(p.start)&&p.start>=0&&p.start<264*60&&(p.end===null||(Number.isInteger(p.end)&&p.end<=264*60&&p.start<p.end))&&typeof p.id==='string');}catch{}
 const dialog=document.querySelector('#entry-dialog');
 const form=document.querySelector('#entry-form');
 const startDate=document.querySelector('#start-date'),endDate=document.querySelector('#end-date');
@@ -78,7 +78,7 @@ const dateOptions=dates.map((date,index)=>`<option value="${index}">${dateLabel.
 startDate.innerHTML=dateOptions;
 const defaultEndOptions=dateOptions+`<option value="8">${dateLabel.format(new Date(Date.UTC(2027,0,4)))} (00:00)</option>`;
 endDate.innerHTML=defaultEndOptions;
-let selectedLine=0,editingId=null;
+let selectedLine=0,editingId=null,editingPrevious=null;
 const clock=minute=>String(Math.floor(minute/60)%24).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
 const formatted=minute=>dateLabel.format(new Date(Date.UTC(2026,11,27+Math.floor(minute/1440))))+' '+clock(minute);
 function paint(){
@@ -97,7 +97,8 @@ function paint(){
   }
 }
 function openEntry(line,start,end,period=null){
-  selectedLine=line;editingId=period?.id??null;
+  if(!ready||!writable)return;
+  selectedLine=line;editingId=period?.id??null;editingPrevious=period?{id:period.id,start:period.start,end:period.end}:null;
   endDate.innerHTML=defaultEndOptions;
   if(period&&period.end>visibleEnd&&Math.floor(period.end/1440)>dates.length){const option=document.createElement('option');option.value=String(Math.floor(period.end/1440));option.textContent=dateLabel.format(new Date(Date.UTC(2026,11,27+Math.floor(period.end/1440))));endDate.append(option);}
   document.querySelector('#entry-title').textContent=period?'แก้ไขช่วงปลดสายส่ง':'เพิ่มช่วงปลดสายส่ง';
@@ -107,18 +108,61 @@ function openEntry(line,start,end,period=null){
   startDate.value=String(Math.floor(start/1440));setTime('start',start);endDate.value=String(Math.floor(end/1440));setTime('end',end);
   document.querySelector('#entry-delete').hidden=!period;entryError.textContent='';dialog.showModal();
 }
-function persist(next){
-  try{localStorage.setItem(storageKey,JSON.stringify(next));periods=next;paint();dialog.close();}catch{entryError.textContent='บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์';}
+const status=document.querySelector('#sync-status'),importButton=document.querySelector('#import-local');
+const pending=new Map();let requestId=0,ended=false,autoImport=false;
+const messageType='crod-newyear-plan';
+function send(action,payload={}){
+ if(ended||!window.opener||window.opener.closed)return Promise.reject(Error('กรุณาเปิดตารางจาก Dashboard ที่เข้าสู่ระบบแล้ว'));
+ return new Promise((resolve,reject)=>{
+  const id=++requestId,timer=setTimeout(()=>{pending.delete(id);reject(Error('ติดต่อ Dashboard ไม่สำเร็จ กรุณาลองใหม่'));},45000);
+  pending.set(id,{resolve,reject,timer});
+  window.opener.postMessage({type:messageType,id,action,...payload},location.origin);
+ });
+}
+function updateStatus(text){status.textContent=text;importButton.hidden=!ready||!writable||!legacy.length;}
+async function migrate(){
+ if(!ready||!writable||saving||!legacy.length)return;
+ saving=true;importButton.disabled=true;let failures=0;
+ for(const p of [...legacy]){
+  try{await send('import',{line:p.line,period:{id:p.id,start:p.start,end:p.end}});legacy=legacy.filter(x=>x.id!==p.id);localStorage.setItem(storageKey,JSON.stringify(legacy));}
+  catch{failures++;}
+ }
+ saving=false;importButton.disabled=false;
+ updateStatus(failures?'ข้อมูลเดิมบางรายการซ้อนกับข้อมูลส่วนกลาง กรุณาตรวจสอบและนำเข้าอีกครั้ง':'เชื่อมต่อข้อมูลส่วนกลางแล้ว');
+}
+importButton.onclick=migrate;
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==window.opener||event.data?.type!==messageType)return;
+ const m=event.data;
+ if(m.event==='snapshot'){
+  periods=m.periods;ready=true;writable=m.writable;paint();
+  updateStatus(writable?'เชื่อมต่อข้อมูลส่วนกลางแล้ว':'เชื่อมต่อข้อมูลส่วนกลางแล้ว (อ่านอย่างเดียว)');
+  if(writable&&legacy.length&&!autoImport){autoImport=true;void migrate();}
+ }else if(m.event==='ended'||m.event==='error'){
+  ready=false;writable=false;ended=m.event==='ended';periods=[];paint();if(dialog.open)dialog.close();
+  updateStatus(ended?'เซสชันสิ้นสุด กรุณาเปิดจาก Dashboard ใหม่':'โหลดข้อมูลส่วนกลางไม่สำเร็จ กรุณาเปิดใหม่');
+ }
+ const request=pending.get(m.id);
+ if(request){pending.delete(m.id);clearTimeout(request.timer);if(m.error)request.reject(Error(m.error));else request.resolve(m.result);}
+});
+if(window.opener&&!window.opener.closed)window.opener.postMessage({type:messageType,action:'listen'},location.origin);
+else updateStatus('กรุณาเข้าสู่ระบบและเปิดจาก Dashboard เพื่อดูข้อมูลส่วนกลาง');
+async function persist(action,period){
+ if(!ready||!writable||saving)return;
+ saving=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);
+ try{await send(action,{line:selectedLine,period,previous:editingPrevious});dialog.close();}
+ catch(error){entryError.textContent='บันทึกไม่สำเร็จ: '+error.message;}
+ finally{saving=false;form.querySelectorAll('button').forEach(b=>b.disabled=false);}
 }
 function minutes(date,prefix){const h=Number(document.querySelector('#'+prefix+'-hour').value),m=Number(document.querySelector('#'+prefix+'-minute').value);return Number(date.value)*1440+h*60+m;}
 form.addEventListener('submit',event=>{
   event.preventDefault();const start=minutes(startDate,'start'),end=ongoing.checked?null:minutes(endDate,'end');
   if(!Number.isInteger(start)||start<0||start>=visibleEnd||(end!==null&&(!Number.isInteger(end)||end>Math.max(visibleEnd,periods.find(p=>p.id===editingId)?.end??0)||start>=end))){entryError.textContent='กรุณาระบุช่วงเวลาที่ถูกต้องภายในตาราง เวลานำเข้าต้องหลังเวลาปลด';return;}
   if(periods.some(p=>p.line===selectedLine&&p.id!==editingId&&start<(p.end??Infinity)&&(end??Infinity)>p.start)){entryError.textContent='ช่วงเวลาซ้อนกับรายการเดิม กรุณาเลือกเวลาใหม่';return;}
-  persist([...periods.filter(p=>p.id!==editingId),{id:editingId??crypto.randomUUID(),line:selectedLine,start,end}]);
+  void persist('save',{id:editingId??crypto.randomUUID(),start,end});
 });
 document.querySelector('#entry-cancel').onclick=()=>dialog.close();
-document.querySelector('#entry-delete').onclick=()=>{if(editingId&&confirm('ลบช่วงเวลาปลดนี้หรือไม่?'))persist(periods.filter(p=>p.id!==editingId));};
+document.querySelector('#entry-delete').onclick=()=>{if(editingId&&confirm('ลบช่วงเวลาปลดนี้หรือไม่?'))void persist('delete',editingPrevious);};
 table.addEventListener('click',event=>{
   const row=event.target.closest('tr[data-line]');if(!row)return;
   const line=Number(row.dataset.line),segment=event.target.closest('[data-period]'),cell=event.target.closest('[data-hour]');
