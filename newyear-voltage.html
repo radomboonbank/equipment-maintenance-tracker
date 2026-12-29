@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สภาพแรงดันไฟฟ้า สฟ. ใน อปก. — CROD GRID CARE</title>
+<style>
+@font-face{font-family:Noto;src:url(assets/NotoSansThai.ttf)}*{box-sizing:border-box}body{margin:0;padding:26px;background:#f1f5f7;color:#173b4b;font:16px Noto,Tahoma,sans-serif}header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}h1{font-size:clamp(23px,3vw,32px);margin:0;color:#087f83}h2{font-size:20px;margin:0 0 12px}button,a.action{font:inherit;border:1px solid #087f83;border-radius:8px;padding:7px 12px;color:#087f83;background:white;cursor:pointer;text-decoration:none}button:hover,a.action:hover{background:#e2f4f2}button:disabled{opacity:.5;cursor:default}button.primary{color:white;background:#087f83}main{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}.card{background:white;border:1px solid #cfe0e5;border-radius:14px;padding:16px}table{width:100%;border-collapse:collapse;text-align:center;table-layout:fixed}th{background:#087f83;color:white;padding:12px}td{border:1px solid #d7e5e8;padding:7px}td button{width:100%;border:0;background:transparent}td button[aria-pressed=true]{background:#d1efeb;font-weight:700;outline:2px solid #087f83}.available{color:#087f83;font-weight:700}.missing{color:#627c87}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:5px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}#preview{width:100%;height:auto;display:block;cursor:zoom-in}#preview[hidden], [hidden]{display:none!important}#empty{padding:30px;text-align:center;color:#647b87;background:#f4f8fa;border-radius:10px}#status{margin:10px 0;color:#526d7a}#preview-link{display:block}small{color:#647b87}@media(max-width:750px){body{padding:12px}main{grid-template-columns:1fr}}
+</style>
+</head>
+<body><header><div><h1>สภาพแรงดันไฟฟ้า สฟ. ใน อปก.</h1><small>500, 230 และ 115 kV · เปรียบเทียบช่วงปีใหม่</small></div><button type="button" id="close" class="primary">ปิด ×</button></header>
+<p id="status" role="status">กำลังเชื่อมต่อ Dashboard…</p>
+<main><section class="card"><table><thead><tr><th>2568–2569</th><th>2569–2570</th></tr></thead><tbody id="dates"></tbody></table></section>
+<section class="card"><h2 id="selected"></h2><div class="toolbar"><button class="primary" id="upload" type="button" hidden disabled>+ Upload รูป</button><input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden><a class="action" id="open" target="_blank" rel="noopener" hidden>เปิดภาพขนาดเต็ม</a></div><div id="empty">ยังไม่มีรูปของวันที่นี้</div><a id="preview-link" target="_blank" rel="noopener"><img id="preview" hidden alt=""></a></section></main>
+<script type="module">
+import {voltageMessage,voltageDates,voltageDateLabel} from './newyear-voltage-store.js?v=1';
+const $=id=>document.getElementById(id),images=new Map();
+let selected='2026-12-28',writable=false,ready=false,busy=false,ended=false;
+function send(action,extra={}){window.opener?.postMessage({type:voltageMessage,action,...extra},location.origin);}
+function render(){
+ $('dates').innerHTML='';
+ for(let i=0;i<10;i++){const row=$('dates').insertRow();for(const list of voltageDates){const date=list[i],button=document.createElement('button');button.type='button';button.className=images.has(date)?'available':'missing';button.setAttribute('aria-pressed',String(selected===date));button.textContent=(images.has(date)?'● ':'○ ')+voltageDateLabel(date);button.onclick=()=>{selected=date;render();send('activity');};row.insertCell().append(button);}}
+ $('selected').textContent=voltageDateLabel(selected);
+ const image=images.get(selected),url=image?.url;
+ const valid=typeof url==='string'&&url.startsWith('https://firebasestorage.googleapis.com/v0/b/equipment-maintenance-tr-fdae3.firebasestorage.app/o/');
+ $('empty').hidden=valid;$('preview').hidden=!valid;$('open').hidden=!valid;
+ if(valid){$('preview').src=url;$('preview').alt='สภาพแรงดันไฟฟ้า '+voltageDateLabel(selected);$('preview-link').href=url;$('open').href=url;}else{$('preview').removeAttribute('src');$('preview-link').removeAttribute('href');}
+ $('upload').hidden=!writable;$('upload').disabled=!ready||busy||ended;
+ $('upload').textContent=busy?'กำลังอัปโหลด…':'+ Upload รูป';
+}
+$('close').onclick=()=>window.close();
+$('upload').onclick=()=>{if(!busy&&ready)$('file').click();};
+$('file').onchange=()=>{const file=$('file').files[0];$('file').value='';if(!file||busy)return;busy=true;$('status').textContent='กำลังอัปโหลดรูป '+voltageDateLabel(selected);render();send('upload',{date:selected,file});};
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==window.opener||event.data?.type!==voltageMessage)return;
+ const m=event.data;
+ if(m.event==='snapshot'){images.clear();for(const item of m.images)images.set(item.date,item);ready=true;writable=m.writable;$('status').textContent=busy?'กำลังอัปโหลดรูป…':'เลือกวันที่เพื่อดูรูป';}
+ if(m.event==='uploaded'){busy=false;$('status').textContent=m.warning||'อัปโหลดรูปสำเร็จ';}
+ if(m.event==='error'){busy=false;$('status').textContent=m.error;}
+ if(m.event==='ended'){ended=true;ready=false;writable=false;images.clear();$('status').textContent='เซสชันสิ้นสุด กรุณาเปิดจาก Dashboard ใหม่';}
+ render();
+});
+render();if(window.opener)send('listen');else $('status').textContent='กรุณาเปิดหน้านี้ผ่าน Dashboard หลังเข้าสู่ระบบ';
+</script></body></html>

@@ -214,6 +214,17 @@ service cloud.firestore {
        && h.state == 'restored' && before.revision == h.sourceRevision + 1
        && h.restoredBy == request.auth.uid && h.restoredAt == request.time));
   }
+  match /NewYearVoltageImages/{date} {
+   allow read: if account() && role() in ['admin','editor','viewer'];
+   allow create, update: if superAdmin()
+    && date.matches('(2025-12-(27|28|29|30|31)|2026-01-0[1-5]|2026-12-(27|28|29|30|31)|2027-01-0[1-5])')
+    && request.resource.data.keys().hasOnly(['name','path','url','updatedBy','updatedAt'])
+    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 255
+    && request.resource.data.path is string && request.resource.data.path.matches('newyear-voltage/' + date + '/[0-9a-f-]{36}')
+    && request.resource.data.url is string && request.resource.data.url.size() <= 2000
+    && request.resource.data.url.matches('https://firebasestorage[.]googleapis[.]com/v0/b/equipment-maintenance-tr-fdae3[.]firebasestorage[.]app/o/newyear-voltage%2F' + date + '%2F[0-9a-f-]{36}[?].*')
+    && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+  }
   match /NewYearLinePlans/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
    allow create, update: if editor() && id.matches('([0-9]|1[0-4])')

@@ -7,6 +7,15 @@ service firebase.storage {
   function profile() {
    return firestore.get(/databases/(default)/documents/DatabaseLogin/$(request.auth.uid)).data;
   }
+  match /newyear-voltage/{date}/{id} {
+   allow get: if account() && profile().role in ['admin','editor','viewer'];
+   allow create: if request.auth != null && profile().role == 'admin' && profile().duty in ['super admin','king admin']
+    && date.matches('(2025-12-(27|28|29|30|31)|2026-01-0[1-5]|2026-12-(27|28|29|30|31)|2027-01-0[1-5])')
+    && id.matches('[0-9a-f-]{36}') && request.resource.size > 0 && request.resource.size <= 20 * 1024 * 1024
+    && request.resource.contentType in ['image/jpeg','image/png','image/webp'];
+   allow delete: if request.auth != null && profile().role == 'admin' && profile().duty in ['super admin','king admin']
+    && firestore.get(/databases/(default)/documents/NewYearVoltageImages/$(date)).data.path != 'newyear-voltage/' + date + '/' + id;
+  }
   match /dashboard-attachments/{id} {
    allow get: if account() && profile().role in ['admin','editor','viewer'];
    allow delete: if request.auth != null && profile().role == 'admin' && profile().duty in ['super admin','king admin']
