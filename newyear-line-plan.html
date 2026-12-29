@@ -28,10 +28,24 @@
     }
     .plan-period{display:flex;gap:8px;align-items:center;margin:auto 0}.plan-period select{font:inherit;font-weight:600;color:#193c50;background:white;border:1px solid #9eb8c5;border-radius:5px;padding:9px 12px}.archive-records{margin:12px;padding:10px;border:1px solid #b8cbd3;background:white}.archive-records summary{cursor:pointer;font-weight:600}.archive-records table{table-layout:auto}.archive-records td{white-space:normal;text-align:left}.archive-records .uncertain{color:#a52b2b}
     .long-period thead tr:first-child th:not(.line-heading){font-size:clamp(7px,.75vw,12px);padding-inline:0}.long-period thead tr:nth-child(2) th{font-size:clamp(6px,.55vw,9px)}
+    .compare-button{background:#087f83}.compare-button:hover{background:#075d58}
+    #comparison-dialog{width:min(1280px,96vw);max-height:94vh;padding:24px;border:1px solid #b8cbd3;border-radius:12px;color:#193c50;background:#f5f8fa;box-shadow:0 16px 50px #193c5040}
+    #comparison-dialog::backdrop{background:#193c5088}#comparison-dialog h2{font-size:clamp(18px,2vw,28px);margin:4px 0}
+    #comparison-dialog .close{font:inherit;border:0;cursor:pointer}
+    #comparison-table{background:white;border:1px solid #dce5ea;--name-width:25%}
+    #comparison-table th{padding:14px 8px;white-space:normal;font-size:clamp(12px,1.3vw,18px);height:auto;background:#193c50;color:white}
+    #comparison-table td{height:clamp(100px,15vh,150px);padding:12px;text-align:left;white-space:normal}
+    #comparison-table .period-label{font-weight:700;font-size:clamp(17px,1.7vw,24px);background:#eff5f6}
+    .period-label small{display:block;font-weight:400;color:#607987;font-size:12px}
+    .comparison-value{font-size:clamp(22px,2.6vw,38px);font-weight:700;line-height:1.25;color:#193c50}
+    .comparison-track{height:10px;border-radius:5px;background:#edf2f4;margin:12px 0 0;overflow:hidden}
+    .comparison-track i{display:block;height:100%;border-radius:5px}
+    #comparison-status{color:#087f83;font-weight:600;margin:14px 0 4px}.comparison-note{margin:0;color:#607987;font-size:13px}
+    @media(max-width:650px){#comparison-dialog{padding:12px}#comparison-table td{padding:6px}.comparison-value{font-size:19px}#comparison-table .period-label{font-size:14px}}
   </style>
 </head>
 <body><main>
-  <header><div><div class="brand">CROD GRID CARE</div><h1>ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</h1><p id="plan-caption">มาตรการควบคุมระบบช่วงปีใหม่ · 27 ธ.ค. 2569 – 3 ม.ค. 2570</p></div><label class="plan-period">ช่วงปี <select id="plan-period" aria-label="เลือกช่วงปี"><option value="2569-2570">สิ้นปี 2569 - ปีใหม่ 2570</option><option value="2568-2569">สิ้นปี 2568 - ปีใหม่ 2569</option><option value="2567-2568">สิ้นปี 2567 - ปีใหม่ 2568</option><option value="2566-2567">สิ้นปี 2566 - ปีใหม่ 2567</option></select></label><div class="header-actions"><button type="button" id="export-jpg" class="export-jpg" disabled>JPG หน้ารวม</button><a class="close" href="./index.html" id="close">ปิด ×</a></div></header>
+  <header><div><div class="brand">CROD GRID CARE</div><h1>ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</h1><p id="plan-caption">มาตรการควบคุมระบบช่วงปีใหม่ · 27 ธ.ค. 2569 – 3 ม.ค. 2570</p></div><label class="plan-period">ช่วงปี <select id="plan-period" aria-label="เลือกช่วงปี"><option value="2569-2570">สิ้นปี 2569 - ปีใหม่ 2570</option><option value="2568-2569">สิ้นปี 2568 - ปีใหม่ 2569</option><option value="2567-2568">สิ้นปี 2567 - ปีใหม่ 2568</option><option value="2566-2567">สิ้นปี 2566 - ปีใหม่ 2567</option></select></label><div class="header-actions"><button type="button" id="compare-periods" class="export-jpg compare-button">เปรียบเทียบ 4 ช่วงปี</button><button type="button" id="export-jpg" class="export-jpg" disabled>JPG หน้ารวม</button><a class="close" href="./index.html" id="close">ปิด ×</a></div></header>
   <section class="schedule" aria-label="แผนปลดสายส่งไฟฟ้า">
     <div class="toolbar"><label>วันที่เริ่มต้นเมื่อกด + <select id="day-select" aria-label="เลือกวันที่เริ่มต้นสำหรับเพิ่มช่วงปลด"></select></label><div class="key"><span><i></i>แผนหลัก</span><span><i class="reserve-key"></i>แผนสำรอง</span></div><p>คลิกช่องเวลา หรือเครื่องหมาย + เพื่อเพิ่มช่วงปลด</p></div>
     <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="ตารางเวลาแผนปลดสายส่ง 8 วัน"><div id="now-label" class="now-label"></div><div id="now-line" class="now-line" hidden></div><table id="plan" data-no-table-search><thead></thead><tbody></tbody></table></div>
@@ -39,6 +53,13 @@
   <details id="archive-records" class="archive-records" hidden><summary>ข้อมูลตามตารางต้นฉบับ</summary><table><thead><tr><th>สายส่ง</th><th>ช่วงเวลาต้นฉบับ</th><th>สถานะ</th></tr></thead><tbody></tbody></table></details>
   </section>
 </main>
+<dialog id="comparison-dialog" aria-labelledby="comparison-title">
+ <header><div><div class="brand">CROD GRID CARE</div><h2 id="comparison-title">เปรียบเทียบการปลดสายส่งไฟฟ้า 4 ช่วงปี</h2><p id="comparison-stamp"></p></div>
+ <div class="header-actions"><button type="button" id="comparison-jpg" class="export-jpg">บันทึก JPG</button><button type="button" id="comparison-close" class="close">ปิด ×</button></div></header>
+ <table id="comparison-table"><thead><tr><th>ช่วงสิ้นปี – ปีใหม่</th><th>สายส่งที่ปลด (วงจร)</th><th>จำนวนครั้งที่ปลด (ครั้ง)</th><th>ระยะเวลาปลดรวม (ชั่วโมง)</th></tr></thead><tbody></tbody></table>
+ <p id="comparison-status" role="status"></p>
+ <p class="comparison-note">นับสายส่งแต่ละวงจรที่มีการปลดจริงครั้งเดียวต่อปี · จำนวนครั้งนับตามช่วงปลด · ระยะเวลารวมเป็นผลรวมชั่วโมงปลดของแต่ละวงจร ช่วงที่ปลดพร้อมกันจะนับแยกตามวงจร</p>
+</dialog>
 <dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><div class="time-field"><span>เวลาปลด (24 ชั่วโมง)</span><div class="time-parts"><select id="start-hour" aria-label="เวลาปลด ชั่วโมง" required></select><span>:</span><select id="start-minute" aria-label="เวลาปลด นาที" required></select></div></div><label class="ongoing-choice"><input type="checkbox" id="ongoing">ยังไม่นำเข้าใช้งาน</label><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><div class="time-field"><span>เวลานำเข้าใช้งาน (24 ชั่วโมง)</span><div class="time-parts"><select id="end-hour" aria-label="เวลานำเข้าใช้งาน ชั่วโมง" required></select><span>:</span><select id="end-minute" aria-label="เวลานำเข้าใช้งาน นาที" required></select></div></div></div><div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบ</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
 <script>
 const periodSelect=document.querySelector('#plan-period');
@@ -53,7 +74,8 @@ periodSelect.onchange=()=>{
   url.searchParams.set('period',periodSelect.value);
   location.assign(url);
 };
-const archiveRows=earliestArchive?[
+const archiveRowsByPeriod={
+ "2566-2567": [
  ['500 kV ฉะเชิงเทรา2-GSRC', [['29/12/66 22:56','01/01/67 06:02']]],
  ['500 kV อยุธยา4-ภาชี2 วงจร 3', [['30/12/66 03:09','30/12/66 13:51'],['31/12/66 01:40','31/12/66 18:25'],['01/01/67 01:31','01/01/67 17:45']]],
  ['500 kV อยุธยา4-ท่าตะโก วงจร 1', [['30/12/66 07:08','30/12/66 13:49'],['31/12/66 01:40','31/12/66 18:18'],['01/01/67 01:29','01/01/67 17:41']]],
@@ -61,7 +83,8 @@ const archiveRows=earliestArchive?[
  ['500 kV ฉะเชิงเทรา2-หนองจอก วงจร 2', [['31/12/66 00:20','01/01/67 05:37']]],
  ['500 kV ฉะเชิงเทรา2-ปลวกแดง วงจร 3', [['31/12/66 00:59','03/01/67 08:39']]],
  ['500 kV ฉะเชิงเทรา2-หนองจอก วงจร 1', [['31/12/66 04:12','01/01/67 07:29']]]
-]:olderArchive?[
+],
+ "2567-2568": [
  ['500 kV ไทรน้อย-วังน้อย วงจร 1', [['29/12/67 04:12','30/12/67 14:21'],['30/12/67 22:10','02/01/68 08:14']]],
  ['500 kV จอมบึง-ภาชี2', [['28/12/67 00:23','28/12/67 15:01'],['28/12/67 23:59','02/01/68 16:21'],['02/01/68 22:15','13/01/68 08:49']]],
  ['500 kV อยุธยา4-ภาชี2 วงจร 1', [['30/12/67 00:17','30/12/67 14:27'],['31/12/67 00:08','31/12/67 15:16'],['31/12/67 23:42','01/01/68 16:19'],['02/01/68 00:14','02/01/68 08:02'],['03/01/68 01:39','03/01/68 07:27']]],
@@ -75,7 +98,8 @@ const archiveRows=earliestArchive?[
  ['230 kV บางปะกง-ปราจีนบุรี2 วงจร 1 (Charge กันขโมย)', [['29/12/67 18:17','03/01/68 13:14']]],
  ['230 kV บางปะกง-ปราจีนบุรี2 วงจร 2 (Charge กันขโมย)', [['29/12/67 18:17','03/01/68 13:15']]],
  ['230 kV อยุธยา4-สีคิ้ว3 วงจร 1', [['30/12/67 02:50','04/01/68 08:33']]]
-]:[
+],
+ "2568-2569": [
  ['500 kV ไทรน้อย-วังน้อย วงจร 1', [['30/12/68 01:36','30/12/68 14:06'],['31/12/68 00:45','02/01/69 17:50']]],
  ['500 kV จอมบึง-ภาชี2', [['30/12/68 00:20','05/01/69 17:46']]],
  ['500 kV อยุธยา4-ภาชี2 วงจร 1', [['31/12/68 00:24','01/01/69 13:59']]],
@@ -89,7 +113,9 @@ const archiveRows=earliestArchive?[
  ['500 kV ฉะเชิงเทรา2-ปลวกแดง วงจร 3', [['31/12/68 01:35','02/01/69 15:53']]],
  ['500 kV บางปะกง-ฉะเชิงเทรา2 วงจร 1', [['31/12/68 01:56','02/01/69 15:33']]],
  ['230 kV อยุธยา4-สีคิ้ว3 วงจร 1', [['28/12/68 03:21','06/01/69 13:46']]]
-];
+]
+};
+const archiveRows=archiveRowsByPeriod[requestedPeriod]??[];
 const startDay=earliestArchive?Date.UTC(2023,11,29):olderArchive?Date.UTC(2024,11,28):archive?Date.UTC(2025,11,28):Date.UTC(2026,11,27);
 const groups = archive ? [{name:"ประวัติการปลดสายส่ง",lines:archiveRows.map(row=>row[0])}] : [
   { name: 'แผนปลดหลัก', lines: [
@@ -118,6 +144,7 @@ let lineIndex=0;
 table.tBodies[0].innerHTML=groups.map((group,index)=>`<tr class="group ${index?'reserve':''}"><th class="line-name" scope="rowgroup">${group.name}</th><td colspan="${dates.length*24}"></td></tr>${group.lines.map((line,number)=>`<tr class="${index?'reserve-line':''}" data-line="${lineIndex++}"><th scope="row" class="line-name"><button type="button" class="line-pick" aria-label="เพิ่มช่วงปลด ${line}"><span>${number+1}</span>${line}<b class="line-add">+</b></button></th>${columns}</tr>`).join('')}`).join('');
 const storageKey='crod-newyear-line-plan-2569-2570';
 let periods=[],legacy=[],ready=false,writable=false,saving=false;
+let liveComparisonPeriods=null,liveComparisonStatus="กรุณาเปิดจาก Dashboard ที่เข้าสู่ระบบแล้ว เพื่อดูข้อมูลปี 2569–2570";
 try{const stored=archive?[]:JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(stored))legacy=stored.filter(p=>Number.isInteger(p.line)&&p.line>=0&&p.line<lineNames.length&&Number.isInteger(p.start)&&p.start>=0&&p.start<264*60&&(p.end===null||(Number.isInteger(p.end)&&p.end<=264*60&&p.start<p.end))&&typeof p.id==='string');}catch{}
 const dialog=document.querySelector('#entry-dialog');
 const form=document.querySelector('#entry-form');
@@ -215,13 +242,21 @@ async function migrate(){
 }
 importButton.onclick=migrate;
 window.addEventListener('message',event=>{
- if(archive||event.origin!==location.origin||event.source!==window.opener||event.data?.type!==messageType)return;
+ if(event.origin!==location.origin||event.source!==window.opener||event.data?.type!==messageType)return;
  const m=event.data;
  if(m.event==='snapshot'){
+  liveComparisonPeriods=m.periods;
+  liveComparisonStatus='เชื่อมต่อข้อมูลส่วนกลางแล้ว';
+  if(comparisonDialog.open)renderComparison();
+  if(archive)return;
   periods=m.periods;ready=true;writable=m.writable;exportButton.disabled=false;paint();
   updateStatus(writable?'เชื่อมต่อข้อมูลส่วนกลางแล้ว':'เชื่อมต่อข้อมูลส่วนกลางแล้ว (อ่านอย่างเดียว)');
   if(writable&&legacy.length&&!autoImport){autoImport=true;void migrate();}
  }else if(m.event==='ended'||m.event==='error'){
+  liveComparisonPeriods=null;
+  liveComparisonStatus=m.event==='ended'?'เซสชันสิ้นสุด กรุณาเปิดจาก Dashboard ใหม่':'โหลดข้อมูลส่วนกลางไม่สำเร็จ กรุณาเปิดใหม่';
+  if(comparisonDialog.open)renderComparison();
+  if(archive)return;
   ready=false;writable=false;exportButton.disabled=true;ended=m.event==='ended';periods=[];paint();if(dialog.open)dialog.close();
   updateStatus(ended?'เซสชันสิ้นสุด กรุณาเปิดจาก Dashboard ใหม่':'โหลดข้อมูลส่วนกลางไม่สำเร็จ กรุณาเปิดใหม่');
  }
@@ -341,17 +376,18 @@ async function exportJpg(){
   }catch(error){updateStatus('สร้าง JPG ไม่สำเร็จ · '+error.message);}
   finally{exportButton.disabled=!ready;}
 }
-let archiveWarning="";
-if(archive){
-  const rawTable=document.querySelector('#archive-records');
-  rawTable.hidden=false;
-  const toMinute=value=>{
+function archiveTimestamp(value){
     if(!value)return NaN;
     const [date,clock]=value.split(' ');
     const [day,month,year]=date.split('/').map(Number);
     const [hour,minute]=clock.split(':').map(Number);
-    return (Date.UTC(1957+year,month-1,day,hour,minute)-startDay)/60000;
-  };
+    return Date.UTC(1957+year,month-1,day,hour,minute)/60000;
+}
+let archiveWarning="";
+if(archive){
+  const rawTable=document.querySelector('#archive-records');
+  rawTable.hidden=false;
+  const toMinute=value=>archiveTimestamp(value)-startDay/60000;
   let invalid=0;
   archiveRows.forEach(([name,ranges],line)=>{
     ranges.forEach(([from,to],index)=>{
@@ -375,6 +411,136 @@ if(archive){
   document.querySelectorAll('.line-add').forEach(node=>node.hidden=true);
   ready=true;writable=false;exportButton.disabled=false;
 }
+const comparisonDialog=document.querySelector('#comparison-dialog');
+const comparisonBody=document.querySelector('#comparison-table tbody');
+const comparisonJpg=document.querySelector('#comparison-jpg');
+const comparisonColors=['#087f83','#1769a5','#7953a6'];
+const comparisonNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+const comparisonHours=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const liveStart=Date.UTC(2026,11,26,17);
+const periodLabel=year=>year.replace('-',' – ');
+function summarizePeriods(year){
+  const activeLines=new Set();
+  let count=0,minutes=0,ongoing=0;
+  if(year==='2569-2570'){
+    if(liveComparisonPeriods===null)return {year,values:null,ongoing:0};
+    const now=Math.floor((Date.now()-liveStart)/60000);
+    for(const p of liveComparisonPeriods){
+      if(p.start>now)continue;
+      const end=Math.min(p.end??now,now);
+      if(end<p.start)continue;
+      activeLines.add(p.line);count++;minutes+=end-p.start;
+      if(p.end===null||p.end>now)ongoing++;
+    }
+  }else{
+    for(const [name,ranges] of archiveRowsByPeriod[year]){
+      for(const [from,to] of ranges){
+        const duration=archiveTimestamp(to)-archiveTimestamp(from);
+        if(!Number.isFinite(duration)||duration<=0)continue;
+        activeLines.add(name);count++;minutes+=duration;
+      }
+    }
+  }
+  return {year,values:[activeLines.size,count,minutes/60],ongoing};
+}
+function comparisonData(){
+  return ['2566-2567','2567-2568','2568-2569','2569-2570'].map(summarizePeriods);
+}
+function comparisonTime(){
+  return new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'}).format(new Date());
+}
+function comparisonValue(value,index){
+  return index===2?comparisonHours.format(value):comparisonNumber.format(value);
+}
+function comparisonStatusText(rows){
+  const current=rows.at(-1);
+  return current.values
+    ? '2569–2570 · ข้อมูลส่วนกลาง ณ เวลาที่แสดง · ยังปลดอยู่ '+current.ongoing+' ช่วง'
+    : '2569–2570 · '+liveComparisonStatus;
+}
+function renderComparison(){
+  const rows=comparisonData();
+  document.querySelector('#comparison-stamp').textContent='ข้อมูล ณ '+comparisonTime()+' น.';
+  comparisonBody.replaceChildren();
+  const maxima=[0,1,2].map(i=>Math.max(1,...rows.map(row=>row.values?.[i]??0)));
+  for(const row of rows){
+    const tr=comparisonBody.insertRow();
+    const label=tr.insertCell();label.className='period-label';
+    label.textContent=periodLabel(row.year);
+    const detail=document.createElement('small');
+    detail.textContent=row.year==='2569-2570'?'ข้อมูล ณ ปัจจุบัน':'ข้อมูลย้อนหลัง';
+    label.append(detail);
+    for(let i=0;i<3;i++){
+      const cell=tr.insertCell();
+      const value=document.createElement('div');value.className='comparison-value';
+      value.textContent=row.values?comparisonValue(row.values[i],i):'—';
+      cell.append(value);
+      if(row.values){
+        const track=document.createElement('div');track.className='comparison-track';
+        const bar=document.createElement('i');
+        bar.style.width=row.values[i]/maxima[i]*100+'%';
+        bar.style.background=comparisonColors[i];track.append(bar);cell.append(track);
+      }
+    }
+  }
+  document.querySelector('#comparison-status').textContent=comparisonStatusText(rows);
+}
+document.querySelector('#compare-periods').onclick=()=>{
+  if(archive&&liveComparisonPeriods===null&&window.opener&&!window.opener.closed){
+    liveComparisonStatus='กำลังโหลดข้อมูลส่วนกลาง…';
+    window.opener.postMessage({type:messageType,action:'listen'},location.origin);
+  }
+  renderComparison();comparisonDialog.showModal();
+};
+document.querySelector('#comparison-close').onclick=()=>comparisonDialog.close();
+setInterval(()=>{if(comparisonDialog.open)renderComparison();},15000);
+comparisonJpg.onclick=async()=>{
+  comparisonJpg.disabled=true;
+  try{
+    if(document.fonts)await document.fonts.ready;
+    const rows=comparisonData(),stamp=comparisonTime(),width=1600,height=900,scale=2;
+    const canvas=document.createElement('canvas');canvas.width=width*scale;canvas.height=height*scale;
+    const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
+    function fill(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
+    function text(value,x,y,size=23,color='#193c50',bold=false){
+      ctx.font=(bold?'700 ':'400 ')+size+'px "Noto Thai",Tahoma,sans-serif';
+      ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle=color;ctx.fillText(value,x,y);
+    }
+    fill(0,0,width,height,'#f5f8fa');
+    text('CROD GRID CARE',42,30,20,'#087f83',true);
+    text('เปรียบเทียบการปลดสายส่งไฟฟ้า 4 ช่วงปี',42,76,38,'#193c50',true);
+    text('ข้อมูล ณ '+stamp+' น.',42,120,22,'#607987');
+    const margin=42,top=155,col=(width-2*margin)/4,rowHeight=130;
+    const columns=['ช่วงสิ้นปี – ปีใหม่','สายส่งที่ปลด (วงจร)','จำนวนครั้งที่ปลด (ครั้ง)','ระยะเวลาปลดรวม (ชั่วโมง)'];
+    fill(margin,top,width-2*margin,55,'#193c50');
+    columns.forEach((label,i)=>text(label,margin+i*col+16,top+28,23,'#fff',true));
+    const maxima=[0,1,2].map(i=>Math.max(1,...rows.map(row=>row.values?.[i]??0)));
+    rows.forEach((row,r)=>{
+      const y=top+55+r*rowHeight;
+      fill(margin,y,width-2*margin,rowHeight-2,r%2?'#f1f6f7':'#fff');
+      fill(margin,y,col,rowHeight-2,'#e7f1f2');
+      text(periodLabel(row.year),margin+16,y+48,30,'#193c50',true);
+      text(row.year==='2569-2570'?'ข้อมูล ณ ปัจจุบัน':'ข้อมูลย้อนหลัง',margin+16,y+84,18,'#607987');
+      for(let i=0;i<3;i++){
+        const x=margin+(i+1)*col+16;
+        text(row.values?comparisonValue(row.values[i],i):'—',x,y+47,42,'#193c50',true);
+        if(row.values){
+          fill(x,y+88,col-32,12,'#e0e9ec');
+          fill(x,y+88,(col-32)*row.values[i]/maxima[i],12,comparisonColors[i]);
+        }
+      }
+    });
+    text(comparisonStatusText(rows),margin,764,21,'#087f83',true);
+    text('นับวงจรที่ปลดจริงและจำนวนช่วงปลด · ระยะเวลารวมเป็นผลรวมชั่วโมงปลดทุกวงจร',margin,816,20,'#607987');
+    text('ช่วงที่ปลดพร้อมกันนับแยกแต่ละวงจร · ช่วงที่ยังไม่นำเข้าคิดถึงเวลาอ้างอิง',margin,849,20,'#607987');
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.96));
+    if(!blob)throw Error('สร้าง JPG ไม่สำเร็จ');
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download='CROD-NewYear-Line-Comparison.jpg';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(error){document.querySelector('#comparison-status').textContent='บันทึก JPG ไม่สำเร็จ · '+error.message;}
+  finally{comparisonJpg.disabled=false;}
+};
 exportButton.addEventListener('click',exportJpg);
 paint();
 function refreshOngoing(){
