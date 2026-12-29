@@ -46,17 +46,22 @@
     @media(max-width:650px){#comparison-dialog{padding:12px}#comparison-table td{padding:6px}.comparison-value{font-size:19px}#comparison-table .period-label{font-size:14px}}
     .analysis-row td{background:#e6f1f3!important;vertical-align:top;border-top:2px solid #087f83}
     .analysis-row .period-label{vertical-align:middle}.analysis-heading{display:block;color:#075d58;font-size:clamp(10px,1vw,15px);margin-bottom:5px}
-    .analysis-ranking{padding-left:1.2em;margin:0;font-size:clamp(9px,.92vw,13px);line-height:1.3}
-    .analysis-ranking li{margin-bottom:4px}.analysis-ranking span{display:block;overflow-wrap:anywhere}
+    .analysis-ranking{list-style:none;padding:0;margin:0;font-size:clamp(11px,1vw,15px);line-height:1.25}
+    .analysis-ranking li{display:grid;grid-template-columns: minmax(0,1fr) auto;align-items:start;gap:6px;margin-bottom:4px}.analysis-ranking .analysis-line-name{display:block;white-space:nowrap;font-size:clamp(10px,1.02vw,15px)}
     .analysis-ranking strong{color:#7953a6;display:block;white-space:nowrap}
-    .analysis-overview{display:grid;gap:6px;padding:8px;font-size:clamp(12px,1.3vw,20px);line-height:1.35}.analysis-overview small{font-size:clamp(10px,.95vw,14px);color:#607987}
+    .analysis-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:clamp(11px,1.15vw,17px);margin-bottom:6px;color:#193c50}
+    .analysis-summary small{color:#a52b2b}
+    .analysis-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .analysis-grid section{min-width:0;border-right:1px solid #b8cbd3;padding-right:8px}.analysis-grid section:last-child{border:0;padding-right:0}
+    @media(max-width:1000px){.analysis-ranking li{grid-template-columns:1fr;gap:0}.analysis-ranking strong{padding-left:1.3em}}
+    @media(max-width:650px){.analysis-grid{grid-template-columns:1fr}.analysis-grid section{border:0;border-bottom:1px solid #b8cbd3}.analysis-ranking li{grid-template-columns:minmax(0,1fr) auto}.analysis-ranking strong{padding-left:0}}
     @media(max-height:850px){
       #comparison-dialog{padding:12px}#comparison-dialog header{margin-bottom:6px}#comparison-dialog h2{font-size:20px}
       #comparison-table th{padding:7px 4px;font-size:12px}#comparison-table td{height:clamp(56px,8.3vh,80px);padding:5px}
       .comparison-value{font-size:25px}.comparison-track{height:7px;margin-top:5px}
       .comparison-ranking{font-size:11px;line-height:1.22;gap:1px}
       .analysis-heading{font-size:11px;margin-bottom:3px}.analysis-ranking{font-size:10px;line-height:1.18}
-      .analysis-ranking li{margin-bottom:2px}.analysis-overview{padding:3px;gap:4px}
+      .analysis-ranking li{margin-bottom:2px}
       #comparison-status{margin:6px 0 3px;font-size:11px}.comparison-note{font-size:11px;line-height:1.2}
     }
   </style>
@@ -505,35 +510,33 @@ function analyzeAllPeriods(rows){
 function renderAnalysisRow(rows){
   const analysis=analyzeAllPeriods(rows);
   const tr=comparisonBody.insertRow();tr.className='analysis-row';
-  const title=tr.insertCell();title.className='period-label';
-  title.textContent='วิเคราะห์รวม';
-  const sub=document.createElement('small');sub.textContent='ข้อมูล '+analysis.available+'/4 ช่วงปี';title.append(sub);
-  analysis.rankings.forEach((ranking,i)=>{
-    const cell=tr.insertCell();
-    const heading=document.createElement('b');heading.className='analysis-heading';
-    heading.textContent='Top 3 '+analysisLabels[i];
-    cell.append(heading);
-    const list=document.createElement('ol');list.className='analysis-ranking';
-    ranking.forEach(([name,value])=>{
-      const item=document.createElement('li');
-      const line=document.createElement('span');line.textContent=name;
-      const stat=document.createElement('strong');stat.textContent=comparisonValue(value)+' '+analysisUnits[i];
-      item.append(line,stat);list.append(item);
-    });
-    cell.append(list);
-  });
-  const info=tr.insertCell();
-  const summary=document.createElement('div');summary.className='analysis-overview';
-  const title2=document.createElement('b');title2.textContent='รวม '+analysis.available+' ช่วงปี';
-  const totals=document.createElement('div');
+  const cell=tr.insertCell();cell.colSpan=5;
+  const summary=document.createElement('div');summary.className='analysis-summary';
+  const title=document.createElement('b');title.textContent='วิเคราะห์รวม '+analysis.available+'/4 ช่วงปี';
+  const totals=document.createElement('span');
   totals.textContent=comparisonValue(analysis.unique)+' วงจร · '+comparisonValue(analysis.count)+' ครั้ง · '+comparisonValue(analysis.minutes)+' นาที';
-  const note=document.createElement('small');
-  note.textContent='นับวงจรเดียวกันแม้ชื่อสลับทิศทาง · จุด 1 นับจำนวนช่วงปีที่พบการปลด';
-  summary.append(title2,totals,note);
+  summary.append(title,totals);
   if(analysis.available<4){
     const missing=document.createElement('small');missing.textContent='ยังไม่รวมข้อมูลปี 2569–2570';summary.append(missing);
   }
-  info.append(summary);
+  cell.append(summary);
+  const grid=document.createElement('div');grid.className='analysis-grid';
+  analysis.rankings.forEach((ranking,i)=>{
+    const panel=document.createElement('section');
+    const heading=document.createElement('b');heading.className='analysis-heading';
+    heading.textContent='Top 3 '+analysisLabels[i];
+    panel.append(heading);
+    const list=document.createElement('ol');list.className='analysis-ranking';
+    ranking.forEach(([name,value],index)=>{
+      const item=document.createElement('li');
+      const line=document.createElement('span');line.className='analysis-line-name';
+      line.textContent=(index+1)+'. '+name;
+      const stat=document.createElement('strong');stat.textContent=comparisonValue(value)+' '+analysisUnits[i];
+      item.append(line,stat);list.append(item);
+    });
+    panel.append(list);grid.append(panel);
+  });
+  cell.append(grid);
 }
 function comparisonTime(){
   return new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'}).format(new Date());
@@ -650,34 +653,31 @@ comparisonJpg.onclick=async()=>{
     const analysisY=top+55+rows.length*rowHeight,analysisHeight=244;
     fill(margin,analysisY,tableWidth,analysisHeight,'#e6f1f3');
     fill(margin,analysisY,tableWidth,3,'#087f83');
-    text('วิเคราะห์รวม',margin+14,analysisY+64,29,'#193c50',true);
-    text('ข้อมูล '+analysis.available+'/4 ช่วงปี',margin+14,analysisY+108,19,'#607987');
+    text('วิเคราะห์รวม '+analysis.available+'/4 ช่วงปี',margin+14,analysisY+24,24,'#075d58',true);
+    text(comparisonValue(analysis.unique)+' วงจร · '+comparisonValue(analysis.count)+' ครั้ง · '+comparisonValue(analysis.minutes)+' นาที',margin+430,analysisY+24,22,'#193c50',true);
+    if(analysis.available<4)text('ยังไม่รวมข้อมูลปี 2569–2570',margin+1160,analysisY+24,20,'#a52b2b',true);
     function fittedText(value,x,y,maxWidth,fontSize,color='#193c50',bold=false){
       ctx.font=(bold?'700 ':'400 ')+fontSize+'px "Noto Thai",Tahoma,sans-serif';
       const measured=ctx.measureText(value).width;
       text(value,x,y,measured>maxWidth?Math.floor(fontSize*maxWidth/measured):fontSize,color,bold);
     }
+    const analysisWidth=tableWidth/3;
     analysis.rankings.forEach((ranking,i)=>{
-      const x=columnX(i+1)+12,limit=columnWidths[i+1]-24;
-      fittedText('Top 3 '+analysisLabels[i],x,analysisY+22,limit,20,'#075d58',true);
+      const x=margin+i*analysisWidth+14,limit=analysisWidth-28;
+      fittedText('Top 3 '+analysisLabels[i],x,analysisY+63,limit,24,'#075d58',true);
       ranking.forEach(([name,value],j)=>{
-        const y=analysisY+55+j*62;
-        const match=name.match(/^(\d+ kV) (.*)$/);
-        const first=match?(j+1)+'. '+match[1]:(j+1)+'.';
-        fittedText(first,x,y-6,limit,19);
-        fittedText(match?match[2]:name,x+12,y+14,limit-12,19);
-        text(comparisonValue(value)+' '+analysisUnits[i],x+12,y+34,19,'#7953a6',true);
+        const y=analysisY+102+j*46;
+        const stat=comparisonValue(value)+' '+analysisUnits[i];
+        ctx.font='700 20px "Noto Thai",Tahoma,sans-serif';
+        const statWidth=ctx.measureText(stat).width;
+        fittedText((j+1)+'. '+name,x,y,limit-statWidth-14,22);
+        text(stat,x+limit-statWidth,y,20,'#7953a6',true);
       });
+      if(i<2)fill(x+analysisWidth-14,analysisY+50,1,analysisHeight-62,'#b8cbd3');
     });
-    const rightX=columnX(4)+14;
-    text('รวม '+analysis.available+' ช่วงปี',rightX,analysisY+44,30,'#075d58',true);
-    text(comparisonValue(analysis.unique)+' วงจร · '+comparisonValue(analysis.count)+' ครั้ง · '+comparisonValue(analysis.minutes)+' นาที',rightX,analysisY+88,26,'#193c50',true);
-    text('นับวงจรเดียวกันแม้ชื่อสลับทิศทาง',rightX,analysisY+132,20,'#607987');
-    text('จุด 1 นับจำนวนช่วงปีที่พบการปลด',rightX,analysisY+162,20,'#607987');
-    if(analysis.available<4)text('ยังไม่รวมข้อมูลปี 2569–2570',rightX,analysisY+198,20,'#a52b2b',true);
     text(comparisonStatusText(rows),margin,1004,21,'#087f83',true);
     text('นับวงจรที่ปลดจริงและจำนวนช่วงปลด · ระยะเวลารวมเป็นผลรวมนาทีปลดทุกวงจร',margin,1056,20,'#607987');
-    text('ช่วงที่ปลดพร้อมกันนับแยกแต่ละวงจร · ช่วงที่ยังไม่นำเข้าคิดถึงเวลาอ้างอิง',margin,1089,20,'#607987');
+    text('ช่วงที่ปลดพร้อมกันนับแยกแต่ละวงจร · ช่วงที่ยังไม่นำเข้าคิดถึงเวลาอ้างอิง · รวมชื่อสายส่งสลับทิศทางเป็นวงจรเดียวกัน',margin,1089,20,'#607987');
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.96));
     if(!blob)throw Error('สร้าง JPG ไม่สำเร็จ');
     const url=URL.createObjectURL(blob),link=document.createElement('a');
