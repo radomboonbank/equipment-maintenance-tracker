@@ -46,6 +46,17 @@ service cloud.firestore {
   function superAdmin() { return admin() && get(/databases/$(database)/documents/DatabaseLogin/$(request.auth.uid)).data.get('duty', '') in ['super admin','king admin']; }
   function kingAdmin() { return admin() && get(/databases/$(database)/documents/DatabaseLogin/$(request.auth.uid)).data.get('duty', '') == 'king admin'; }
 
+  match /DashboardAttachments/sppWeekly {
+   allow get: if account() && role() in ['admin','editor','viewer'];
+   allow create, update: if superAdmin()
+    && request.resource.data.keys().hasOnly(['name','path','url','updatedBy','updatedAt'])
+    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 255
+    && request.resource.data.path is string && request.resource.data.path.matches('dashboard-attachments/[0-9a-f-]{36}')
+    && request.resource.data.url is string && request.resource.data.url.size() <= 2000
+    && request.resource.data.url.matches('https://firebasestorage[.]googleapis[.]com/v0/b/equipment-maintenance-tr-fdae3[.]firebasestorage[.]app/o/dashboard-attachments%2F[0-9a-f-]{36}[?].*')
+    && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+  }
+
   // Missing highlight is false for legacy documents. Only King/Super Admin can change it.
   function highlightCreate(d) {
    return (!('highlight' in d) || d.highlight is bool)

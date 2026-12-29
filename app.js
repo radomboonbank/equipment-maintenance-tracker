@@ -25,7 +25,7 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261229-highlight-black';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261229-highlight-upload';
 import {canEditInventory,createInventoryStore,openInventoryEditor,openPeakEditor} from './equipment-inventory.js?v=20261214-edit-peaks';
 import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-necessity-filter';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
@@ -272,12 +272,50 @@ function filtered(){
   String(key==='equipment'?mergedEquipment(record):record[key]||'').toLowerCase().includes(query)
  ))).sort(compareTableRows);
 }
+let highlightAttachment=null,highlightAttachmentReady=false,highlightUploadBusy=false,unsubscribeHighlightAttachment=null;
+const highlightAttachmentRef=()=>cloud.doc(cloud.db,'DashboardAttachments','sppWeekly');
+function chooseHighlightAttachment(){
+ if(!canEdit()||!canHighlight()||!highlightAttachmentReady||highlightUploadBusy)return;
+ const input=document.createElement('input');
+ input.type='file';
+ const gen=generation,uid=user.uid;
+ input.addEventListener('change',()=>{if(input.files[0]&&gen===generation&&user?.uid===uid)void uploadHighlightAttachment(input.files[0]);},{once:true});
+ input.click();
+}
+async function uploadHighlightAttachment(file){
+ if(!canEdit()||!canHighlight()||!highlightAttachmentReady||highlightUploadBusy)return;
+ if(!file.size||file.size>20*1024*1024||file.name.length>255){toast('กรุณาเลือกไฟล์ขนาดไม่เกิน 20 MB และชื่อไม่เกิน 255 ตัวอักษร');return;}
+ const gen=generation,uid=user.uid,previous=highlightAttachment?.path||null;
+ const assertAccess=()=>{if(gen!==generation||user?.uid!==uid||!canEdit()||!canHighlight())throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');};
+ highlightUploadBusy=true;render();
+ try{
+  const storage=await import('https://www.gstatic.com/firebasejs/13.0.0/firebase-storage.js');
+  assertAccess();
+  const path='dashboard-attachments/'+crypto.randomUUID();
+  const ref=storage.ref(storage.getStorage(),path);
+  const previewTypes=['image/jpeg','image/png','image/gif','image/webp','application/pdf'];
+  const contentType=previewTypes.includes(file.type)?file.type:'application/octet-stream';
+  const disposition=contentType==='application/octet-stream'?'attachment':'inline';
+  const encodedName=encodeURIComponent(file.name).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+  await storage.uploadBytes(ref,file,{contentType,contentDisposition:disposition+"; filename*=UTF-8''"+encodedName});
+  assertAccess();
+  const url=await storage.getDownloadURL(ref);
+  await cloud.runTransaction(cloud.db,async tx=>{
+   const docRef=highlightAttachmentRef(),snap=await tx.get(docRef);
+   assertAccess();
+   if((snap.exists()?snap.data().path:null)!==previous)throw Error('มีการอัปโหลดไฟล์ใหม่จากบัญชีอื่น กรุณาลองใหม่');
+   tx.set(docRef,{name:file.name,path,url,updatedBy:uid,updatedAt:cloud.serverTimestamp()});
+  });
+  if(gen===generation)toast('อัปโหลดไฟล์สำเร็จ');
+ }catch(error){if(gen===generation)toast('อัปโหลดไม่สำเร็จ: '+error.message);}
+ finally{if(gen===generation){highlightUploadBusy=false;render();}}
+}
 const highlightHearts=createHighlightHearts({session:()=>({cloud,user,role,displayName}),root:()=>$('#dashboard'),notify:message=>toast(message)});
 function render(){
  $('#one-page').hidden=!canExportOnePage(role,memberDuty);
  $('#dashboard').innerHTML=cloudReady?dashboardHtml(data,null,new Date(),constructionData,constructionState,alarmData,alarmState,repairHistoryData,repairHistoryState,specialWatchRows,specialWatchState,{
   counts:inventoryCounts??{},peaks:inventoryPeaks,editable:inventoryCounts!==null&&canEditInventory(repairSession()),loadError:inventoryLoadError
- }):'<p>กำลังโหลดข้อมูล Dashboard…</p>';
+ },{...highlightAttachment,editable:canHighlight(),ready:highlightAttachmentReady,busy:highlightUploadBusy}):'<p>กำลังโหลดข้อมูล Dashboard…</p>';
  highlightHearts.sync();
  $('#export-pdf').disabled=!cloudReady||!data.length;
  for(const id of ['#add','#add-abnormal']){$(id).hidden=false;$(id).disabled=!canEdit();}
@@ -624,6 +662,8 @@ function resetSession(){
  planBridge.invalidate();
  highlightHearts.reset();
  generation++;
+ unsubscribeHighlightAttachment?.();unsubscribeHighlightAttachment=null;
+ highlightAttachment=null;highlightAttachmentReady=false;highlightUploadBusy=false;
  unsubscribeInventory?.();unsubscribeInventory=null;
  inventoryCounts=null;inventoryPeaks={};inventoryLoadError=false;inventoryStore=null;
  unsubscribeSpecialWatch?.();unsubscribeSpecialWatch=null;
@@ -656,6 +696,12 @@ function showWorkspace(){
  $('#workspace').hidden=false;$('#login-screen').hidden=true;
  const gen=generation;
 
+ unsubscribeHighlightAttachment=cloud.onSnapshot(highlightAttachmentRef(),snap=>{
+  if(gen!==generation)return;
+  const value=snap.exists()?snap.data():null;
+  highlightAttachment=value&&typeof value.name==='string'&&typeof value.url==='string'&&value.url.startsWith('https://firebasestorage.googleapis.com/v0/b/equipment-maintenance-tr-fdae3.firebasestorage.app/o/')?value:null;
+  highlightAttachmentReady=true;render();
+ },error=>{if(gen!==generation)return;highlightAttachmentReady=false;render();console.warn('Highlight attachment unavailable:',error.code);});
  void importLinkedReport(gen);
  inventoryStore=createInventoryStore(cloud,repairSession);
  unsubscribeInventory=inventoryStore.listen((counts,peaks)=>{
@@ -744,6 +790,7 @@ $('#export-pdf').onclick=()=>{
 
 
 $('#dashboard').addEventListener('click',e=>{
+ if(e.target.closest('[data-upload-highlight]')){chooseHighlightAttachment();return;}
  const plan=e.target.closest('.newyear-plan-link');
  if(plan&&user){e.preventDefault();const page=window.open(plan.href,'_blank');if(page){planBridge.register(page);page.focus();}return;}
  const dailyPeak=e.target.closest('.daily-peaks-link');

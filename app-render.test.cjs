@@ -12,7 +12,7 @@ async function fixture(){
   repairHistoryData:[],repairHistoryState:'ready',specialWatchRows:[],specialWatchState:'ready',cloudReady:true,cloud:{},role:'admin',memberDuty:'super admin',user:{uid:'admin'},constructionData:[],constructionState:'ready',alarmData:[],alarmState:'ready',
   esc:String,recordSaveStampHtml:()=>'',mergedEquipment:record=>record.equipment,criticalityBadge:()=>'',listDateLabel:()=>'',compareTableRows:(a,b)=>Number(a.id)-Number(b.id),
   matchesListFilters,locationSearchKey,matchesEventLocation,eventLocations,capacitorSeverityLabel,
-  canExportOnePage:()=>true,canEdit:()=>true,
+  canExportOnePage:()=>true,canEdit:()=>true,canHighlight:()=>true,
   dashboardHtml:()=>{dashboardRenders++;return 'dashboard';},
   sixPanelSummary:records=>{summaryRenders++;return {faults:records,alarms:[],open:[],construction:[]};},
   storedAlarmRecords:()=>[],latestUpdatesHtml:()=>'',openGenDispatchReference(){},installSppImport(){},edit(){},

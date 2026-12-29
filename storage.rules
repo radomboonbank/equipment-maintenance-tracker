@@ -1,0 +1,18 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  function account() {
+   return request.auth != null && firestore.exists(/databases/(default)/documents/DatabaseLogin/$(request.auth.uid));
+  }
+  function profile() {
+   return firestore.get(/databases/(default)/documents/DatabaseLogin/$(request.auth.uid)).data;
+  }
+  match /dashboard-attachments/{id} {
+   allow get: if account() && profile().role in ['admin','editor','viewer'];
+   allow create: if account() && profile().role == 'admin' && profile().duty in ['super admin','king admin']
+    && id.matches('[0-9a-f-]{36}') && request.resource.size > 0 && request.resource.size <= 20 * 1024 * 1024
+    && ((request.resource.contentType in ['image/jpeg','image/png','image/gif','image/webp','application/pdf'] && request.resource.contentDisposition.matches("inline; filename[*]=UTF-8''.+"))
+       || (request.resource.contentType == 'application/octet-stream' && request.resource.contentDisposition.matches("attachment; filename[*]=UTF-8''.+")));
+  }
+ }
+}
