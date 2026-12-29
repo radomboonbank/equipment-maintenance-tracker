@@ -285,7 +285,8 @@ svg.members-menu-icon{width:20px;height:24px;flex:0 0 20px;background:transparen
 .dashboard-highlights .highlight-empty{margin:0;color:#647581}
 .dashboard-highlights .highlight-attachment-link{display:block;width:fit-content;max-width:100%;margin:0 0 10px;color:#087f83;font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .highlight-attachment-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:10px}
-.dashboard-highlights .highlight-attachment-row .highlight-attachment-link{margin:0;min-width:0;flex:1 1 240px}
+.highlight-spp-period{flex:1 1 240px;min-width:0;font-size:15px;font-weight:600;color:#000}
+.dashboard-highlights .highlight-attachment-row .highlight-attachment-link{display:inline;margin:0}
 .dashboard-highlights .highlight-upload-button{flex:none;padding:7px 14px;font-size:13px;white-space:nowrap}
 .dashboard-highlights .highlight-attachment-link:focus-visible{outline:3px solid #087f85;outline-offset:3px;border-radius:3px}
 @media(max-width:600px){.dashboard-highlights{padding:16px}}

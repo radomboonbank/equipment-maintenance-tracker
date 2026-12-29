@@ -25,7 +25,7 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261229-highlight-upload';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261229-highlight-period';
 import {canEditInventory,createInventoryStore,openInventoryEditor,openPeakEditor} from './equipment-inventory.js?v=20261214-edit-peaks';
 import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-necessity-filter';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
@@ -306,6 +306,10 @@ async function uploadHighlightAttachment(file){
    if((snap.exists()?snap.data().path:null)!==previous)throw Error('มีการอัปโหลดไฟล์ใหม่จากบัญชีอื่น กรุณาลองใหม่');
    tx.set(docRef,{name:file.name,path,url,updatedBy:uid,updatedAt:cloud.serverTimestamp()});
   });
+  if(previous){
+   try{await storage.deleteObject(storage.ref(storage.getStorage(),previous));}
+   catch(error){if(error.code!=='storage/object-not-found'){if(gen===generation)toast('อัปโหลดไฟล์ใหม่สำเร็จ แต่ลบไฟล์เดิมไม่สำเร็จ: '+error.message);return;}}
+  }
   if(gen===generation)toast('อัปโหลดไฟล์สำเร็จ');
  }catch(error){if(gen===generation)toast('อัปโหลดไม่สำเร็จ: '+error.message);}
  finally{if(gen===generation){highlightUploadBusy=false;render();}}

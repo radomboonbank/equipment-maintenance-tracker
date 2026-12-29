@@ -9,6 +9,8 @@ service firebase.storage {
   }
   match /dashboard-attachments/{id} {
    allow get: if account() && profile().role in ['admin','editor','viewer'];
+   allow delete: if request.auth != null && profile().role == 'admin' && profile().duty in ['super admin','king admin']
+    && firestore.get(/databases/(default)/documents/DashboardAttachments/sppWeekly).data.path != 'dashboard-attachments/' + id;
    allow create: if account() && profile().role == 'admin' && profile().duty in ['super admin','king admin']
     && id.matches('[0-9a-f-]{36}') && request.resource.size > 0 && request.resource.size <= 20 * 1024 * 1024
     && ((request.resource.contentType in ['image/jpeg','image/png','image/gif','image/webp','application/pdf'] && request.resource.contentDisposition.matches("inline; filename[*]=UTF-8''.+"))
