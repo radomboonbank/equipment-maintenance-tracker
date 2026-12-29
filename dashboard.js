@@ -135,8 +135,10 @@ export function highlightEditorName(record,records=[]){
 export function weeklyAttachmentPeriod(name){
  const months=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
  const short=['มค','กพ','มีค','เมย','พค','มิย','กค','สค','กย','ตค','พย','ธค'];
- const dates=[...String(name||'').matchAll(/(\d{1,2})\s+(มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)\s+(?:พ\.ศ\.\s*)?(\d{4})/g)];
- if(dates.length>=2)return dates.slice(0,2).map(([,day,month,year])=>Number(day)+' '+short[months.indexOf(month)]+' '+year).join(' - ');
+ const abbreviations=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+ const monthNames=[...months,...short,...abbreviations].map(month=>month.replace(/\./g,'\\.')).join('|');
+ const dates=[...String(name||'').matchAll(new RegExp('(\\d{1,2})\\s+('+monthNames+')\\s+(?:พ\\.ศ\\.\\s*)?(\\d{4})','g'))];
+ if(dates.length>=2)return dates.slice(0,2).map(([,day,month,year])=>Number(day)+' '+short[months.includes(month)?months.indexOf(month):short.indexOf(month.replace(/\./g,''))]+' '+year).join(' - ');
  return '21 ธค 2569 - 29 ธค 2569';
 }
 export function highlightsHtml(records,projects=[],alarmDocuments=[],attachment={}){

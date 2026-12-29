@@ -15,3 +15,11 @@ test('weekly highlight replaces both link text and target and preserves the New 
  assert.match(updated,/newyear-plan-link/);
  assert.match(highlightsHtml([],[],[],{name,url,editable:true,busy:true}),/data-upload-highlight disabled/);
 });
+
+test('weekly attachment understands abbreviated Thai months across years',async()=>{
+ const {weeklyAttachmentPeriod,highlightsHtml}=await import('./dashboard.js');
+ for(const name of ['SPP 30 ธค 2569 - 5 มค 2570.pdf','SPP 30 ธ.ค. 2569 - 5 ม.ค. 2570.jpg','SPP 30 ธันวาคม 2569 - 5 มค 2570.pdf']){
+  assert.equal(weeklyAttachmentPeriod(name),'30 ธค 2569 - 5 มค 2570');
+  assert.match(highlightsHtml([],[],[],{name,url:'https://example.com/file'}),/ระหว่าง 30 ธค 2569 - 5 มค 2570/);
+ }
+});
