@@ -139,12 +139,20 @@ export function weeklyAttachmentPeriod(name){
  const monthNames=[...months,...short,...abbreviations].map(month=>month.replace(/\./g,'\\.')).join('|');
  const dates=[...String(name||'').matchAll(new RegExp('(\\d{1,2})\\s+('+monthNames+')\\s+(?:พ\\.ศ\\.\\s*)?(\\d{4})','g'))];
  if(dates.length>=2)return dates.slice(0,2).map(([,day,month,year])=>Number(day)+' '+short[months.includes(month)?months.indexOf(month):short.indexOf(month.replace(/\./g,''))]+' '+year).join(' - ');
- return '21 ธค 2569 - 29 ธค 2569';
+ const isoDates=[...String(name||'').matchAll(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g)]
+  .map(([,year,month,day])=>({year:Number(year),month:Number(month),day:Number(day)}))
+  .filter(({year,month,day})=>{
+   const date=new Date(Date.UTC(year>=2400?year-543:year,month-1,day));
+   return date.getUTCMonth()===month-1&&date.getUTCDate()===day;
+  });
+ if(isoDates.length>=2)return isoDates.slice(0,2).map(({year,month,day})=>day+' '+short[month-1]+' '+(year<2400?year+543:year)).join(' - ');
+ return name?'':'21 ธค 2569 - 29 ธค 2569';
 }
 export function highlightsHtml(records,projects=[],alarmDocuments=[],attachment={}){
+ const period=weeklyAttachmentPeriod(attachment.name);
  const rows=highlightedRecords(records,projects,alarmDocuments);
  const date=value=>{const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Bangkok'}).format(new Date(value+'T00:00:00+07:00')):value||''};
- return '<section class="dashboard-highlights" aria-label="เหตุการณ์ highlight"><header><h2>เหตุการณ์ highlight ล่าสุด</h2></header><div class="highlight-attachment-row"><div class="highlight-spp-period"><a class="highlight-attachment-link" href="'+esc(attachment.url||'assets/spp-weekly-2026-12-14.jpg')+'" target="_blank" rel="noopener noreferrer">เอกสารเหตุการณ์ SPP ใน อปก.</a> <span>ระหว่าง '+esc(weeklyAttachmentPeriod(attachment.name))+'</span></div>'+
+ return '<section class="dashboard-highlights" aria-label="เหตุการณ์ highlight"><header><h2>เหตุการณ์ highlight ล่าสุด</h2></header><div class="highlight-attachment-row"><div class="highlight-spp-period"><a class="highlight-attachment-link" href="'+esc(attachment.url||'assets/spp-weekly-2026-12-14.jpg')+'" target="_blank" rel="noopener noreferrer">เอกสารเหตุการณ์ SPP ใน อปก.</a> <span>'+esc(period?'ระหว่าง '+period:'ไม่พบช่วงวันที่ในชื่อไฟล์')+'</span></div>'+
  (attachment.editable?'<button type="button" class="primary highlight-upload-button" data-upload-highlight '+(attachment.busy||!attachment.ready?'disabled':'')+'>'+(attachment.busy?'กำลังอัปโหลด…':'+ Upload file')+'</button>':'')+'</div>'+
  (rows.length?'<ul>'+rows.map(r=>'<li><div class="highlight-record-link" data-highlight-record="'+esc(r.id)+'" aria-label="เปิดรายละเอียด '+esc([r.station,r.equipment].filter(Boolean).join(' · ')||'เหตุการณ์')+'"><img class="highlight-event-icon" src="assets/highlight-icon.svg?v=20261112" width="40" height="40" alt="" aria-hidden="true"><div class="highlight-content"><div class="highlight-meta"><span>'+esc(r.eventType||'เหตุการณ์')+'</span><span class="highlight-date-with-severity"><time>'+esc(date(r.date))+'</time>'+highlightCriticalityIcon(r)+'<span class="highlight-last-editor">ผู้แก้ไขล่าสุด: '+esc(highlightEditorName(r,records))+'</span></span></div><div class="highlight-title-row"><button type="button" class="highlight-title-button"><strong>'+esc([r.station,r.equipment].filter(Boolean).join(' · ')||'ยังไม่ระบุอุปกรณ์')+'</strong></button><span class="highlight-heart-wrap"><button type="button" class="highlight-heart" data-highlight-heart="'+esc(r.id)+'" aria-label="ส่งหัวใจ" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span data-heart-count>0</span></button><span class="highlight-heart-tooltip" data-heart-names role="tooltip" hidden></span></span></div>'+(r.cause||r.saveStamp?'<p>'+esc(r.cause||'')+recordSaveStampHtml(r.saveStamp,esc)+'</p>':'')+'</div></div></li>').join('')+'</ul>':'')+'<div style="font-size:15px;font-weight:600;color:#087f83;margin:0 0 10px"><a class="highlight-attachment-link newyear-plan-link" href="./newyear-line-plan.html?v=20261229-highlight" target="_blank" style="display:inline;margin:0">ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</a> <span style="color:#000">ของ อปก. ระหว่างวันที่ 27 ธค 2569 - 3 มค 2570</span></div></section>';
 }

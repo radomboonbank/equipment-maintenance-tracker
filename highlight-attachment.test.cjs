@@ -23,3 +23,13 @@ test('weekly attachment understands abbreviated Thai months across years',async(
   assert.match(highlightsHtml([],[],[],{name,url:'https://example.com/file'}),/ระหว่าง 30 ธค 2569 - 5 มค 2570/);
  }
 });
+
+test('ISO date filenames display Buddhist years and omit timestamp suffix',async()=>{
+ const {weeklyAttachmentPeriod,highlightsHtml}=await import('./dashboard.js');
+ const name='7-Days-Monitor-2026-12-21_2026-12-27_22-18.jpg';
+ assert.equal(weeklyAttachmentPeriod(name),'21 ธค 2569 - 27 ธค 2569');
+ assert.match(highlightsHtml([],[],[],{name}),/ระหว่าง 21 ธค 2569 - 27 ธค 2569/);
+ assert.equal(weeklyAttachmentPeriod('7-Days-Monitor-2026-12-30_2027-01-05.jpg'),'30 ธค 2569 - 5 มค 2570');
+ assert.equal(weeklyAttachmentPeriod('report.pdf'),'');
+ assert.match(highlightsHtml([],[],[],{name:'report.pdf'}),/ไม่พบช่วงวันที่ในชื่อไฟล์/);
+});
