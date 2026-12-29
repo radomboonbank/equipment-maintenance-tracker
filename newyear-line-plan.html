@@ -27,6 +27,7 @@
       th,td{height:clamp(18px,calc((100vh - 270px)/17),30px);padding:2px 4px;line-height:1.2}.hour-cell{padding:0}.line-pick{line-height:1.2;font-size:clamp(10px,.83vw,13px)}.line-add{font-size:13px;line-height:1}.group th{font-size:12px}.note{padding-bottom:6px;margin:6px 12px;line-height:1.3}
     }
     .plan-period{display:flex;gap:8px;align-items:center;margin:auto 0}.plan-period select{font:inherit;font-weight:600;color:#193c50;background:white;border:1px solid #9eb8c5;border-radius:5px;padding:9px 12px}.archive-records{margin:12px;padding:10px;border:1px solid #b8cbd3;background:white}.archive-records summary{cursor:pointer;font-weight:600}.archive-records table{table-layout:auto}.archive-records td{white-space:normal;text-align:left}.archive-records .uncertain{color:#a52b2b}
+    .long-period thead tr:first-child th:not(.line-heading){font-size:clamp(7px,.75vw,12px);padding-inline:0}.long-period thead tr:nth-child(2) th{font-size:clamp(6px,.55vw,9px)}
   </style>
 </head>
 <body><main>
@@ -62,7 +63,7 @@ const archiveRows=earliestArchive?[
  ['500 kV ฉะเชิงเทรา2-หนองจอก วงจร 1', [['31/12/66 04:12','01/01/67 07:29']]]
 ]:olderArchive?[
  ['500 kV ไทรน้อย-วังน้อย วงจร 1', [['29/12/67 04:12','30/12/67 14:21'],['30/12/67 22:10','02/01/68 08:14']]],
- ['500 kV จอมบึง-ภาชี2', [['28/12/67 00:23','28/12/67 15:01'],['28/12/67 23:59','02/01/67 16:21'],['02/01/67 22:15',null]]],
+ ['500 kV จอมบึง-ภาชี2', [['28/12/67 00:23','28/12/67 15:01'],['28/12/67 23:59','02/01/68 16:21'],['02/01/68 22:15','13/01/68 08:49']]],
  ['500 kV อยุธยา4-ภาชี2 วงจร 1', [['30/12/67 00:17','30/12/67 14:27'],['31/12/67 00:08','31/12/67 15:16'],['31/12/67 23:42','01/01/68 16:19'],['02/01/68 00:14','02/01/68 08:02'],['03/01/68 01:39','03/01/68 07:27']]],
  ['500 kV อยุธยา4-ท่าตะโก วงจร 1', [['29/12/67 03:34','30/12/67 15:12'],['31/12/67 00:11','31/12/67 15:10'],['31/12/67 23:32','01/01/68 16:05'],['02/01/68 02:07','02/01/68 08:06'],['03/01/68 03:25','03/01/68 07:22']]],
  ['500 kV ปลวกแดง-วังน้อย วงจร 1', [['29/12/67 00:55','30/12/67 17:14'],['30/12/67 21:45','02/01/68 08:53']]],
@@ -70,9 +71,9 @@ const archiveRows=earliestArchive?[
  ['500 kV ฉะเชิงเทรา2-หนองจอก วงจร 2', [['31/12/67 09:56','02/01/68 08:33']]],
  ['500 kV ฉะเชิงเทรา2-ปลวกแดง วงจร 2', [['28/12/67 05:29','02/01/68 08:26']]],
  ['500 kV ฉะเชิงเทรา2-ปลวกแดง วงจร 3', [['28/12/67 00:46','02/01/68 13:48']]],
- ['500 kV บางปะกง-ฉะเชิงเทรา2 วงจร 1', [['30/12/67 00:19',null]]],
- ['230 kV บางปะกง-ปราจีนบุรี2 วงจร 1 (Charge กันขโมย)', [['29/12/67 18:17','03/01/67 13:14']]],
- ['230 kV บางปะกง-ปราจีนบุรี2 วงจร 2 (Charge กันขโมย)', [['29/12/67 18:17','03/01/67 13:15']]],
+ ['500 kV บางปะกง-ฉะเชิงเทรา2 วงจร 1', [['30/12/67 00:19','03/01/68 15:22']]],
+ ['230 kV บางปะกง-ปราจีนบุรี2 วงจร 1 (Charge กันขโมย)', [['29/12/67 18:17','03/01/68 13:14']]],
+ ['230 kV บางปะกง-ปราจีนบุรี2 วงจร 2 (Charge กันขโมย)', [['29/12/67 18:17','03/01/68 13:15']]],
  ['230 kV อยุธยา4-สีคิ้ว3 วงจร 1', [['30/12/67 02:50','04/01/68 08:33']]]
 ]:[
  ['500 kV ไทรน้อย-วังน้อย วงจร 1', [['30/12/68 01:36','30/12/68 14:06'],['31/12/68 00:45','02/01/69 17:50']]],
@@ -98,13 +99,14 @@ const groups = archive ? [{name:"ประวัติการปลดสา�
     '500 kV อยุธยา4-ภาชี2 วงจร 1', '500 kV อยุธยา4-ท่าตะโก วงจร 1', '500 kV ปลวกแดง-วังน้อย วงจร 2', '500 kV บางปะกง-ฉะเชิงเทรา2 วงจร 1', '500 kV บางละมุง2-ปลวกแดง วงจร 1', '500 kV วังน้อย-ไทรน้อย วงจร 1', '230 kV บางปะกง-หนองจอก วงจร 1'
   ] }
 ];
-const dates = Array.from({length:earliestArchive?6:archive&&!olderArchive?10:8},(_,index)=>new Date(startDay+index*86400000));
+const dates = Array.from({length:earliestArchive?6:olderArchive?17:archive?10:8},(_,index)=>new Date(startDay+index*86400000));
 const dateLabel = new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 document.querySelector("#table-scroll").setAttribute("aria-label","ตารางเวลาแผนปลดสายส่ง "+dates.length+" วัน");
 const caption="มาตรการควบคุมระบบช่วงปีใหม่ · "+dateLabel.format(dates[0])+" – "+dateLabel.format(dates.at(-1));
 document.querySelector("#plan-caption").textContent=caption;
 const hours = Array.from({length:24},(_,hour)=>String(hour).padStart(2,'0')+':00');
 const table=document.querySelector('#plan');
+if(dates.length>10)table.classList.add("long-period");
 const select=document.querySelector('#day-select');
 const dayHeaders=dates.map((date,index)=>`<th scope="colgroup" colspan="24" id="day-${index}" class="day-start">${dateLabel.format(date)}</th>`).join('');
 const hourHeaders=dates.map(()=>[0,6,12,18].map(hour=>`<th scope="colgroup" colspan="6" class="${hour===0?'day-start':''}">${String(hour).padStart(2,'0')}</th>`).join('')).join('');
