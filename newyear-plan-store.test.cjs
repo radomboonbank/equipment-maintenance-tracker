@@ -2,6 +2,33 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const store = import('./newyear-plan-store.js');
 
+test('repeating the 30 Dec 04:05 outage leaves the stored period and revision alone', async () => {
+  const {changePeriods} = await store;
+  const period = {id: 'stored', start: 3 * 1440 + 4 * 60 + 5, end: null};
+  const rows = [period];
+  const duplicate = {...period, id: 'another-tab'};
+  assert.equal(changePeriods(rows, {action: 'save', period: duplicate}), rows);
+  assert.equal(changePeriods(rows, {action: 'save', period, previous: period}), rows);
+  assert.throws(() => changePeriods(rows, {action: 'import', period: duplicate}));
+  assert.throws(() => changePeriods(rows, {action: 'save', period, previous: {...period, start: 0}}));
+  const closed = {...period, end: period.start + 60};
+  assert.deepEqual(changePeriods(rows, {action: 'save', period: closed, previous: period}), [closed]);
+  assert.equal(changePeriods(rows, {action: 'save', period: {...duplicate, start: 0, end: period.start}}).length, 2);
+});
+
+test('true overlaps stay blocked, including edits that collide with a different entry', async () => {
+  const {changePeriods, findOverlap} = await store;
+  const closed = {id: 'old', start: 120, end: 240};
+  const current = {id: 'active', start: 4565, end: null};
+  const rows = [closed, current];
+  const later = {id: 'new', start: 4600, end: null};
+  assert.equal(findOverlap(rows, later), current);
+  assert.equal(findOverlap(rows, current), undefined);
+  assert.equal(findOverlap(rows, {id: 'new', start: 240, end: 4565}), undefined);
+  assert.throws(() => changePeriods(rows, {action: 'save', period: later}));
+  assert.throws(() => changePeriods(rows, {action: 'save', period: {...current, id: closed.id}, previous: closed}));
+});
+
 test('the main plan orders circuits 1, 2, 3 without changing stored line IDs', async () => {
   const {planGroups, planLineNames} = await store;
   const [main, reserve] = planGroups;

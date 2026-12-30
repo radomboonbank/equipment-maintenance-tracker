@@ -74,6 +74,12 @@
     #line-dialog button:disabled{opacity:.65;cursor:wait}
     .analysis-ranking li .analysis-line-name,.ranking-entry span{white-space:normal;overflow-wrap:anywhere}
     @media(max-width:700px){.group-label{font-size:12px}.add-line{font-size:11px;padding:4px 7px}}
+    #period-notice{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#eff7f7;border-left:4px solid #087f83;border-radius:5px;margin-top:14px;padding:10px 12px}
+    #period-notice strong,#period-notice span{display:block}
+    #period-notice strong{color:#075d58}
+    #period-notice span{font-size:13px;margin-top:2px}
+    #edit-existing{color:#075d58;background:white;border:1px solid #087f83;border-radius:5px;padding:6px 10px;font-weight:600}
+    #period-notice:not([hidden]) + #entry-error:empty{display:none}
   </style>
 </head>
 <body><main>
@@ -105,9 +111,14 @@
     </div>
   </form>
 </dialog>
-<dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><div class="time-field"><span>เวลาปลด (24 ชั่วโมง)</span><div class="time-parts"><select id="start-hour" aria-label="เวลาปลด ชั่วโมง" required></select><span>:</span><select id="start-minute" aria-label="เวลาปลด นาที" required></select></div></div><label class="ongoing-choice"><input type="checkbox" id="ongoing" checked>ยังไม่นำเข้าใช้งาน</label><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><div class="time-field"><span>เวลานำเข้าใช้งาน (24 ชั่วโมง)</span><div class="time-parts"><select id="end-hour" aria-label="เวลานำเข้าใช้งาน ชั่วโมง" required></select><span>:</span><select id="end-minute" aria-label="เวลานำเข้าใช้งาน นาที" required></select></div></div></div><div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบ</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
+<dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><div class="time-field"><span>เวลาปลด (24 ชั่วโมง)</span><div class="time-parts"><select id="start-hour" aria-label="เวลาปลด ชั่วโมง" required></select><span>:</span><select id="start-minute" aria-label="เวลาปลด นาที" required></select></div></div><label class="ongoing-choice"><input type="checkbox" id="ongoing" checked>ยังไม่นำเข้าใช้งาน</label><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><div class="time-field"><span>เวลานำเข้าใช้งาน (24 ชั่วโมง)</span><div class="time-parts"><select id="end-hour" aria-label="เวลานำเข้าใช้งาน ชั่วโมง" required></select><span>:</span><select id="end-minute" aria-label="เวลานำเข้าใช้งาน นาที" required></select></div></div></div>
+  <div id="period-notice" hidden>
+    <div role="status"><strong></strong><span></span></div>
+    <button type="button" id="edit-existing">แก้ไขรายการเดิม</button>
+  </div>
+  <div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบ</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
 <script type="module">
-import {planGroups, planLineNames, planMessage} from './newyear-plan-store.js?v=plan-add-lines-1';
+import {planGroups, planLineNames, planMessage, findOverlap, sameTime} from './newyear-plan-store.js?v=plan-existing-1';
 const periodSelect=document.querySelector('#plan-period');
 const requestedPeriod=new URLSearchParams(location.search).get('period');
 const archivePeriods=['2568-2569','2567-2568','2566-2567'];
@@ -310,7 +321,10 @@ function openEntry(line,start,period=null){
     endDate.value=String(Math.floor(end/1440));
     setTime('end',end);
   }
-  document.querySelector('#entry-delete').hidden=!period;entryError.textContent='';dialog.showModal();
+  document.querySelector('#entry-delete').hidden=!period;
+  entryError.textContent='';
+  refreshConflict();
+  if(!dialog.open)dialog.showModal();
 }
 const status=document.querySelector('#sync-status'),importButton=document.querySelector('#import-local');
 const pending=new Map();let requestId=0,ended=false,autoImport=false;
@@ -344,6 +358,7 @@ window.addEventListener('message',event=>{
   if(comparisonDialog.open)renderComparison();
   if(archive)return;
   periods=m.periods;ready=true;writable=m.writable;exportButton.disabled=false;paint();revealLine();
+  if(dialog.open)refreshConflict();
   updateStatus(writable?'เชื่อมต่อข้อมูลส่วนกลางแล้ว':'เชื่อมต่อข้อมูลส่วนกลางแล้ว (อ่านอย่างเดียว)');
   if(writable&&legacy.length&&!autoImport){autoImport=true;void migrate();}
  }else if(m.event==='ended'||m.event==='error'){
@@ -373,11 +388,58 @@ async function persist(action,period){
  catch(error){entryError.textContent=(action==='delete'?'ลบไม่สำเร็จ: ':'บันทึกไม่สำเร็จ: ')+error.message;}
  finally{saving=false;form.querySelectorAll('button').forEach(b=>b.disabled=false);}
 }
-function minutes(date,prefix){const h=Number(document.querySelector('#'+prefix+'-hour').value),m=Number(document.querySelector('#'+prefix+'-minute').value);return Number(date.value)*1440+h*60+m;}
+function minutes(date,prefix){
+  const hour=document.querySelector('#'+prefix+'-hour').value;
+  const minute=document.querySelector('#'+prefix+'-minute').value;
+  if(!date.value||!hour||!minute)return NaN;
+  return Number(date.value)*1440+Number(hour)*60+Number(minute);
+}
+const periodNotice=document.querySelector('#period-notice');
+const editExisting=document.querySelector('#edit-existing');
+function showNotice(title,detail,editable=false){
+  periodNotice.querySelector('strong').textContent=title;
+  periodNotice.querySelector('span').textContent=detail;
+  editExisting.hidden=!editable;
+  periodNotice.hidden=false;
+}
+function readEntry(){
+  return {id:editingId,start:minutes(startDate,'start'),end:ongoing.checked?null:minutes(endDate,'end')};
+}
+function refreshConflict(){
+  const entry=readEntry();
+  const conflict=entry.start<(entry.end??Infinity) && findOverlap(periods.filter(p=>p.line===selectedLine),entry);
+  if(!conflict){
+    periodNotice.hidden=true;
+    return;
+  }
+  const duplicate=!editingId&&sameTime(conflict,entry);
+  const range=formatted(conflict.start)+' น. – '+(conflict.end===null?'ยังไม่นำเข้าใช้งาน':formatted(conflict.end)+' น.');
+  showNotice(duplicate?'บันทึกช่วงนี้ไว้แล้ว':'ช่วงเวลาซ้อนกับรายการเดิมของสายนี้',range,true);
+  return {conflict,duplicate};
+}
+function editConflict(period){
+  openEntry(selectedLine,period.start,period);
+  showNotice('เปิดรายการที่บันทึกไว้แล้ว',period.end===null
+    ?'หากนำเข้าใช้งานแล้ว ให้เอาเครื่องหมายถูกออกและระบุวันเวลา'
+    :'ตรวจสอบวันเวลาแล้วกดบันทึกเมื่อแก้ไขเสร็จ');
+}
+editExisting.onclick=()=>{
+  const match=refreshConflict();
+  if(match)editConflict(match.conflict);
+};
+form.addEventListener('change',()=>{
+  entryError.textContent='';
+  refreshConflict();
+});
 form.addEventListener('submit',event=>{
-  event.preventDefault();const start=minutes(startDate,'start'),end=ongoing.checked?null:minutes(endDate,'end');
+  event.preventDefault();const {start,end}=readEntry();
   if(!Number.isInteger(start)||start<0||start>=visibleEnd||(end!==null&&(!Number.isInteger(end)||end>Math.max(visibleEnd,periods.find(p=>p.line===selectedLine&&p.id===editingId)?.end??0)||start>=end))){entryError.textContent='กรุณาระบุช่วงเวลาที่ถูกต้องภายในตาราง เวลานำเข้าต้องหลังเวลาปลด';return;}
-  if(periods.some(p=>p.line===selectedLine&&p.id!==editingId&&start<(p.end??Infinity)&&(end??Infinity)>p.start)){entryError.textContent='ช่วงเวลาซ้อนกับรายการเดิม กรุณาเลือกเวลาใหม่';return;}
+  const match=refreshConflict();
+  if(match){
+    if(match.duplicate)editConflict(match.conflict);
+    else editExisting.focus();
+    return;
+  }
   void persist('save',{id:editingId??crypto.randomUUID(),start,end});
 });
 document.querySelector('#entry-cancel').onclick=()=>dialog.close();

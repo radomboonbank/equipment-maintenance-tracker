@@ -54,17 +54,26 @@ async function addLine(f,{group,name},session){
 }
 
 const valid=p=>p&&typeof p.id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(p.id)&&Number.isInteger(p.start)&&p.start>=0&&p.start<15840&&(p.end===null||Number.isInteger(p.end)&&p.end>p.start&&p.end<=15840);
-const overlap=(a,b)=>a.start<(b.end??Infinity)&&(a.end??Infinity)>b.start;
+export const sameTime=(a,b)=>a.start===b.start&&a.end===b.end;
+export function findOverlap(rows,period){
+ return rows.find(p=>p.id!==period.id && p.start<(period.end??Infinity) && period.start<(p.end??Infinity));
+}
 export function changePeriods(rows,{action,period,previous}){
  if(!valid(period))throw Error('Invalid period');
  const old=rows.find(p=>p.id===period.id);
  if(action==='import'&&old){
-  if(old.start===period.start&&old.end===period.end)return rows;
+  if(sameTime(old,period))return rows;
   throw Error('Existing period differs from local data');
 }
  if(action!=='import'&&(old?.id!==previous?.id||old?.start!==previous?.start||old?.end!==previous?.end))throw Error('Data changed. Reopen the latest entry.');
  if(action==='delete')return rows.filter(p=>p.id!==period.id);
- if(rows.some(p=>p.id!==period.id&&overlap(p,period)))throw Error('Overlapping outage period');
+ // Two clients may submit the same outage before the snapshot reaches both.
+ if(action==='save'&&old&&sameTime(old,period))return rows;
+ const conflict=findOverlap(rows,period);
+ if(conflict){
+  if(action==='save'&&!old&&sameTime(conflict,period))return rows;
+  throw Error('ช่วงเวลาซ้อนกับรายการเดิม กรุณาตรวจสอบช่วงปลดของสายนี้');
+ }
  return [...rows.filter(p=>p.id!==period.id),period].sort((a,b)=>a.start-b.start);
 }
 export function createPlanBridge({origin,getSession,onActivity}){
