@@ -7,21 +7,27 @@ service firebase.storage {
   function profile() {
    return firestore.get(/databases/(default)/documents/DatabaseLogin/$(request.auth.uid)).data;
   }
+  function superAdmin() {
+   return request.auth != null && profile().role == 'admin' && profile().duty in ['super admin','king admin'];
+  }
+  function validUpload(id) {
+   return id.matches('[0-9a-f-]{36}') && request.resource.size > 0 && request.resource.size <= 20 * 1024 * 1024;
+  }
   match /newyear-voltage/{date}/{id} {
    allow get: if account() && profile().role in ['admin','editor','viewer'];
-   allow create: if request.auth != null && profile().role == 'admin' && profile().duty in ['super admin','king admin']
+   allow create: if superAdmin()
     && date.matches('(2025-12-(27|28|29|30|31)|2026-01-0[1-5]|2026-12-(27|28|29|30|31)|2027-01-0[1-5])')
-    && id.matches('[0-9a-f-]{36}') && request.resource.size > 0 && request.resource.size <= 20 * 1024 * 1024
+    && validUpload(id)
     && request.resource.contentType in ['image/jpeg','image/png','image/webp'];
-   allow delete: if request.auth != null && profile().role == 'admin' && profile().duty in ['super admin','king admin']
+   allow delete: if superAdmin()
     && firestore.get(/databases/(default)/documents/NewYearVoltageImages/$(date)).data.path != 'newyear-voltage/' + date + '/' + id;
   }
   match /dashboard-attachments/{id} {
    allow get: if account() && profile().role in ['admin','editor','viewer'];
-   allow delete: if request.auth != null && profile().role == 'admin' && profile().duty in ['super admin','king admin']
+   allow delete: if superAdmin()
     && firestore.get(/databases/(default)/documents/DashboardAttachments/sppWeekly).data.path != 'dashboard-attachments/' + id;
-   allow create: if account() && profile().role == 'admin' && profile().duty in ['super admin','king admin']
-    && id.matches('[0-9a-f-]{36}') && request.resource.size > 0 && request.resource.size <= 20 * 1024 * 1024
+   allow create: if superAdmin()
+    && validUpload(id)
     && ((request.resource.contentType in ['image/jpeg','image/png','image/gif','image/webp','application/pdf'] && request.resource.contentDisposition.matches("inline; filename[*]=UTF-8''.+"))
        || (request.resource.contentType == 'application/octet-stream' && request.resource.contentDisposition.matches("attachment; filename[*]=UTF-8''.+")));
   }

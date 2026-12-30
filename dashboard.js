@@ -1,3 +1,4 @@
+import {thaiMonths, shortMonths} from './thai-datetime.js?v=attachments-2';
 import {recordSaveStampHtml} from './utils.js?v=20261201-blue-stamp';
 import {recordHistoryHtml,historyNote} from './record-history.js?v=20261115-no-work-status';
 import {editIconHtml,editIconStyles} from './edit-icons.js?v=20261115-dashboard-actions';
@@ -132,28 +133,56 @@ export function highlightEditorName(record,records=[]){
  return 'ไม่พบชื่อผู้แก้ไขล่าสุด';
 }
 
-export function weeklyAttachmentPeriod(name){
- const months=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
- const short=['มค','กพ','มีค','เมย','พค','มิย','กค','สค','กย','ตค','พย','ธค'];
- const abbreviations=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
- const monthNames=[...months,...short,...abbreviations].map(month=>month.replace(/\./g,'\\.')).join('|');
- const dates=[...String(name||'').matchAll(new RegExp('(\\d{1,2})\\s+('+monthNames+')\\s+(?:พ\\.ศ\\.\\s*)?(\\d{4})','g'))];
- if(dates.length>=2)return dates.slice(0,2).map(([,day,month,year])=>Number(day)+' '+short[months.includes(month)?months.indexOf(month):short.indexOf(month.replace(/\./g,''))]+' '+year).join(' - ');
- const isoDates=[...String(name||'').matchAll(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g)]
-  .map(([,year,month,day])=>({year:Number(year),month:Number(month),day:Number(day)}))
-  .filter(({year,month,day})=>{
-   const date=new Date(Date.UTC(year>=2400?year-543:year,month-1,day));
-   return date.getUTCMonth()===month-1&&date.getUTCDate()===day;
-  });
- if(isoDates.length>=2)return isoDates.slice(0,2).map(({year,month,day})=>day+' '+short[month-1]+' '+(year<2400?year+543:year)).join(' - ');
- return name?'':'21 ธค 2569 - 29 ธค 2569';
+const monthLabels = shortMonths.map(month => month.replaceAll('.', ''));
+const thaiMonthLabels = new Map();
+thaiMonths.forEach((month, index) => {
+ const label = monthLabels[index];
+ thaiMonthLabels.set(month, label);
+ thaiMonthLabels.set(shortMonths[index], label);
+ thaiMonthLabels.set(label, label);
+});
+
+function isoAttachmentDate(year, month, day) {
+ const gregorianYear = year >= 2400 ? year - 543 : year;
+ const date = new Date(Date.UTC(gregorianYear, month - 1, day));
+ if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return '';
+ return day + ' ' + monthLabels[month - 1] + ' ' + (gregorianYear + 543);
 }
+
+export function weeklyAttachmentPeriod(name) {
+ if (!name) return '21 ธค 2569 - 29 ธค 2569';
+ const text = String(name);
+ const dates = [];
+ for (const [, day, month, year] of text.matchAll(/(\d{1,2})\s+([ก-๙.]+)\s+(?:พ\.ศ\.\s*)?(\d{4})/g)) {
+  const label = thaiMonthLabels.get(month);
+  if (label) dates.push(Number(day) + ' ' + label + ' ' + year);
+  if (dates.length === 2) return dates.join(' - ');
+ }
+ dates.length = 0;
+ for (const [, year, month, day] of text.matchAll(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g)) {
+  const label = isoAttachmentDate(Number(year), Number(month), Number(day));
+  if (label) dates.push(label);
+  if (dates.length === 2) return dates.join(' - ');
+ }
+ return '';
+}
+
+function weeklyAttachmentHtml({name, url, editable, busy, ready}) {
+ const period = weeklyAttachmentPeriod(name);
+ const label = period ? 'ระหว่าง ' + period : 'ไม่พบช่วงวันที่ในชื่อไฟล์';
+ const href = url || 'assets/spp-weekly-2026-12-14.jpg';
+ const uploadButton = editable ? '<button type="button" class="primary highlight-upload-button" data-upload-highlight ' +
+  (busy || !ready ? 'disabled' : '') + '>' + (busy ? 'กำลังอัปโหลด…' : '+ Upload file') + '</button>' : '';
+ return '<div class="highlight-attachment-row"><div class="highlight-spp-period">' +
+  '<a class="highlight-attachment-link" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
+  'เอกสารเหตุการณ์ SPP ใน อปก.</a> <span>' + esc(label) + '</span></div>' + uploadButton + '</div>';
+}
+
 export function highlightsHtml(records,projects=[],alarmDocuments=[],attachment={}){
- const period=weeklyAttachmentPeriod(attachment.name);
  const rows=highlightedRecords(records,projects,alarmDocuments);
  const date=value=>{const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Bangkok'}).format(new Date(value+'T00:00:00+07:00')):value||''};
- return '<section class="dashboard-highlights" aria-label="เหตุการณ์ highlight"><header><h2>เหตุการณ์ highlight ล่าสุด</h2></header><div class="highlight-attachment-row"><div class="highlight-spp-period"><a class="highlight-attachment-link" href="'+esc(attachment.url||'assets/spp-weekly-2026-12-14.jpg')+'" target="_blank" rel="noopener noreferrer">เอกสารเหตุการณ์ SPP ใน อปก.</a> <span>'+esc(period?'ระหว่าง '+period:'ไม่พบช่วงวันที่ในชื่อไฟล์')+'</span></div>'+
- (attachment.editable?'<button type="button" class="primary highlight-upload-button" data-upload-highlight '+(attachment.busy||!attachment.ready?'disabled':'')+'>'+(attachment.busy?'กำลังอัปโหลด…':'+ Upload file')+'</button>':'')+'</div>'+
+ return '<section class="dashboard-highlights" aria-label="เหตุการณ์ highlight"><header><h2>เหตุการณ์ highlight ล่าสุด</h2></header>'+
+ weeklyAttachmentHtml(attachment)+
  (rows.length?'<ul>'+rows.map(r=>'<li><div class="highlight-record-link" data-highlight-record="'+esc(r.id)+'" aria-label="เปิดรายละเอียด '+esc([r.station,r.equipment].filter(Boolean).join(' · ')||'เหตุการณ์')+'"><img class="highlight-event-icon" src="assets/highlight-icon.svg?v=20261112" width="40" height="40" alt="" aria-hidden="true"><div class="highlight-content"><div class="highlight-meta"><span>'+esc(r.eventType||'เหตุการณ์')+'</span><span class="highlight-date-with-severity"><time>'+esc(date(r.date))+'</time>'+highlightCriticalityIcon(r)+'<span class="highlight-last-editor">ผู้แก้ไขล่าสุด: '+esc(highlightEditorName(r,records))+'</span></span></div><div class="highlight-title-row"><button type="button" class="highlight-title-button"><strong>'+esc([r.station,r.equipment].filter(Boolean).join(' · ')||'ยังไม่ระบุอุปกรณ์')+'</strong></button><span class="highlight-heart-wrap"><button type="button" class="highlight-heart" data-highlight-heart="'+esc(r.id)+'" aria-label="ส่งหัวใจ" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span data-heart-count>0</span></button><span class="highlight-heart-tooltip" data-heart-names role="tooltip" hidden></span></span></div>'+(r.cause||r.saveStamp?'<p>'+esc(r.cause||'')+recordSaveStampHtml(r.saveStamp,esc)+'</p>':'')+'</div></div></li>').join('')+'</ul>':'')+'<div style="font-size:15px;font-weight:600;color:#087f83;margin:0 0 10px"><a class="highlight-attachment-link newyear-plan-link" href="./newyear-line-plan.html?v=20261229-highlight" target="_blank" style="display:inline;margin:0">ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</a> <span style="color:#000">ของ อปก. ระหว่างวันที่ 27 ธค 2569 - 3 มค 2570</span></div></section>';
 }
 
@@ -243,7 +272,7 @@ export function dashboardHtml(records,assessment=null,now=new Date(),projects=[]
  '<div class="grid-summary-stack grid-summary-operations-stack">'+
  panel(5,'ข้อจำกัด อปก.',constraintTypes.map((type,i)=>[type,constraintRecordsForType(records,type).length,['#f4a640','#57a7f5','#7d69c5'][i]]),'จัดกลุ่มตามเหตุการณ์หลักที่บันทึกไว้')+
  `<article class="grid-summary-panel"><header><span class="grid-summary-number">7</span><h3><button type="button" data-repair-history class="summary-title-link" style="font:inherit;color:inherit;background:transparent;border:0;padding:0;cursor:pointer;text-align:inherit;text-decoration:underline;text-underline-offset:4px">ประวัติ อุปกรณ์ที่แก้ไขแล้ว</button></h3></header>${repairHistoryState==='ready'?bars([['แก้ไขแล้ว / อยู่ในประวัติ',repairHistory.filter(r=>r.state==='archived').length,'#38c99a'],['นำกลับรายการปัจจุบัน',repairHistory.filter(r=>r.state==='restored').length,'#57a7f5']],7):''}<p ${repairHistoryState==='ready'?'hidden':''}>${repairHistoryState==='error'?'โหลดประวัติไม่สำเร็จ กรุณาตรวจการเชื่อมต่อ':repairHistoryState==='loading'?'กำลังโหลดประวัติ…':''}</p></article>`+
- `<article class="grid-summary-panel"><header><span class="grid-summary-number">9</span><h3>มาตรการควบคุมระบบช่วงปีใหม่</h3></header><ul class="newyear-measures"><li><a class="newyear-plan-link" href="./newyear-line-plan.html?v=20261229-highlight" target="_blank" style="color:#087f83;font-weight:600;text-decoration:underline;text-underline-offset:3px">ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</a></li><li><a class="newyear-voltage-link" href="./newyear-voltage.html" target="_blank" style="color:#087f83;font-weight:600;text-decoration:underline;text-underline-offset:3px">สภาพแรงดันไฟฟ้า สฟ. ใน อปก.</a></li><li>ข้อมูลความต้องการใช้ไฟฟ้า</li></ul></article>`+'</div>'+
+ `<article class="grid-summary-panel"><header><span class="grid-summary-number">9</span><h3>มาตรการควบคุมระบบช่วงปีใหม่</h3></header><ul class="newyear-measures"><li><a class="newyear-plan-link" href="./newyear-line-plan.html?v=20261229-highlight" target="_blank" style="color:#087f83;font-weight:600;text-decoration:underline;text-underline-offset:3px">ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า</a></li><li><a class="newyear-voltage-link" href="./newyear-voltage.html?v=2" target="_blank" style="color:#087f83;font-weight:600;text-decoration:underline;text-underline-offset:3px">สภาพแรงดันไฟฟ้า สฟ. ใน อปก.</a></li><li>ข้อมูลความต้องการใช้ไฟฟ้า</li></ul></article>`+'</div>'+
  `<div class="grid-summary-stack grid-summary-inventory-stack"><article class="grid-summary-panel"><header class="inventory-heading"><span class="grid-summary-number">6</span><a class="daily-peaks-link" href="./daily-peaks.html" target="_blank" rel="noopener">พีครายวัน อปก</a><h3>ข้อมูลอุปกรณ์ใน อปก.</h3></header>${inventoryTableHtml(inventory)}</article>`+
  panel(8,'อุปกรณ์เฝ้าระวังพิเศษ',specialWatchCategories.map((label,index)=>[label,specialWatchState==='ready'?specialWatchRows.filter(row=>row.category===label).length:null,colors[index]]),{loading:'กำลังโหลดรายการ…',error:'โหลดรายการอุปกรณ์เฝ้าระวังไม่สำเร็จ'}[specialWatchState])+
  '</div>'+nearTextLimitHtml(records,projects,alarmDocuments)+'</div>';

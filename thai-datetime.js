@@ -1,5 +1,5 @@
 export const thaiMonths=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
-const shortMonths=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+export const shortMonths=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 export function thaiLongDate(value){
  if(!value)return '';let year,month,day;const text=String(value).trim(),iso=text.match(/^(\d{4})-(\d{2})-(\d{2})/),slash=text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/),thai=text.match(/^(\d{1,2})\s+([^\s]+)\s+(?:พ\.ศ\.\s*)?(\d{4})$/);
  if(iso){[,year,month,day]=iso.map(Number);}else if(slash){day=+slash[1];month=+slash[2];year=+slash[3];}else if(thai){day=+thai[1];year=+thai[3];month=thaiMonths.indexOf(thai[2])+1;if(!month)month=shortMonths.indexOf(thai[2])+1;}else return '';

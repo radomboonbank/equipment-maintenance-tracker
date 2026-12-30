@@ -10,13 +10,14 @@ import {createWebBoard} from './webboard.js?v=20261130-audit';
 import './page-actions.js?v=20261228-standalone-layout';
 import {seedGroups} from './standby-seed.js';
 import {installStandbyBridge} from './standby-bridge.js?v=20261130-audit';
-import {installThaiDateTime} from './thai-datetime.js?v=20261130-audit';
+import {installThaiDateTime} from './thai-datetime.js?v=attachments-2';
 installThaiDateTime(window);
 import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-settings.js?v=20261130-audit';
 import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261227-weekly-attachment';
 import {encodeSeverityRecord,decodeSeverityRecord,capacitorSeverityLabels,readCapacitorSeverity,capacitorSeverityLabel} from './severity-record.js?v=20261207-capacitor-options-layout';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
-import {createVoltageBridge} from './newyear-voltage-store.js?v=1';
+import {canManageAttachments, isAttachmentUrl, replaceAttachment, weeklyFileMetadata} from './attachment-store.js?v=1';
+import {createVoltageBridge} from './newyear-voltage-store.js?v=2';
 import {createPlanBridge} from './newyear-plan-store.js?v=delete';
 import {createPeakDashboardBridge} from './daily-peak-store.js?v=20261219-dashboard-session';
 import {createConstructionStore} from './construction-store.js?v=20261201-blue-stamp';
@@ -26,7 +27,7 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=20261229-newyear-voltage';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=attachments-2';
 import {canEditInventory,createInventoryStore,openInventoryEditor,openPeakEditor} from './equipment-inventory.js?v=20261214-edit-peaks';
 import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-necessity-filter';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
@@ -186,7 +187,7 @@ let constructionData=[],constructionState='loading',unsubscribeConstruction=null
 window.GRID_CONSTRUCTION_STORE=createConstructionStore(()=>({cloud,user,role,username,displayName,duty:memberDuty}));
 window.GRID_ALARM_STORE=createAlarmStore(()=>({cloud,user,role,username,displayName,duty:memberDuty}));
 const canEdit=()=>cloudReady&&['admin','editor'].includes(role);
-const canHighlight=()=>role==='admin'&&['super admin','king admin'].includes(memberDuty);
+const canHighlight=()=>canManageAttachments(role,memberDuty);
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('show'),6000)}
 function dateLabel(r){return dateText(r.date)||'ไม่ระบุวันที่'}
 function listDateLabel(r){
@@ -273,48 +274,65 @@ function filtered(){
   String(key==='equipment'?mergedEquipment(record):record[key]||'').toLowerCase().includes(query)
  ))).sort(compareTableRows);
 }
-let highlightAttachment=null,highlightAttachmentReady=false,highlightUploadBusy=false,unsubscribeHighlightAttachment=null;
-const highlightAttachmentRef=()=>cloud.doc(cloud.db,'DashboardAttachments','sppWeekly');
-function chooseHighlightAttachment(){
- if(!canEdit()||!canHighlight()||!highlightAttachmentReady||highlightUploadBusy)return;
- const input=document.createElement('input');
- input.type='file';
- const gen=generation,uid=user.uid;
- input.addEventListener('change',()=>{if(input.files[0]&&gen===generation&&user?.uid===uid)void uploadHighlightAttachment(input.files[0]);},{once:true});
+let highlightAttachment = null;
+let highlightAttachmentReady = false;
+let highlightUploadBusy = false;
+let unsubscribeHighlightAttachment = null;
+
+function highlightAttachmentRef() {
+ return cloud.doc(cloud.db, 'DashboardAttachments', 'sppWeekly');
+}
+
+function canUploadHighlight() {
+ return canEdit() && canHighlight() && highlightAttachmentReady && !highlightUploadBusy;
+}
+
+function chooseHighlightAttachment() {
+ if (!canUploadHighlight()) return;
+ const input = document.createElement('input');
+ const gen = generation;
+ const previous = highlightAttachment?.path ?? null;
+ input.type = 'file';
+ input.onchange = () => {
+  const file = input.files[0];
+  if (file && gen === generation && canUploadHighlight()) {
+   void uploadHighlightAttachment(file, previous);
+  }
+ };
  input.click();
 }
-async function uploadHighlightAttachment(file){
- if(!canEdit()||!canHighlight()||!highlightAttachmentReady||highlightUploadBusy)return;
- if(!file.size||file.size>20*1024*1024||file.name.length>255){toast('กรุณาเลือกไฟล์ขนาดไม่เกิน 20 MB และชื่อไม่เกิน 255 ตัวอักษร');return;}
- const gen=generation,uid=user.uid,previous=highlightAttachment?.path||null;
- const assertAccess=()=>{if(gen!==generation||user?.uid!==uid||!canEdit()||!canHighlight())throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');};
- highlightUploadBusy=true;render();
- try{
-  const storage=await import('https://www.gstatic.com/firebasejs/13.0.0/firebase-storage.js');
-  assertAccess();
-  const path='dashboard-attachments/'+crypto.randomUUID();
-  const ref=storage.ref(storage.getStorage(),path);
-  const previewTypes=['image/jpeg','image/png','image/gif','image/webp','application/pdf'];
-  const contentType=previewTypes.includes(file.type)?file.type:'application/octet-stream';
-  const disposition=contentType==='application/octet-stream'?'attachment':'inline';
-  const encodedName=encodeURIComponent(file.name).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
-  await storage.uploadBytes(ref,file,{contentType,contentDisposition:disposition+"; filename*=UTF-8''"+encodedName});
-  assertAccess();
-  const url=await storage.getDownloadURL(ref);
-  await cloud.runTransaction(cloud.db,async tx=>{
-   const docRef=highlightAttachmentRef(),snap=await tx.get(docRef);
-   assertAccess();
-   if((snap.exists()?snap.data().path:null)!==previous)throw Error('มีการอัปโหลดไฟล์ใหม่จากบัญชีอื่น กรุณาลองใหม่');
-   tx.set(docRef,{name:file.name,path,url,updatedBy:uid,updatedAt:cloud.serverTimestamp()});
-  });
-  if(previous){
-   try{await storage.deleteObject(storage.ref(storage.getStorage(),previous));}
-   catch(error){if(error.code!=='storage/object-not-found'){if(gen===generation)toast('อัปโหลดไฟล์ใหม่สำเร็จ แต่ลบไฟล์เดิมไม่สำเร็จ: '+error.message);return;}}
+
+async function uploadHighlightAttachment(file, previous) {
+ const gen = generation;
+ const uid = user.uid;
+ function assertAccess() {
+  if (gen !== generation || user?.uid !== uid || !canEdit() || !canHighlight()) {
+   throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');
   }
-  if(gen===generation)toast('อัปโหลดไฟล์สำเร็จ');
- }catch(error){if(gen===generation)toast('อัปโหลดไม่สำเร็จ: '+error.message);}
- finally{if(gen===generation){highlightUploadBusy=false;render();}}
+ }
+
+ highlightUploadBusy = true;
+ render();
+ try {
+  const warning = await replaceAttachment({
+   cloud, uid, file, previous, assertAccess,
+   documentRef: highlightAttachmentRef(),
+   folder: 'dashboard-attachments',
+   metadata: weeklyFileMetadata(file)
+  });
+  if (gen === generation) {
+   toast(warning ? 'อัปโหลดไฟล์ใหม่สำเร็จ แต่ลบไฟล์เดิมไม่สำเร็จ: ' + warning : 'อัปโหลดไฟล์สำเร็จ');
+  }
+ } catch (error) {
+  if (gen === generation) toast('อัปโหลดไม่สำเร็จ: ' + error.message);
+ } finally {
+  if (gen === generation) {
+   highlightUploadBusy = false;
+   render();
+  }
+ }
 }
+
 const highlightHearts=createHighlightHearts({session:()=>({cloud,user,role,displayName}),root:()=>$('#dashboard'),notify:message=>toast(message)});
 function render(){
  $('#one-page').hidden=!canExportOnePage(role,memberDuty);
@@ -663,9 +681,7 @@ $('#delete').onclick=async()=>{
  try{const original=editing,deletingUid=user.uid,deletingGeneration=generation;await cloud.runTransaction(cloud.db,async t=>{const ref=cloud.doc(cloud.db,'equipment',original.id),snap=await t.get(ref);if(generation!==deletingGeneration||user?.uid!==deletingUid||role!=='admin'||!['super admin','king admin'].includes(memberDuty))throw Error('บัญชีหรือสิทธิ์เปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่');if(!snap.exists()||snap.data().revision!==original.revision)throw Error('ข้อมูลเปลี่ยนแปลง กรุณาเปิดใหม่');t.delete(ref)});$('#editor').close();toast('ลบรายการแล้ว')}catch(err){toast('ลบไม่สำเร็จ: '+err.message)}finally{busy=false;$('#delete').disabled=false}
 };
 function resetSession(){
- peakDashboardBridge.invalidate();
- planBridge.invalidate();
- voltageBridge.invalidate();
+ for (const bridge of dashboardBridges) bridge.invalidate();
  highlightHearts.reset();
  generation++;
  unsubscribeHighlightAttachment?.();unsubscribeHighlightAttachment=null;
@@ -702,12 +718,18 @@ function showWorkspace(){
  $('#workspace').hidden=false;$('#login-screen').hidden=true;
  const gen=generation;
 
- unsubscribeHighlightAttachment=cloud.onSnapshot(highlightAttachmentRef(),snap=>{
-  if(gen!==generation)return;
-  const value=snap.exists()?snap.data():null;
-  highlightAttachment=value&&typeof value.name==='string'&&typeof value.url==='string'&&value.url.startsWith('https://firebasestorage.googleapis.com/v0/b/equipment-maintenance-tr-fdae3.firebasestorage.app/o/')?value:null;
-  highlightAttachmentReady=true;render();
- },error=>{if(gen!==generation)return;highlightAttachmentReady=false;render();console.warn('Highlight attachment unavailable:',error.code);});
+ unsubscribeHighlightAttachment = cloud.onSnapshot(highlightAttachmentRef(), snapshot => {
+  if (gen !== generation) return;
+  const value = snapshot.data();
+  highlightAttachment = typeof value?.name === 'string' && isAttachmentUrl(value.url) ? value : null;
+  highlightAttachmentReady = true;
+  render();
+ }, error => {
+  if (gen !== generation) return;
+  highlightAttachmentReady = false;
+  render();
+  console.warn('Highlight attachment unavailable:', error.code);
+ });
  void importLinkedReport(gen);
  inventoryStore=createInventoryStore(cloud,repairSession);
  unsubscribeInventory=inventoryStore.listen((counts,peaks)=>{
@@ -750,15 +772,22 @@ async function logoutSession(expired=false){
  try{await cloud.signOut(cloud.auth)}catch(err){toast(err.message)}
 }
 const loginGuard=createLoginGuard({onLost:async message=>{await logoutSession();$('#login-status').textContent=message}});
-const peakDashboardBridge=createPeakDashboardBridge({origin:location.origin,getSession:()=>({cloud,user,generation}),onActivity:()=>{idleSession.check();idleSession.activity();}});
-const planBridge=createPlanBridge({origin:location.origin,getSession:()=>({cloud,user,generation,role,duty:memberDuty}),onActivity:()=>{idleSession.check();idleSession.activity();}});
-const voltageBridge=createVoltageBridge({origin:location.origin,getSession:()=>({cloud,user,generation,role,duty:memberDuty}),onActivity:()=>{idleSession.check();idleSession.activity();}});
-window.addEventListener('message',voltageBridge.handle);
-window.addEventListener('pagehide',voltageBridge.invalidate);
-window.addEventListener('message',planBridge.handle);
-window.addEventListener('pagehide',planBridge.invalidate);
-window.addEventListener('message',peakDashboardBridge.handle);
-window.addEventListener('pagehide',peakDashboardBridge.invalidate);
+const bridgeOptions = {
+ origin: location.origin,
+ getSession: () => ({cloud, user, generation, role, duty: memberDuty}),
+ onActivity() {
+  idleSession.check();
+  idleSession.activity();
+ }
+};
+const peakDashboardBridge = createPeakDashboardBridge(bridgeOptions);
+const planBridge = createPlanBridge(bridgeOptions);
+const voltageBridge = createVoltageBridge(bridgeOptions);
+const dashboardBridges = [peakDashboardBridge, planBridge, voltageBridge];
+for (const bridge of dashboardBridges) {
+ window.addEventListener('message', bridge.handle);
+ window.addEventListener('pagehide', bridge.invalidate);
+}
 const idleSession=createIdleSession({timeout:()=>memberDuty==='super admin'?45*60*1000:15*60*1000,isExempt:()=>role==='admin'&&memberDuty==='king admin',onExpire:()=>{void logoutSession(true)}});
 for(const event of ['pointerdown','pointermove','keydown','input','scroll','touchstart'])document.addEventListener(event,e=>{if(e.isTrusted)idleSession.activity()},{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)idleSession.check()});
@@ -767,8 +796,15 @@ $('#logout').onclick=()=>{if(!busy)void logoutSession()};
 async function init(){
  const base='https://www.gstatic.com/firebasejs/13.0.0/';
  try{const [app,auth,fs]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
- const instance=app.initializeApp(window.GRID_FIREBASE_CONFIG),a=auth.getAuth(instance);cloud={...auth,...fs,db:fs.getFirestore(instance),auth:a};watchPublicLogins();
- await auth.setPersistence(a,auth.inMemoryPersistence);await auth.signOut(a);
+ const instance = app.initializeApp(window.GRID_FIREBASE_CONFIG);
+ const firebaseAuth = auth.getAuth(instance);
+ cloud = {
+  ...auth, ...fs, db:fs.getFirestore(instance), auth:firebaseAuth,
+  loadStorage:()=>import(base+'firebase-storage.js')
+ };
+ watchPublicLogins();
+ await auth.setPersistence(firebaseAuth,auth.inMemoryPersistence);
+ await auth.signOut(firebaseAuth);
  // Retire the old offline database cache; records now come exclusively from Firebase.
  localStorage.removeItem('grid-care-v1');localStorage.removeItem('grid-care-mode');localStorage.removeItem('grid-care-config');
  $('#login-submit').disabled=false;$('#login-status').textContent='';
@@ -800,17 +836,20 @@ $('#export-pdf').onclick=()=>{
 
 $('#dashboard').addEventListener('click',e=>{
  if(e.target.closest('[data-upload-highlight]')){chooseHighlightAttachment();return;}
- const voltage=e.target.closest('.newyear-voltage-link');
- if(voltage&&user){e.preventDefault();const page=window.open(voltage.href,'_blank');if(page){voltageBridge.register(page);page.focus();}return;}
- const plan=e.target.closest('.newyear-plan-link');
- if(plan&&user){e.preventDefault();const page=window.open(plan.href,'_blank');if(page){planBridge.register(page);page.focus();}return;}
- const dailyPeak=e.target.closest('.daily-peaks-link');
- if(dailyPeak&&user){
+ const link = e.target.closest('.newyear-voltage-link, .newyear-plan-link, .daily-peaks-link');
+ if (link && user) {
   e.preventDefault();
-  const url=new URL(dailyPeak.href);url.searchParams.set('dashboard','1');
-  const page=window.open(url.href,'_blank');
-  if(page){peakDashboardBridge.register(page);page.focus();}
-  else toast('กรุณาอนุญาตให้เปิดแท็บใหม่เพื่อดูข้อมูลพีครายวัน');
+  const url = new URL(link.href);
+  let bridge = planBridge;
+  if (link.matches('.newyear-voltage-link')) bridge = voltageBridge;
+  if (link.matches('.daily-peaks-link')) {
+   bridge = peakDashboardBridge;
+   url.searchParams.set('dashboard', '1');
+  }
+  const page = window.open(url.href, '_blank');
+  if (!page) return toast('กรุณาอนุญาตให้เปิดแท็บใหม่');
+  bridge.register(page);
+  page.focus();
   return;
  }
  const heart=e.target.closest('[data-highlight-heart]');

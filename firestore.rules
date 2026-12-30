@@ -46,15 +46,19 @@ service cloud.firestore {
   function superAdmin() { return admin() && get(/databases/$(database)/documents/DatabaseLogin/$(request.auth.uid)).data.get('duty', '') in ['super admin','king admin']; }
   function kingAdmin() { return admin() && get(/databases/$(database)/documents/DatabaseLogin/$(request.auth.uid)).data.get('duty', '') == 'king admin'; }
 
+  function validAttachment(folder, encodedFolder) {
+   let data = request.resource.data;
+   let bucket = 'https://firebasestorage[.]googleapis[.]com/v0/b/equipment-maintenance-tr-fdae3[.]firebasestorage[.]app/o/';
+   return data.keys().hasOnly(['name','path','url','updatedBy','updatedAt'])
+    && data.name is string && data.name.size() > 0 && data.name.size() <= 255
+    && data.path is string && data.path.matches(folder + '/[0-9a-f-]{36}')
+    && data.url is string && data.url.size() <= 2000
+    && data.url.matches(bucket + encodedFolder + '%2F[0-9a-f-]{36}[?].*')
+    && data.updatedBy == request.auth.uid && data.updatedAt == request.time;
+  }
   match /DashboardAttachments/sppWeekly {
    allow get: if account() && role() in ['admin','editor','viewer'];
-   allow create, update: if superAdmin()
-    && request.resource.data.keys().hasOnly(['name','path','url','updatedBy','updatedAt'])
-    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 255
-    && request.resource.data.path is string && request.resource.data.path.matches('dashboard-attachments/[0-9a-f-]{36}')
-    && request.resource.data.url is string && request.resource.data.url.size() <= 2000
-    && request.resource.data.url.matches('https://firebasestorage[.]googleapis[.]com/v0/b/equipment-maintenance-tr-fdae3[.]firebasestorage[.]app/o/dashboard-attachments%2F[0-9a-f-]{36}[?].*')
-    && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+   allow create, update: if superAdmin() && validAttachment('dashboard-attachments', 'dashboard-attachments');
   }
 
   // Missing highlight is false for legacy documents. Only King/Super Admin can change it.
@@ -218,12 +222,7 @@ service cloud.firestore {
    allow read: if account() && role() in ['admin','editor','viewer'];
    allow create, update: if superAdmin()
     && date.matches('(2025-12-(27|28|29|30|31)|2026-01-0[1-5]|2026-12-(27|28|29|30|31)|2027-01-0[1-5])')
-    && request.resource.data.keys().hasOnly(['name','path','url','updatedBy','updatedAt'])
-    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 255
-    && request.resource.data.path is string && request.resource.data.path.matches('newyear-voltage/' + date + '/[0-9a-f-]{36}')
-    && request.resource.data.url is string && request.resource.data.url.size() <= 2000
-    && request.resource.data.url.matches('https://firebasestorage[.]googleapis[.]com/v0/b/equipment-maintenance-tr-fdae3[.]firebasestorage[.]app/o/newyear-voltage%2F' + date + '%2F[0-9a-f-]{36}[?].*')
-    && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+    && validAttachment('newyear-voltage/' + date, 'newyear-voltage%2F' + date);
   }
   match /NewYearLinePlans/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];

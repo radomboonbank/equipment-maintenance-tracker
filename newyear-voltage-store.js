@@ -1,59 +1,125 @@
-export const voltageMessage='crod-newyear-voltage';
-export const voltageDates=[2025,2026].map(year=>Array.from({length:10},(_,i)=>i<5?year+'-12-'+(27+i):(year+1)+'-01-0'+(i-4)));
-export function voltageDateLabel(date){
- const [year,month,day]=date.split('-').map(Number);
- return day+' '+(month===12?'ธค':'มค')+' '+(year+543);
+import {canManageAttachments, replaceAttachment, voltageImageTypes} from './attachment-store.js?v=1';
+
+export const voltageMessage = 'crod-newyear-voltage';
+export const voltageDates = [2025, 2026].map(year =>
+  Array.from({length: 10}, (_, index) => {
+    const day = new Date(Date.UTC(year, 11, 27 + index));
+    return day.toISOString().slice(0, 10);
+  })
+);
+const validDates = new Set(voltageDates.flat());
+const collectionName = 'NewYearVoltageImages';
+
+export function voltageDateLabel(date) {
+  const [year, month, day] = date.split('-').map(Number);
+  return day + (month === 12 ? ' ธค ' : ' มค ') + (year + 543);
 }
-export function createVoltageBridge({origin,getSession,onActivity}){
- const pages=new Map();
- const send=(page,data)=>{if(!page.closed)page.postMessage({type:voltageMessage,...data},origin);};
- function register(page){const s=getSession();if(page&&s.user)pages.set(page,{uid:s.user.uid,generation:s.generation});}
- function invalidate(){for(const [page,b] of pages){b.stop?.();send(page,{event:'ended'});}pages.clear();}
- async function handle(event){
-  const m=event.data,page=event.source,b=pages.get(page);
-  if(event.origin!==origin||m?.type!==voltageMessage||!b)return;
-  const session=()=>{
-   const s=getSession();
-   if(pages.get(page)!==b||s.generation!==b.generation||s.user?.uid!==b.uid||s.cloud?.auth.currentUser?.uid!==b.uid)throw Error('กรุณาเข้าสู่ระบบใหม่');
-   return s;
-  };
-  try{
-   const s=session();onActivity();session();const f=s.cloud;
-   const writable=s.role==='admin'&&['super admin','king admin'].includes(s.duty);
-   if(m.action==='activity')return;
-   if(m.action==='listen'){
-    b.stop?.();
-    b.stop=f.onSnapshot(f.collection(f.db,'NewYearVoltageImages'),snap=>{
-     try{session();send(page,{event:'snapshot',writable,images:snap.docs.filter(d=>voltageDates.flat().includes(d.id)).map(d=>({date:d.id,...d.data()}))});}catch{}
-    },error=>send(page,{event:'error',error:error.message}));
-    return;
-   }
-   if(!writable||m.action!=='upload'||!voltageDates.flat().includes(m.date))throw Error('ไม่มีสิทธิ์หรือวันที่ไม่ถูกต้อง');
-   const file=m.file;
-   if(!(file instanceof File)||!file.size||file.size>20*1024*1024||file.name.length>255||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('เลือกภาพ JPG, PNG หรือ WebP ขนาดไม่เกิน 20 MB');
-   if(b.uploading)throw Error('กำลังอัปโหลดรูป');
-   b.uploading=true;
-   try{
-    const storage=await import('https://www.gstatic.com/firebasejs/13.0.0/firebase-storage.js');
-    session();
-    const dbRef=f.doc(f.db,'NewYearVoltageImages',m.date);
-    const before=await f.getDoc(dbRef);
-    const previous=before.exists()?before.data().path:null;
-    const path='newyear-voltage/'+m.date+'/'+crypto.randomUUID();
-    const ref=storage.ref(storage.getStorage(),path);
-    await storage.uploadBytes(ref,file,{contentType:file.type,contentDisposition:'inline'});
-    session();
-    const url=await storage.getDownloadURL(ref);
-    await f.runTransaction(f.db,async tx=>{
-     const snap=await tx.get(dbRef);session();
-     if((snap.exists()?snap.data().path:null)!==previous)throw Error('มีผู้แก้ไขรูปอื่นก่อน กรุณาลองใหม่');
-     tx.set(dbRef,{name:file.name,path,url,updatedBy:b.uid,updatedAt:f.serverTimestamp()});
-    });
-    let warning='';
-    if(previous)try{await storage.deleteObject(storage.ref(storage.getStorage(),previous));}catch(error){if(error.code!=='storage/object-not-found')warning='อัปโหลดสำเร็จ แต่ลบรูปเดิมไม่สำเร็จ';}
-    send(page,{event:'uploaded',warning});
-   }finally{b.uploading=false;}
-  }catch(error){send(page,{event:'error',error:error.message});}
- }
- return {register,invalidate,handle};
+
+async function uploadImage(message, assertAccess) {
+  const {cloud, user} = assertAccess();
+  const {date, file} = message;
+  if (!validDates.has(date)) throw Error('วันที่ไม่ถูกต้อง');
+  if (!(file instanceof File) || !voltageImageTypes.includes(file.type)) {
+    throw Error('เลือกภาพ JPG, PNG หรือ WebP ขนาดไม่เกิน 20 MB');
+  }
+  const documentRef = cloud.doc(cloud.db, collectionName, date);
+  // Older tabs send only the date and file.
+  const previous = message.previous === undefined
+    ? (await cloud.getDoc(documentRef)).data()?.path ?? null
+    : message.previous;
+  const warning = await replaceAttachment({
+    cloud, uid: user.uid, file, previous, assertAccess, documentRef,
+    folder: 'newyear-voltage/' + date,
+    metadata: {contentType: file.type, contentDisposition: 'inline'}
+  });
+  return warning ? 'อัปโหลดสำเร็จ แต่ลบรูปเดิมไม่สำเร็จ' : '';
+}
+
+export function createVoltageBridge({origin, getSession, onActivity}) {
+  const pages = new Map();
+
+  function send(page, data) {
+    if (!page.closed) page.postMessage({type: voltageMessage, ...data}, origin);
+  }
+
+  function register(page) {
+    const {user, generation} = getSession();
+    if (!page || !user) return;
+    for (const [tab, binding] of pages) {
+      if (tab.closed) {
+        binding.stop?.();
+        pages.delete(tab);
+      }
+    }
+    pages.set(page, {uid: user.uid, generation});
+  }
+
+  function invalidate() {
+    for (const [page, binding] of pages) {
+      binding.stop?.();
+      send(page, {event: 'ended'});
+    }
+    pages.clear();
+  }
+
+  function isCurrent(page, binding) {
+    const {user, generation, cloud} = getSession();
+    return pages.get(page) === binding && binding.generation === generation &&
+      binding.uid === user?.uid && binding.uid === cloud?.auth.currentUser?.uid;
+  }
+
+  function listen(page, binding, cloud) {
+    binding.stop?.();
+    binding.stop = cloud.onSnapshot(cloud.collection(cloud.db, collectionName), snapshot => {
+      if (page.closed) {
+        binding.stop?.();
+        pages.delete(page);
+        return;
+      }
+      if (!isCurrent(page, binding)) return;
+      const {role, duty} = getSession();
+      const images = snapshot.docs.filter(doc => validDates.has(doc.id)).map(doc => {
+        const {url, path} = doc.data();
+        return {date: doc.id, url, path};
+      });
+      send(page, {event: 'snapshot', writable: canManageAttachments(role, duty), images});
+    }, error => send(page, {event: 'error', error: error.message}));
+  }
+
+  async function handle(event) {
+    const {source: page, data: message} = event;
+    const binding = pages.get(page);
+    if (event.origin !== origin || message?.type !== voltageMessage || !binding) return;
+
+    function assertAccess() {
+      if (!isCurrent(page, binding)) throw Error('กรุณาเข้าสู่ระบบใหม่');
+      const session = getSession();
+      if (!canManageAttachments(session.role, session.duty)) throw Error('ไม่มีสิทธิ์อัปโหลดรูป');
+      return session;
+    }
+
+    try {
+      if (!isCurrent(page, binding)) return;
+      if (message.action === 'stop') {
+        binding.stop?.();
+        binding.stop = null;
+        return;
+      }
+      onActivity();
+      if (!isCurrent(page, binding)) return;
+      if (message.action === 'listen') return listen(page, binding, getSession().cloud);
+      if (message.action !== 'upload' || binding.uploading) return;
+      binding.uploading = true;
+      try {
+        const warning = await uploadImage(message, assertAccess);
+        send(page, {event: 'uploaded', warning});
+      } finally {
+        binding.uploading = false;
+      }
+    } catch (error) {
+      send(page, {event: 'error', error: error.message});
+    }
+  }
+
+  return {register, invalidate, handle};
 }
