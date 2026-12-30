@@ -232,9 +232,19 @@ service cloud.firestore {
    allow create, update: if validNewYearImage('newyear-demand', date);
   }
   match /NewYearLinePlans/{id} {
+   function validLineFields() {
+    let d = request.resource.data;
+    let fields = ['periods','revision','updatedBy','updatedAt','deletedIds'];
+    return (id.matches('([0-9]|1[0-6])') && d.keys().hasOnly(fields))
+     || (d.keys().hasOnly(fields.concat(['group','name','createdAt']))
+      && d.group in ['main','reserve'] && id.matches(d.group + '-[^/]+') && id.size() <= 1000
+      && d.name is string && d.name.size() <= 100 && d.name.matches('.*[^[:space:]].*')
+      && (exists(/databases/$(database)/documents/NewYearLinePlans/$(id))
+       ? d.diff(resource.data).affectedKeys().hasOnly(fields)
+       : d.createdAt == request.time && d.periods == [] && d.deletedIds == []));
+   }
    allow read: if account() && role() in ['admin','editor','viewer'];
-   allow create, update: if editor() && id.matches('([0-9]|1[0-6])')
-    && request.resource.data.keys().hasOnly(['periods','revision','updatedBy','updatedAt','deletedIds'])
+   allow create, update: if editor() && validLineFields()
     && request.resource.data.get('deletedIds',[]) is list
     && request.resource.data.get('deletedIds',[]).size() <= 10000
     && (!exists(/databases/$(database)/documents/NewYearLinePlans/$(id)) || request.resource.data.get('deletedIds',[]).hasAll(resource.data.get('deletedIds',[])))

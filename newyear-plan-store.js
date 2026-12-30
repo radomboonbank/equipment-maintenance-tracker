@@ -1,7 +1,7 @@
 export const planMessage='crod-newyear-plan';
 // Each pair is [Firestore document ID, label]. Display order must never renumber existing documents.
 export const planGroups = [
-  { name: 'แผนปลดหลัก', lines: [
+  { id: 'main', name: 'แผนปลดหลัก', lines: [
     [0, '500 kV ภาชี2-จอมบึง'],
     [1, '500 kV อยุธยา4-ภาชี2 วงจร 3'],
     [2, '500 kV อยุธยา4-ท่าตะโก วงจร 3'],
@@ -13,7 +13,7 @@ export const planGroups = [
     [6, '230 kV อยุธยา4-สีคิ้ว3 วงจร 1'],
     [7, '115 kV ชัยบาดาล-ลพบุรี2']
   ] },
-  { name: 'แผนปลดสำรอง', lines: [
+  { id: 'reserve', name: 'แผนปลดสำรอง', lines: [
     [8, '500 kV อยุธยา4-ภาชี2 วงจร 1'],
     [9, '500 kV อยุธยา4-ท่าตะโก วงจร 1'],
     [10, '500 kV ปลวกแดง-วังน้อย วงจร 2'],
@@ -24,6 +24,34 @@ export const planGroups = [
   ] }
 ];
 export const planLineNames = new Map(planGroups.flatMap(group => group.lines));
+
+const nameKey = name => name.normalize('NFC').toLowerCase().replace(/\s+/g,'');
+const validName = name => typeof name === 'string' && name.length <= 100 && name.trim() !== '' && !/[\x00-\x1f\x7f]/.test(name);
+// Identical names in one group resolve to the same document, even with simultaneous submissions.
+const lineId = (group,name) => group + '-' + encodeURIComponent(nameKey(name));
+const isAddedId = id => typeof id === 'string' && /^(main|reserve)-[^/]+$/.test(id) && id.length <= 1000;
+function isAddedLine(id,data){
+ return isAddedId(id) && validName(data?.name) && planGroups.some(g=>g.id===data.group)
+  && id===lineId(data.group,data.name) && typeof data.createdAt?.toMillis==='function';
+}
+async function addLine(f,{group,name},session){
+ const plan=planGroups.find(g=>g.id===group);
+ if(!plan)throw Error('ไม่พบแผนปลดสายส่ง');
+ if(!validName(name))throw Error('กรุณาระบุชื่อสายส่งไม่เกิน 100 ตัวอักษร');
+ name=name.trim().replace(/\s+/g,' ');
+ const duplicate='มีสายส่งชื่อนี้ใน'+plan.name+'แล้ว';
+ if(plan.lines.some(([,label])=>nameKey(label)===nameKey(name)))throw Error(duplicate);
+ const id=lineId(group,name);
+ const ref=f.doc(f.db,'NewYearLinePlans',id);
+ await f.runTransaction(f.db,async tx=>{
+  const snap=await tx.get(ref);
+  const {user}=session();
+  if(snap.exists())throw Error(duplicate);
+  tx.set(ref,{group,name,createdAt:f.serverTimestamp(),periods:[],deletedIds:[],
+   revision:1,updatedBy:user.uid,updatedAt:f.serverTimestamp()});
+ });
+ return id;
+}
 
 const valid=p=>p&&typeof p.id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(p.id)&&Number.isInteger(p.start)&&p.start>=0&&p.start<15840&&(p.end===null||Number.isInteger(p.end)&&p.end>p.start&&p.end<=15840);
 const overlap=(a,b)=>a.start<(b.end??Infinity)&&(a.end??Infinity)>b.start;
@@ -58,29 +86,43 @@ export function createPlanBridge({origin,getSession,onActivity}){
      if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
      try{
       session();
+      const lines=[];
       const periods=snap.docs.flatMap(doc=>{
-       const line=Number(doc.id);
-       if(!planLineNames.has(line)||String(line)!==doc.id)return [];
-       return doc.data().periods.filter(valid).map(p=>({...p,line}));
+       const data=doc.data();
+       let line=Number(doc.id);
+       if(!planLineNames.has(line)||String(line)!==doc.id){
+        if(!isAddedLine(doc.id,data))return [];
+        line=doc.id;
+        lines.push({id:line,group:data.group,name:data.name,created:data.createdAt.toMillis()});
+       }
+       return data.periods.filter(valid).map(p=>({...p,line}));
       });
-      send(page,{event:'snapshot',writable,periods});
+      lines.sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));
+      send(page,{event:'snapshot',writable,periods,lines});
      }catch{}
     },error=>send(page,{event:'error',error:error.message}));
     return;
    }
    if(!writable)throw Error('Read-only account');
-   if(!['save','delete','import'].includes(m.action)||!planLineNames.has(m.line))throw Error('Invalid operation');
+   if(m.action==='addLine'){
+    const result=await addLine(f,m,session);
+    send(page,{id:m.id,result});
+    return;
+   }
+   const fixed=planLineNames.has(m.line);
+   if(!['save','delete','import'].includes(m.action)||(!fixed&&!isAddedId(m.line)))throw Error('Invalid operation');
    const ref=f.doc(f.db,'NewYearLinePlans',String(m.line));
    await f.runTransaction(f.db,async tx=>{
     const snap=await tx.get(ref);session();
     const data=snap.exists()?snap.data():null;
+    if(!fixed&&!isAddedLine(m.line,data))throw Error('ไม่พบสายส่งในแผนนี้');
     const rows=data?.periods??[],deletedIds=data?.deletedIds??[];
     if(deletedIds.includes(m.period?.id)){
      if(m.action==='import'||m.action==='delete')return;
      throw Error('Period was deleted. Reopen the latest entry.');
     }
     const next=changePeriods(rows,m);
-    if(next!==rows)tx.set(ref,{periods:next,deletedIds:m.action==='delete'?[...deletedIds,m.period.id]:deletedIds,revision:(data?.revision??0)+1,updatedBy:b.uid,updatedAt:f.serverTimestamp()});
+    if(next!==rows)tx.set(ref,{periods:next,deletedIds:m.action==='delete'?[...deletedIds,m.period.id]:deletedIds,revision:(data?.revision??0)+1,updatedBy:b.uid,updatedAt:f.serverTimestamp()},{merge:true});
    });
    send(page,{id:m.id,result:true});
   }catch(error){send(page,{id:m.id,event:m.action==='listen'?'error':undefined,error:error.message});}

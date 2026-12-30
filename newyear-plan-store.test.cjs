@@ -13,7 +13,7 @@ test('the main plan orders circuits 1, 2, 3 without changing stored line IDs', a
   assert.equal(planLineNames.get(8), '500 kV อยุธยา4-ภาชี2 วงจร 1');
 });
 
-test('the bridge saves, listens and deletes by circuit ID, ignoring unknown lines', async () => {
+async function openPlan(role = 'editor') {
   const {createPlanBridge, planMessage} = await store;
   const origin = 'https://example.com';
   const user = {uid: 'editor'};
@@ -26,22 +26,29 @@ test('the bridge saves, listens and deletes by circuit ID, ignoring unknown line
     auth: {currentUser: user},
     collection: (_, name) => name,
     doc: (_, name, id) => id,
-    serverTimestamp: () => 'now',
+    serverTimestamp: () => ({toMillis: () => 123}),
     runTransaction: (_, execute) => execute({
       get: async ref => ({exists: () => docs.has(ref), data: () => docs.get(ref)}),
-      set: (ref, value) => docs.set(ref, value)
+      set: (ref, value, options) => docs.set(ref, options?.merge ? {...docs.get(ref), ...value} : value)
     }),
     onSnapshot(_, options, next) {
       next({metadata: {}, docs: Array.from(docs, ([id, data]) => ({id, data: () => data}))});
     }
   };
-  const session = {user, cloud, role: 'editor', duty: 'cac term'};
+  const session = {user, cloud, role, duty: 'cac term'};
   const bridge = createPlanBridge({origin, getSession: () => session, onActivity() {}});
   bridge.register(page);
-  async function send(action, line, previous) {
-    await bridge.handle({origin, source: page, data: {type: planMessage, action, line, period, previous}});
+  async function request(payload) {
+    await bridge.handle({origin, source: page, data: {type: planMessage, ...payload}});
     return messages.pop();
   }
+  const send = (action, line, previous) => request({action, line, period, previous});
+  const add = (group, name) => request({action: 'addLine', group, name});
+  return {send, add, docs, existing, period};
+}
+
+test('the bridge saves, listens and deletes by circuit ID, ignoring unknown lines', async () => {
+  const {send, docs, existing, period} = await openPlan();
   assert.equal((await send('save', 15)).result, true);
   assert.equal((await send('save', 16)).result, true);
   assert.deepEqual(docs.get('16').periods, [period]);
@@ -54,4 +61,39 @@ test('the bridge saves, listens and deletes by circuit ID, ignoring unknown line
   assert.equal((await send('delete', 15, period)).result, true);
   assert.deepEqual(docs.get('15').periods, []);
   assert.equal(docs.get('3'), existing);
+});
+
+test('new lines persist independently in both plans, including when their last period is removed', async () => {
+  const {send, add, docs, period} = await openPlan();
+  const name = '500 kV สถานี ก-สถานี ข วงจร 4';
+  const main = (await add('main', '   ' + name + '  ')).result;
+  const reserve = (await add('reserve', '230 kV สถานี ค-สถานี ง')).result;
+  assert.ok(main && reserve && main !== reserve);
+  assert.equal(docs.get(main).name, name);
+  assert.equal(docs.get(reserve).group, 'reserve');
+  assert.equal((await send('save', main)).result, true);
+  const snapshot = await send('listen');
+  assert.deepEqual(snapshot.lines.map(line => line.id), [main, reserve]);
+  assert.equal(snapshot.periods.at(-1).line, main);
+  assert.deepEqual(docs.get(reserve).periods, []);
+  assert.equal((await send('delete', main, period)).result, true);
+  assert.equal(docs.get(main).name, name);
+  assert.deepEqual(docs.get(main).periods, []);
+  assert.equal((await send('listen')).lines.length, 2);
+});
+
+test('a new line needs write access, a valid plan and a unique nonempty name', async () => {
+  const {add, docs, send} = await openPlan();
+  const name = '500 kV สถานี ก-สถานี ข';
+  for (const value of ['', '  ', null, 'ก'.repeat(101)]) assert.ok((await add('main', value)).error);
+  assert.ok((await add('unknown', name)).error);
+  assert.ok((await add('main', '500 kv ฉะเชิงเทรา2 - ปลวกแดง วงจร 1')).error);
+  const id = (await add('main', name)).result;
+  assert.ok(id);
+  assert.ok((await add('main', '500 KV  สถานี ก - สถานี ข')).error);
+  assert.equal(docs.size, 3);
+  assert.ok((await send('save', id + 'missing')).error);
+  const viewer = await openPlan('viewer');
+  assert.ok((await viewer.add('main', name)).error);
+  assert.equal(viewer.docs.size, 2);
 });
