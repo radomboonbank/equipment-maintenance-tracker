@@ -1,4 +1,29 @@
 export const planMessage='crod-newyear-plan';
+// Each pair is [Firestore document ID, label]. Display order must never renumber existing documents.
+export const planGroups = [
+  { name: 'แผนปลดหลัก', lines: [
+    [0, '500 kV ภาชี2-จอมบึง'],
+    [1, '500 kV อยุธยา4-ภาชี2 วงจร 3'],
+    [2, '500 kV อยุธยา4-ท่าตะโก วงจร 3'],
+    [15, '500 kV ฉะเชิงเทรา2-ปลวกแดง วงจร 1'],
+    [3, '500 kV ฉะเชิงเทรา2-ปลวกแดง วงจร 3'],
+    [4, '500 kV ปลวกแดง-วังน้อย วงจร 1'],
+    [5, '500 kV ฉะเชิงเทรา2-หนองจอก วงจร 1'],
+    [6, '230 kV อยุธยา4-สีคิ้ว3 วงจร 1'],
+    [7, '115 kV ชัยบาดาล-ลพบุรี2']
+  ] },
+  { name: 'แผนปลดสำรอง', lines: [
+    [8, '500 kV อยุธยา4-ภาชี2 วงจร 1'],
+    [9, '500 kV อยุธยา4-ท่าตะโก วงจร 1'],
+    [10, '500 kV ปลวกแดง-วังน้อย วงจร 2'],
+    [11, '500 kV บางปะกง-ฉะเชิงเทรา2 วงจร 1'],
+    [12, '500 kV บางละมุง2-ปลวกแดง วงจร 1'],
+    [13, '500 kV วังน้อย-ไทรน้อย วงจร 1'],
+    [14, '230 kV บางปะกง-หนองจอก วงจร 1']
+  ] }
+];
+export const planLineNames = new Map(planGroups.flatMap(group => group.lines));
+
 const valid=p=>p&&typeof p.id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(p.id)&&Number.isInteger(p.start)&&p.start>=0&&p.start<15840&&(p.end===null||Number.isInteger(p.end)&&p.end>p.start&&p.end<=15840);
 const overlap=(a,b)=>a.start<(b.end??Infinity)&&(a.end??Infinity)>b.start;
 export function changePeriods(rows,{action,period,previous}){
@@ -30,12 +55,20 @@ export function createPlanBridge({origin,getSession,onActivity}){
     b.stop?.();
     b.stop=f.onSnapshot(f.collection(f.db,'NewYearLinePlans'),{includeMetadataChanges:true},snap=>{
      if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-     try{session();send(page,{event:'snapshot',writable,periods:snap.docs.flatMap(d=>d.data().periods.filter(valid).map(p=>({...p,line:Number(d.id)}))).filter(p=>Number.isInteger(p.line)&&p.line>=0&&p.line<15)});}catch{}
+     try{
+      session();
+      const periods=snap.docs.flatMap(doc=>{
+       const line=Number(doc.id);
+       if(!planLineNames.has(line)||String(line)!==doc.id)return [];
+       return doc.data().periods.filter(valid).map(p=>({...p,line}));
+      });
+      send(page,{event:'snapshot',writable,periods});
+     }catch{}
     },error=>send(page,{event:'error',error:error.message}));
     return;
    }
    if(!writable)throw Error('Read-only account');
-   if(!['save','delete','import'].includes(m.action)||!Number.isInteger(m.line)||m.line<0||m.line>=15)throw Error('Invalid operation');
+   if(!['save','delete','import'].includes(m.action)||!planLineNames.has(m.line))throw Error('Invalid operation');
    const ref=f.doc(f.db,'NewYearLinePlans',String(m.line));
    await f.runTransaction(f.db,async tx=>{
     const snap=await tx.get(ref);session();

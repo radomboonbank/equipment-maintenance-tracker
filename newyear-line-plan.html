@@ -24,7 +24,7 @@
     .time-field{display:grid;gap:5px}.time-parts{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}.time-parts select{font-variant-numeric:tabular-nums;text-align:center}
     @media(max-height:900px) and (min-width:701px){
       main{padding:10px 14px}header{margin-bottom:8px}h1{font-size:22px;line-height:1.2;margin:2px 0}.schedule{padding-top:6px}.toolbar{padding:0 12px 6px}.toolbar select{padding:4px 6px}
-      th,td{height:clamp(18px,calc((100vh - 270px)/17),30px);padding:2px 4px;line-height:1.2}.hour-cell{padding:0}.line-pick{line-height:1.2;font-size:clamp(10px,.83vw,13px)}.line-add{font-size:13px;line-height:1}.group th{font-size:12px}.note{padding-bottom:6px;margin:6px 12px;line-height:1.3}
+      th,td{height:clamp(18px,calc((100vh - 270px)/var(--plan-rows,17)),30px);padding:2px 4px;line-height:1.2}.hour-cell{padding:0}.line-pick{line-height:1.2;font-size:clamp(10px,.83vw,13px)}.line-add{font-size:13px;line-height:1}.group th{font-size:12px}.note{padding-bottom:6px;margin:6px 12px;line-height:1.3}
     }
     .plan-period{display:flex;gap:8px;align-items:center;margin:auto 0}.plan-period select{font:inherit;font-weight:600;color:#193c50;background:white;border:1px solid #9eb8c5;border-radius:5px;padding:9px 12px}.archive-records{margin:12px;padding:10px;border:1px solid #b8cbd3;background:white}.archive-records summary{cursor:pointer;font-weight:600}.archive-records table{table-layout:auto}.archive-records td{white-space:normal;text-align:left}.archive-records .uncertain{color:#a52b2b}
     .long-period thead tr:first-child th:not(.line-heading){font-size:clamp(7px,.75vw,12px);padding-inline:0}.long-period thead tr:nth-child(2) th{font-size:clamp(6px,.55vw,9px)}
@@ -83,7 +83,8 @@
  <p class="comparison-note">นับสายส่งแต่ละวงจรที่มีการปลดจริงครั้งเดียวต่อปี · จำนวนครั้งนับตามช่วงปลด · ระยะเวลารวมเป็นผลรวมนาทีปลดของแต่ละวงจร ช่วงที่ปลดพร้อมกันจะนับแยกตามวงจร</p>
 </dialog>
 <dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><div class="time-field"><span>เวลาปลด (24 ชั่วโมง)</span><div class="time-parts"><select id="start-hour" aria-label="เวลาปลด ชั่วโมง" required></select><span>:</span><select id="start-minute" aria-label="เวลาปลด นาที" required></select></div></div><label class="ongoing-choice"><input type="checkbox" id="ongoing">ยังไม่นำเข้าใช้งาน</label><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><div class="time-field"><span>เวลานำเข้าใช้งาน (24 ชั่วโมง)</span><div class="time-parts"><select id="end-hour" aria-label="เวลานำเข้าใช้งาน ชั่วโมง" required></select><span>:</span><select id="end-minute" aria-label="เวลานำเข้าใช้งาน นาที" required></select></div></div></div><div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบ</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
-<script>
+<script type="module">
+import {planGroups, planLineNames, planMessage} from './newyear-plan-store.js?v=line-plan-16';
 const periodSelect=document.querySelector('#plan-period');
 const requestedPeriod=new URLSearchParams(location.search).get('period');
 const archivePeriods=['2568-2569','2567-2568','2566-2567'];
@@ -139,16 +140,7 @@ const archiveRowsByPeriod={
 };
 const archiveRows=archiveRowsByPeriod[requestedPeriod]??[];
 const startDay=earliestArchive?Date.UTC(2023,11,29):olderArchive?Date.UTC(2024,11,28):archive?Date.UTC(2025,11,28):Date.UTC(2026,11,27);
-const currentGroups = [
-  { name: 'แผนปลดหลัก', lines: [
-    '500 kV ภาชี2-จอมบึง', '500 kV อยุธยา4-ภาชี2 วงจร 3', '500 kV อยุธยา4-ท่าตะโก วงจร 3', '500 kV ฉะเชิงเทรา2-ปลวกแดง วงจร 3', '500 kV ปลวกแดง-วังน้อย วงจร 1', '500 kV ฉะเชิงเทรา2-หนองจอก วงจร 1', '230 kV อยุธยา4-สีคิ้ว3 วงจร 1', '115 kV ชัยบาดาล-ลพบุรี2'
-  ] },
-  { name: 'แผนปลดสำรอง', lines: [
-    '500 kV อยุธยา4-ภาชี2 วงจร 1', '500 kV อยุธยา4-ท่าตะโก วงจร 1', '500 kV ปลวกแดง-วังน้อย วงจร 2', '500 kV บางปะกง-ฉะเชิงเทรา2 วงจร 1', '500 kV บางละมุง2-ปลวกแดง วงจร 1', '500 kV วังน้อย-ไทรน้อย วงจร 1', '230 kV บางปะกง-หนองจอก วงจร 1'
-  ] }
-];
-const groups=archive?[{name:"ประวัติการปลดสายส่ง",lines:archiveRows.map(row=>row[0])}]:currentGroups;
-const currentLineNames=currentGroups.flatMap(group=>group.lines);
+const groups=archive?[{name:'ประวัติการปลดสายส่ง',lines:archiveRows.map(([name],id)=>[id,name])}]:planGroups;
 const dates = Array.from({length:earliestArchive?6:olderArchive?17:archive?10:8},(_,index)=>new Date(startDay+index*86400000));
 const dateLabel = new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 document.querySelector("#table-scroll").setAttribute("aria-label","ตารางเวลาแผนปลดสายส่ง "+dates.length+" วัน");
@@ -163,13 +155,12 @@ const hourHeaders=dates.map(()=>[0,6,12,18].map(hour=>`<th scope="colgroup" cols
 table.insertAdjacentHTML('afterbegin',`<colgroup><col class="line-col"><col span="${dates.length*24}"></colgroup>`);
 table.tHead.innerHTML=`<tr><th rowspan="2" scope="col" class="line-name line-heading">สายส่งไฟฟ้า</th>${dayHeaders}</tr><tr>${hourHeaders}</tr>`;
 const columns=dates.map((_,index)=>hours.map((hour,column)=>`<td class="hour-cell ${column===0?'day-start ':column%6===0?'six-hour ':''}${index%2?'day-alt':''}" data-hour="${index*24+column}" role="cell" aria-label="${dateLabel.format(dates[index])} ${hour}"></td>`).join('')).join('');
-const lineNames=groups.flatMap(group=>group.lines);
-let lineIndex=0;
-table.tBodies[0].innerHTML=groups.map((group,index)=>`<tr class="group ${index?'reserve':''}"><th class="line-name" scope="rowgroup">${group.name}</th><td colspan="${dates.length*24}"></td></tr>${group.lines.map((line,number)=>`<tr class="${index?'reserve-line':''}" data-line="${lineIndex++}"><th scope="row" class="line-name"><button type="button" class="line-pick" aria-label="เพิ่มช่วงปลด ${line}"><span>${number+1}</span>${line}<b class="line-add">+</b></button></th>${columns}</tr>`).join('')}`).join('');
+table.tBodies[0].innerHTML=groups.map((group,index)=>`<tr class="group ${index?'reserve':''}"><th class="line-name" scope="rowgroup">${group.name}</th><td colspan="${dates.length*24}"></td></tr>${group.lines.map(([id,line],number)=>`<tr class="${index?'reserve-line':''}" data-line="${id}"><th scope="row" class="line-name"><button type="button" class="line-pick" aria-label="เพิ่มช่วงปลด ${line}"><span>${number+1}</span>${line}<b class="line-add">+</b></button></th>${columns}</tr>`).join('')}`).join('');
+if(!archive)table.style.setProperty('--plan-rows',table.tBodies[0].rows.length);
 const storageKey='crod-newyear-line-plan-2569-2570';
 let periods=[],legacy=[],ready=false,writable=false,saving=false;
 let liveComparisonPeriods=null,liveComparisonStatus="กรุณาเปิดจาก Dashboard ที่เข้าสู่ระบบแล้ว เพื่อดูข้อมูลปี 2569–2570";
-try{const stored=archive?[]:JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(stored))legacy=stored.filter(p=>Number.isInteger(p.line)&&p.line>=0&&p.line<lineNames.length&&Number.isInteger(p.start)&&p.start>=0&&p.start<264*60&&(p.end===null||(Number.isInteger(p.end)&&p.end<=264*60&&p.start<p.end))&&typeof p.id==='string');}catch{}
+try{const stored=archive?[]:JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(stored))legacy=stored.filter(p=>planLineNames.has(p.line)&&Number.isInteger(p.start)&&p.start>=0&&p.start<264*60&&(p.end===null||(Number.isInteger(p.end)&&p.end<=264*60&&p.start<p.end))&&typeof p.id==='string');}catch{}
 const dialog=document.querySelector('#entry-dialog');
 const form=document.querySelector('#entry-form');
 const startDate=document.querySelector('#start-date'),endDate=document.querySelector('#end-date');
@@ -236,7 +227,7 @@ function openEntry(line,start,end,period=null){
   endDate.innerHTML=defaultEndOptions;
   if(period&&period.end>visibleEnd&&Math.floor(period.end/1440)>dates.length){const option=document.createElement('option');option.value=String(Math.floor(period.end/1440));option.textContent=dateLabel.format(new Date(Date.UTC(2026,11,27+Math.floor(period.end/1440))));endDate.append(option);}
   document.querySelector('#entry-title').textContent=period?'แก้ไขช่วงปลดสายส่ง':'เพิ่มช่วงปลดสายส่ง';
-  document.querySelector('#entry-line').textContent=lineNames[line];
+  document.querySelector('#entry-line').textContent=planLineNames.get(line);
   ongoing.checked=end===null;syncOngoing();
   end=end??Math.min(start+60,visibleEnd);
   startDate.value=String(Math.floor(start/1440));setTime('start',start);endDate.value=String(Math.floor(end/1440));setTime('end',end);
@@ -244,13 +235,12 @@ function openEntry(line,start,end,period=null){
 }
 const status=document.querySelector('#sync-status'),importButton=document.querySelector('#import-local');
 const pending=new Map();let requestId=0,ended=false,autoImport=false;
-const messageType='crod-newyear-plan';
 function send(action,payload={}){
  if(ended||!window.opener||window.opener.closed)return Promise.reject(Error('กรุณาเปิดตารางจาก Dashboard ที่เข้าสู่ระบบแล้ว'));
  return new Promise((resolve,reject)=>{
   const id=++requestId,timer=setTimeout(()=>{pending.delete(id);reject(Error('ติดต่อ Dashboard ไม่สำเร็จ กรุณาลองใหม่'));},45000);
   pending.set(id,{resolve,reject,timer});
-  window.opener.postMessage({type:messageType,id,action,...payload},location.origin);
+  window.opener.postMessage({type:planMessage,id,action,...payload},location.origin);
  });
 }
 function updateStatus(text){status.textContent=text;importButton.hidden=!ready||!writable||!legacy.length;}
@@ -266,7 +256,7 @@ async function migrate(){
 }
 importButton.onclick=migrate;
 window.addEventListener('message',event=>{
- if(event.origin!==location.origin||event.source!==window.opener||event.data?.type!==messageType)return;
+ if(event.origin!==location.origin||event.source!==window.opener||event.data?.type!==planMessage)return;
  const m=event.data;
  if(m.event==='snapshot'){
   liveComparisonPeriods=m.periods;
@@ -287,7 +277,7 @@ window.addEventListener('message',event=>{
  const request=pending.get(m.id);
  if(request){pending.delete(m.id);clearTimeout(request.timer);if(m.error)request.reject(Error(m.error));else request.resolve(m.result);}
 });
-if(!archive&&window.opener&&!window.opener.closed)window.opener.postMessage({type:messageType,action:'listen'},location.origin);
+if(!archive&&window.opener&&!window.opener.closed)window.opener.postMessage({type:planMessage,action:'listen'},location.origin);
 else updateStatus('กรุณาเข้าสู่ระบบและเปิดจาก Dashboard เพื่อดูข้อมูลส่วนกลาง');
 async function persist(action,period){
  if(!ready||!writable||saving)return;
@@ -337,7 +327,7 @@ async function exportJpg(){
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
     const width=2560,margin=36,nameWidth=580,dayWidth=(width-margin*2-nameWidth)/dates.length;
     const timelineX=margin+nameWidth,top=168,dayHeight=42,hourHeight=34,rowHeight=46;
-    const chartBottom=top+dayHeight+hourHeight+(lineNames.length+groups.length)*rowHeight;
+    const chartBottom=top+dayHeight+hourHeight+table.tBodies[0].rows.length*rowHeight;
     canvas.width=width;canvas.height=chartBottom+62;
     ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
     function text(value,x,y,size=20,color='#193c50',bold=false,align='left'){
@@ -360,11 +350,11 @@ async function exportJpg(){
       text(dateLabel.format(date),x+dayWidth/2,top+dayHeight/2,20,'#193c50',true,'center');
       for(let hour=0;hour<24;hour+=6)text(String(hour).padStart(2,'0'),x+(hour+3)/24*dayWidth,top+dayHeight+hourHeight/2,17,'#193c50',true,'center');
     });
-    let y=top+dayHeight+hourHeight,line=0;
+    let y=top+dayHeight+hourHeight;
     groups.forEach((group,index)=>{
       fill(margin,y,width-margin*2,rowHeight,index?'#e7ebf5':'#d9eeea');
       text(group.name,margin+15,y+rowHeight/2,23,index?'#40557a':'#075d58',true);y+=rowHeight;
-      group.lines.forEach((name,number)=>{
+      group.lines.forEach(([line,name],number)=>{
         fill(margin,y,nameWidth,rowHeight,'#fff');
         text(String(number+1),margin+15,y+rowHeight/2,19,'#718996');
         let labelSize=22;
@@ -380,7 +370,7 @@ async function exportJpg(){
           fill(timeX(p.start),y+13,Math.max(1,timeX(end)-timeX(p.start)),20,index?'#7953a6':'#00a8f3');
           if(p.end===null&&now>=p.start)arrow(timeX(end),y+rowHeight/2);
         }
-        rule(margin,y+rowHeight,width-margin,y+rowHeight);line++;y+=rowHeight;
+        rule(margin,y+rowHeight,width-margin,y+rowHeight);y+=rowHeight;
       });
     });
     for(let day=0;day<=dates.length;day++)rule(timeX(day*1440),top,timeX(day*1440),top+dayHeight+hourHeight,'#9eb8c5');
@@ -457,7 +447,7 @@ function summarizePeriods(year){
       if(p.start>now)continue;
       const end=Math.min(p.end??now,now);
       if(end<p.start)continue;
-      addOutage(currentLineNames[p.line],end-p.start);
+      addOutage(planLineNames.get(p.line),end-p.start);
       if(p.end===null||p.end>now)ongoing++;
     }
   }else{
@@ -591,7 +581,7 @@ function renderComparison(){
 document.querySelector('#compare-periods').onclick=()=>{
   if(archive&&liveComparisonPeriods===null&&window.opener&&!window.opener.closed){
     liveComparisonStatus='กำลังโหลดข้อมูลส่วนกลาง…';
-    window.opener.postMessage({type:messageType,action:'listen'},location.origin);
+    window.opener.postMessage({type:planMessage,action:'listen'},location.origin);
   }
   renderComparison();comparisonDialog.showModal();
 };

@@ -233,7 +233,7 @@ service cloud.firestore {
   }
   match /NewYearLinePlans/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];
-   allow create, update: if editor() && id.matches('([0-9]|1[0-4])')
+   allow create, update: if editor() && id.matches('([0-9]|1[0-5])')
     && request.resource.data.keys().hasOnly(['periods','revision','updatedBy','updatedAt','deletedIds'])
     && request.resource.data.get('deletedIds',[]) is list
     && request.resource.data.get('deletedIds',[]).size() <= 10000
