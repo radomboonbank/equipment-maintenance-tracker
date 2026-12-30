@@ -105,7 +105,7 @@
     </div>
   </form>
 </dialog>
-<dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><div class="time-field"><span>เวลาปลด (24 ชั่วโมง)</span><div class="time-parts"><select id="start-hour" aria-label="เวลาปลด ชั่วโมง" required></select><span>:</span><select id="start-minute" aria-label="เวลาปลด นาที" required></select></div></div><label class="ongoing-choice"><input type="checkbox" id="ongoing">ยังไม่นำเข้าใช้งาน</label><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><div class="time-field"><span>เวลานำเข้าใช้งาน (24 ชั่วโมง)</span><div class="time-parts"><select id="end-hour" aria-label="เวลานำเข้าใช้งาน ชั่วโมง" required></select><span>:</span><select id="end-minute" aria-label="เวลานำเข้าใช้งาน นาที" required></select></div></div></div><div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบ</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
+<dialog class="entry-dialog" id="entry-dialog"><form id="entry-form"><h2 id="entry-title">เพิ่มช่วงปลดสายส่ง</h2><p id="entry-line"></p><div class="entry-fields"><label>วันที่ปลด<select id="start-date" required></select></label><div class="time-field"><span>เวลาปลด (24 ชั่วโมง)</span><div class="time-parts"><select id="start-hour" aria-label="เวลาปลด ชั่วโมง" required></select><span>:</span><select id="start-minute" aria-label="เวลาปลด นาที" required></select></div></div><label class="ongoing-choice"><input type="checkbox" id="ongoing" checked>ยังไม่นำเข้าใช้งาน</label><label>วันที่นำเข้าใช้งาน<select id="end-date" required></select></label><div class="time-field"><span>เวลานำเข้าใช้งาน (24 ชั่วโมง)</span><div class="time-parts"><select id="end-hour" aria-label="เวลานำเข้าใช้งาน ชั่วโมง" required></select><span>:</span><select id="end-minute" aria-label="เวลานำเข้าใช้งาน นาที" required></select></div></div></div><div id="entry-error" class="entry-error" role="alert"></div><div class="entry-actions"><button type="button" id="entry-delete" class="delete" hidden>ลบ</button><button type="button" id="entry-cancel">ยกเลิก</button><button type="submit" class="save">บันทึก</button></div></form></dialog>
 <script type="module">
 import {planGroups, planLineNames, planMessage} from './newyear-plan-store.js?v=plan-add-lines-1';
 const periodSelect=document.querySelector('#plan-period');
@@ -238,7 +238,10 @@ const form=document.querySelector('#entry-form');
 const startDate=document.querySelector('#start-date'),endDate=document.querySelector('#end-date');
 const ongoing=document.querySelector('#ongoing');
 function syncOngoing(){
-  for(const control of [endDate,document.querySelector('#end-hour'),document.querySelector('#end-minute')])control.disabled=ongoing.checked;
+  for(const control of [endDate,document.querySelector('#end-hour'),document.querySelector('#end-minute')]){
+    control.disabled=ongoing.checked;
+    if(ongoing.checked)control.selectedIndex=-1;
+  }
 }
 ongoing.addEventListener('change',syncOngoing);
 const timeOptions=count=>Array.from({length:count},(_,n)=>`<option value="${n}">${String(n).padStart(2,'0')}</option>`).join('');
@@ -249,7 +252,6 @@ const visibleEnd=dates.length*1440;
 const dateOptions=dates.map((date,index)=>`<option value="${index}">${dateLabel.format(date)}</option>`).join('');
 startDate.innerHTML=dateOptions;
 const defaultEndOptions=dateOptions+`<option value="8">${dateLabel.format(new Date(Date.UTC(2027,0,4)))} (00:00)</option>`;
-endDate.innerHTML=defaultEndOptions;
 let selectedLine=0,editingId=null,editingPrevious=null;
 const clock=minute=>String(Math.floor(minute/60)%24).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
 const formatted=minute=>dateLabel.format(new Date(startDay+Math.floor(minute/1440)*86400000))+' '+clock(minute);
@@ -293,16 +295,21 @@ function paint(){
     }
   }
 }
-function openEntry(line,start,end,period=null){
+function openEntry(line,start,period=null){
   if(!ready||!writable)return;
   selectedLine=line;editingId=period?.id??null;editingPrevious=period?{id:period.id,start:period.start,end:period.end}:null;
   endDate.innerHTML=defaultEndOptions;
   if(period&&period.end>visibleEnd&&Math.floor(period.end/1440)>dates.length){const option=document.createElement('option');option.value=String(Math.floor(period.end/1440));option.textContent=dateLabel.format(new Date(Date.UTC(2026,11,27+Math.floor(period.end/1440))));endDate.append(option);}
   document.querySelector('#entry-title').textContent=period?'แก้ไขช่วงปลดสายส่ง':'เพิ่มช่วงปลดสายส่ง';
   document.querySelector('#entry-line').textContent=lineNames.get(line);
-  ongoing.checked=end===null;syncOngoing();
-  end=end??Math.min(start+60,visibleEnd);
-  startDate.value=String(Math.floor(start/1440));setTime('start',start);endDate.value=String(Math.floor(end/1440));setTime('end',end);
+  startDate.value=String(Math.floor(start/1440));setTime('start',start);
+  const end=period?.end??null;
+  ongoing.checked=end===null;
+  syncOngoing();
+  if(end!==null){
+    endDate.value=String(Math.floor(end/1440));
+    setTime('end',end);
+  }
   document.querySelector('#entry-delete').hidden=!period;entryError.textContent='';dialog.showModal();
 }
 const status=document.querySelector('#sync-status'),importButton=document.querySelector('#import-local');
@@ -429,7 +436,7 @@ table.addEventListener('click',event=>{
   const row=event.target.closest('tr[data-line]');if(!row)return;
   const line=lineNames.has(row.dataset.line)?row.dataset.line:Number(row.dataset.line);
   const segment=event.target.closest('[data-period]'),cell=event.target.closest('[data-hour]');
-  if(segment){const period=periods.find(p=>p.line===line&&p.id===segment.dataset.period);if(period)openEntry(line,period.start,period.end,period);return;}
+  if(segment){const period=periods.find(p=>p.line===line&&p.id===segment.dataset.period);if(period)openEntry(line,period.start,period);return;}
   if(cell){
     const segments=[...cell.querySelectorAll('[data-period]')];
     if(segments.length){
@@ -438,11 +445,11 @@ table.addEventListener('click',event=>{
         return distance(item)<distance(best)?item:best;
       });
       const period=periods.find(p=>p.line===line&&p.id===nearest.dataset.period);
-      if(period){openEntry(line,period.start,period.end,period);return;}
+      if(period){openEntry(line,period.start,period);return;}
     }
-    const start=Number(cell.dataset.hour)*60;openEntry(line,start,start+60);return;
+    openEntry(line,Number(cell.dataset.hour)*60);return;
   }
-  if(event.target.closest('.line-pick')){const start=Number(select.value)*1440;openEntry(line,start,start+60);}
+  if(event.target.closest('.line-pick'))openEntry(line,Number(select.value)*1440);
 });
 async function exportJpg(){
   if(!ready)return;
