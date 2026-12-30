@@ -229,7 +229,7 @@ function syncLines(lines=[],canEdit=false){
       row.innerHTML='<th scope="row" class="line-name"><button type="button" class="line-pick"><span></span><b class="line-add">+</b></button></th>'+columns;
       const pick=row.querySelector('.line-pick');
       pick.disabled=!canEdit;
-      pick.setAttribute('aria-label',canEdit?'เพิ่มช่วงปลด '+name:name);
+      pick.setAttribute('aria-label',name);
       pick.firstElementChild.textContent=number+1;
       pick.lastElementChild.hidden=!canEdit;
       pick.lastElementChild.before(name);
@@ -287,6 +287,17 @@ function positionNow(now){
   nowLine.style.left=x+'px';
   const left=Math.max(first.left-box.left,Math.min(x-nowLabel.offsetWidth/2,box.width-nowLabel.offsetWidth));
   nowLabel.style.left=Math.max(0,left)+'px';
+}
+function ongoingForLine(line){
+  return periods.find(period=>period.line===line && period.end===null);
+}
+function updateLineActions(){
+  for(const [line,row] of lineRows){
+    const button=row.querySelector('.line-pick');
+    const period=ongoingForLine(line);
+    button.title=period?'แก้ไขช่วงปลดตั้งแต่ '+formatted(period.start)+' น.':'เพิ่มช่วงปลด';
+    button.setAttribute('aria-label',button.title+' '+lineNames.get(line));
+  }
 }
 let paintedMinute;
 function paint(){
@@ -357,7 +368,9 @@ window.addEventListener('message',event=>{
   liveComparisonStatus='เชื่อมต่อข้อมูลส่วนกลางแล้ว';
   if(comparisonDialog.open)renderComparison();
   if(archive)return;
-  periods=m.periods;ready=true;writable=m.writable;exportButton.disabled=false;paint();revealLine();
+  periods=m.periods;ready=true;writable=m.writable;exportButton.disabled=false;
+  if(writable)updateLineActions();
+  paint();revealLine();
   if(dialog.open)refreshConflict();
   updateStatus(writable?'เชื่อมต่อข้อมูลส่วนกลางแล้ว':'เชื่อมต่อข้อมูลส่วนกลางแล้ว (อ่านอย่างเดียว)');
   if(writable&&legacy.length&&!autoImport){autoImport=true;void migrate();}
@@ -511,7 +524,10 @@ table.addEventListener('click',event=>{
     }
     openEntry(line,Number(cell.dataset.hour)*60);return;
   }
-  if(event.target.closest('.line-pick'))openEntry(line,Number(select.value)*1440);
+  if(event.target.closest('.line-pick')){
+    const period=ongoingForLine(line);
+    openEntry(line,period?.start??Number(select.value)*1440,period);
+  }
 });
 async function exportJpg(){
   if(!ready)return;
