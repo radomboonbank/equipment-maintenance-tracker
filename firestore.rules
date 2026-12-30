@@ -218,11 +218,18 @@ service cloud.firestore {
        && h.state == 'restored' && before.revision == h.sourceRevision + 1
        && h.restoredBy == request.auth.uid && h.restoredAt == request.time));
   }
+  function validNewYearImage(folder, date) {
+   return superAdmin()
+    && date.matches('(2025-12-(27|28|29|30|31)|2026-01-0[1-5]|2026-12-(27|28|29|30|31)|2027-01-0[1-5])')
+    && validAttachment(folder + '/' + date, folder + '%2F' + date);
+  }
   match /NewYearVoltageImages/{date} {
    allow read: if account() && role() in ['admin','editor','viewer'];
-   allow create, update: if superAdmin()
-    && date.matches('(2025-12-(27|28|29|30|31)|2026-01-0[1-5]|2026-12-(27|28|29|30|31)|2027-01-0[1-5])')
-    && validAttachment('newyear-voltage/' + date, 'newyear-voltage%2F' + date);
+   allow create, update: if validNewYearImage('newyear-voltage', date);
+  }
+  match /NewYearDemandImages/{date} {
+   allow read: if account() && role() in ['admin','editor','viewer'];
+   allow create, update: if validNewYearImage('newyear-demand', date);
   }
   match /NewYearLinePlans/{id} {
    allow read: if account() && role() in ['admin','editor','viewer'];

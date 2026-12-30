@@ -1,6 +1,6 @@
 const maxSize = 20 * 1024 * 1024;
-export const voltageImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
-const previewTypes = [...voltageImageTypes, 'image/gif', 'application/pdf'];
+export const reportImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const previewTypes = [...reportImageTypes, 'image/gif', 'application/pdf'];
 const downloadPrefix = 'https://firebasestorage.googleapis.com/v0/b/equipment-maintenance-tr-fdae3.firebasestorage.app/o/';
 
 export function isAttachmentUrl(url) {

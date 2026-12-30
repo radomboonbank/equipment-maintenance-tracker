@@ -13,14 +13,23 @@ service firebase.storage {
   function validUpload(id) {
    return id.matches('[0-9a-f-]{36}') && request.resource.size > 0 && request.resource.size <= 20 * 1024 * 1024;
   }
-  match /newyear-voltage/{date}/{id} {
-   allow get: if account() && profile().role in ['admin','editor','viewer'];
-   allow create: if superAdmin()
+  function validNewYearImage(date, id) {
+   return superAdmin()
     && date.matches('(2025-12-(27|28|29|30|31)|2026-01-0[1-5]|2026-12-(27|28|29|30|31)|2027-01-0[1-5])')
     && validUpload(id)
     && request.resource.contentType in ['image/jpeg','image/png','image/webp'];
+  }
+  match /newyear-voltage/{date}/{id} {
+   allow get: if account() && profile().role in ['admin','editor','viewer'];
+   allow create: if validNewYearImage(date, id);
    allow delete: if superAdmin()
     && firestore.get(/databases/(default)/documents/NewYearVoltageImages/$(date)).data.path != 'newyear-voltage/' + date + '/' + id;
+  }
+  match /newyear-demand/{date}/{id} {
+   allow get: if account() && profile().role in ['admin','editor','viewer'];
+   allow create: if validNewYearImage(date, id);
+   allow delete: if superAdmin()
+    && firestore.get(/databases/(default)/documents/NewYearDemandImages/$(date)).data.path != 'newyear-demand/' + date + '/' + id;
   }
   match /dashboard-attachments/{id} {
    allow get: if account() && profile().role in ['admin','editor','viewer'];

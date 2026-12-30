@@ -16,8 +16,8 @@ import {saveEquipmentWithTelegram,queueEquipmentNotification} from './telegram-s
 import {openGenDispatchReference} from './gen-dispatch-reference.js?v=20261227-weekly-attachment';
 import {encodeSeverityRecord,decodeSeverityRecord,capacitorSeverityLabels,readCapacitorSeverity,capacitorSeverityLabel} from './severity-record.js?v=20261207-capacitor-options-layout';
 import {createIdleSession} from './idle-session.js?v=20261122-standby-create';
-import {canManageAttachments, isAttachmentUrl, replaceAttachment, weeklyFileMetadata} from './attachment-store.js?v=1';
-import {createVoltageBridge} from './newyear-voltage-store.js?v=2';
+import {canManageAttachments, isAttachmentUrl, replaceAttachment, weeklyFileMetadata} from './attachment-store.js?v=2';
+import {createImageBridge, imageReports} from './newyear-images-store.js?v=1';
 import {createPlanBridge} from './newyear-plan-store.js?v=delete';
 import {createPeakDashboardBridge} from './daily-peak-store.js?v=20261219-dashboard-session';
 import {createConstructionStore} from './construction-store.js?v=20261201-blue-stamp';
@@ -27,7 +27,7 @@ import {createMembersPage} from './members.js?v=20261130-all-table-search';
 import {matchesListFilters,compareEventDates,locationSearchKey,matchesEventLocation} from './table-filters.js?v=20261205-compact-location-query';
 import {eventLocations} from './event-locations.js?v=20261205';
 import {stationControl,setupStation,readStation} from './station-control.js?v=20261201-station-mode-toggle';
-import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=attachments-2';
+import {sixPanelSummary,equipmentEventTypes,genDispatchTablePage,dashboardHtml,constructionRecordsForType,assessmentRecordsForType,storedAlarmRecords,latestUpdatesHtml,alarmRecordsForType,faultRecordsForType,faultTablePage,constraintRecordsForType} from './dashboard.js?v=newyear-demand-1';
 import {canEditInventory,createInventoryStore,openInventoryEditor,openPeakEditor} from './equipment-inventory.js?v=20261214-edit-peaks';
 import {createSpecialWatchStore,openSpecialWatch} from './special-watch.js?v=20261213-watch-necessity-filter';
 import {equipmentTypes,parseEquipmentCategory,formatEquipmentCategory} from './equipment-types.js?v=20261201-control-radio-busbar';
@@ -782,8 +782,9 @@ const bridgeOptions = {
 };
 const peakDashboardBridge = createPeakDashboardBridge(bridgeOptions);
 const planBridge = createPlanBridge(bridgeOptions);
-const voltageBridge = createVoltageBridge(bridgeOptions);
-const dashboardBridges = [peakDashboardBridge, planBridge, voltageBridge];
+const voltageBridge = createImageBridge(imageReports.voltage, bridgeOptions);
+const demandBridge = createImageBridge(imageReports.demand, bridgeOptions);
+const dashboardBridges = [peakDashboardBridge, planBridge, voltageBridge, demandBridge];
 for (const bridge of dashboardBridges) {
  window.addEventListener('message', bridge.handle);
  window.addEventListener('pagehide', bridge.invalidate);
@@ -836,12 +837,13 @@ $('#export-pdf').onclick=()=>{
 
 $('#dashboard').addEventListener('click',e=>{
  if(e.target.closest('[data-upload-highlight]')){chooseHighlightAttachment();return;}
- const link = e.target.closest('.newyear-voltage-link, .newyear-plan-link, .daily-peaks-link');
+ const link = e.target.closest('.newyear-demand-link, .newyear-voltage-link, .newyear-plan-link, .daily-peaks-link');
  if (link && user) {
   e.preventDefault();
   const url = new URL(link.href);
   let bridge = planBridge;
   if (link.matches('.newyear-voltage-link')) bridge = voltageBridge;
+  if (link.matches('.newyear-demand-link')) bridge = demandBridge;
   if (link.matches('.daily-peaks-link')) {
    bridge = peakDashboardBridge;
    url.searchParams.set('dashboard', '1');

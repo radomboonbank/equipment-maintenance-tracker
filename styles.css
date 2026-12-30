@@ -624,6 +624,7 @@ body .edit-action-button,body .edit-text-action,body [data-board-edit]{color:#02
 .grid-summary-operations-stack{grid-template-rows:auto auto minmax(180px,1fr)}
 .grid-summary-operations-stack > .grid-summary-panel:nth-child(3){min-height:180px}
 .newyear-measures{margin:0;padding-left:20px;font-size:14px;line-height:1.65}.newyear-measures li+li{margin-top:14px}
+.newyear-measures a{color:#087f83;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .grid-summary-inventory-stack{grid-template-rows:auto 1fr}
 .special-watch-dialog{width:min(960px,94vw);max-height:90vh;padding:24px}
 .special-watch-dialog header{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:16px}
