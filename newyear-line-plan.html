@@ -84,6 +84,8 @@
     #period-notice span{font-size:13px;margin-top:2px}
     #edit-existing{color:#075d58;background:white;border:1px solid #087f83;border-radius:5px;padding:6px 10px;font-weight:600}
     #period-notice:not([hidden]) + #entry-error:empty{display:none}
+    tr.active-outage .line-pick{color:#c62828}
+    .active-start{position:absolute;z-index:5;pointer-events:none;white-space:nowrap;transform:translateY(-50%);font-size:clamp(9px,.72vw,13px);font-weight:700;color:#c62828;background:#fff;padding:1px 3px;border-radius:3px}
   </style>
 </head>
 <body><main>
@@ -91,7 +93,7 @@
   <section class="schedule" aria-label="แผนปลดสายส่งไฟฟ้า">
     <div class="toolbar"><label>วันที่เริ่มต้นเมื่อกด + <select id="day-select" aria-label="เลือกวันที่เริ่มต้นสำหรับเพิ่มช่วงปลด"></select></label><div class="key"><span><i></i>แผนหลัก</span><span><i class="reserve-key"></i>แผนสำรอง</span></div><div class="toolbar-end"><p>คลิกช่องเวลา หรือเครื่องหมาย + เพื่อเพิ่มช่วงปลด</p><div id="active-outage-summary" class="active-outage-summary" role="status" aria-live="polite" title="นับวงจรที่มีช่วงปลดครอบคลุมเวลาปัจจุบันตามข้อมูลแผน ไม่ใช่สถานะ SCADA"><strong>ปลดอยู่รวม <span id="active-total">–</span> วงจร</strong><span class="main-count">แผนหลัก <b id="active-main">–</b></span><span class="reserve-count">แผนสำรอง <b id="active-reserve">–</b></span></div></div></div>
     <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="ตารางเวลาแผนปลดสายส่ง 8 วัน"><div id="now-label" class="now-label"></div><div id="now-line" class="now-line" hidden></div><table id="plan" data-no-table-search><thead></thead><tbody></tbody></table></div>
-    <p class="note"><span class="ongoing-key">➜</span> ยังไม่นำเข้าใช้งาน (ถึงเวลาปัจจุบัน) · คลิกแถบสีเพื่อแก้ไขหรือลบช่วงเวลา · <span id="sync-status" role="status">กำลังเชื่อมต่อข้อมูลส่วนกลาง…</span> <button type="button" id="import-local" hidden>นำเข้าข้อมูลเดิมจากเครื่องนี้</button></p>
+    <p class="note"><span class="ongoing-key">➜</span> ยังไม่นำเข้าใช้งาน (ถึงเวลาปัจจุบัน) · คลิกแถบสีเพื่อแก้ไขหรือลบช่วงเวลา <span id="sync-status" role="status">กำลังเชื่อมต่อข้อมูลส่วนกลาง…</span> <button type="button" id="import-local" hidden>นำเข้าข้อมูลเดิมจากเครื่องนี้</button></p>
   <details id="archive-records" class="archive-records" hidden><summary>ข้อมูลตามตารางต้นฉบับ</summary><table><thead><tr><th>สายส่ง</th><th>ช่วงเวลาต้นฉบับ</th><th>สถานะ</th></tr></thead><tbody></tbody></table></details>
   </section>
 </main>
@@ -335,10 +337,28 @@ function updateLineActions(){
     button.setAttribute('aria-label',button.title+' '+lineNames.get(line));
   }
 }
+function activeAt(p,now){return p.start<=now&&(p.end===null||now<p.end);}
+function updateActiveLabels(now){
+  scroll.querySelectorAll('.active-start').forEach(node=>node.remove());
+  const box=scroll.getBoundingClientRect();
+  for(const [line,row] of lineRows){
+    const active=!archive&&ready&&periods.find(p=>p.line===line&&activeAt(p,now));
+    row.classList.toggle('active-outage',Boolean(active));
+    if(!active||now<0||now>visibleEnd)continue;
+    const label=document.createElement('span');
+    label.className='active-start';
+    label.textContent=formatted(active.start)+' น.';
+    scroll.append(label);
+    const x=Number.parseFloat(nowLine.style.left)+7;
+    label.style.left=Math.max(0,Math.min(x,box.width-label.offsetWidth-3))+'px';
+    const bounds=row.getBoundingClientRect();
+    label.style.top=(bounds.top-box.top+bounds.height/2)+'px';
+  }
+}
 let paintedMinute;
 function paint(){
   const now=currentMinute();
-  paintedMinute=now;positionNow(now);updateActiveSummary(now);
+  paintedMinute=now;positionNow(now);updateActiveSummary(now);updateActiveLabels(now);
   table.querySelectorAll('.outage-segment').forEach(node=>node.remove());
   for(const period of periods){
     const row=lineRows.get(period.line);
@@ -383,7 +403,7 @@ function send(action,payload={}){
   window.opener.postMessage({type:planMessage,id,action,...payload},location.origin);
  });
 }
-function updateStatus(text){status.textContent=text;importButton.hidden=!ready||!writable||!legacy.length;}
+function updateStatus(text){status.textContent=text.startsWith('เชื่อมต่อข้อมูลส่วนกลางแล้ว')?'':text;importButton.hidden=!ready||!writable||!legacy.length;}
 async function migrate(){
  if(!ready||!writable||saving||!legacy.length)return;
  saving=true;importButton.disabled=true;let failures=0;
@@ -617,7 +637,7 @@ async function exportJpg(){
         ctx.font='700 22px "Noto Thai",Tahoma,sans-serif';
         const nameSpace=nameWidth-70;
         if(ctx.measureText(name).width>nameSpace)labelSize=Math.max(12,Math.floor(22*nameSpace/ctx.measureText(name).width));
-        text(name,margin+54,y+rowHeight/2,labelSize,'#193c50',true,'left',nameSpace);
+        text(name,margin+54,y+rowHeight/2,labelSize,!archive&&snapshot.some(p=>p.line===line&&activeAt(p,now))?'#c62828':'#193c50',true,'left',nameSpace);
         dates.forEach((_,day)=>fill(timelineX+day*dayWidth,y,dayWidth,rowHeight,day%2?'#f5f8fa':'#ffffff'));
         for(let hour=0;hour<=dates.length*24;hour+=6)rule(timeX(hour*60),y,timeX(hour*60),y+rowHeight,hour%24===0?'#9eb8c5':'#d5e0e5');
         for(const p of snapshot.filter(p=>p.line===line)){
@@ -625,6 +645,15 @@ async function exportJpg(){
           if(end<=p.start)continue;
           fill(timeX(p.start),y+13,Math.max(1,timeX(end)-timeX(p.start)),20,index?'#7953a6':'#00a8f3');
           if(p.end===null&&now>=p.start)arrow(timeX(end),y+rowHeight/2);
+        }
+        const active=!archive&&snapshot.find(p=>p.line===line&&activeAt(p,now));
+        if(active&&now>=0&&now<=visibleEnd){
+          const label=formatted(active.start)+' น.';
+          ctx.font='700 17px "Noto Thai",Tahoma,sans-serif';
+          const labelWidth=ctx.measureText(label).width+8;
+          const x=Math.min(timeX(now)+8,width-margin-labelWidth);
+          fill(x,y+10,labelWidth,26,'#fff');
+          text(label,x+4,y+rowHeight/2,17,'#c62828',true);
         }
         rule(margin,y+rowHeight,width-margin,y+rowHeight);y+=rowHeight;
       });
@@ -937,8 +966,8 @@ function refreshOngoing(){
   if(currentMinute()!==paintedMinute)paint();
 }
 setInterval(refreshOngoing,1000);
-window.addEventListener('resize',()=>positionNow(currentMinute()));
-if(typeof ResizeObserver==='function')new ResizeObserver(()=>positionNow(currentMinute())).observe(table);
+window.addEventListener('resize',()=>{positionNow(currentMinute());updateActiveLabels(currentMinute());});
+if(typeof ResizeObserver==='function')new ResizeObserver(()=>{positionNow(currentMinute());updateActiveLabels(currentMinute());}).observe(table);
 if(document.fonts)document.fonts.ready.then(()=>positionNow(currentMinute()));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshOngoing();});
 select.innerHTML=dates.map((date,index)=>`<option value="${index}">${dateLabel.format(date)}</option>`).join('');
