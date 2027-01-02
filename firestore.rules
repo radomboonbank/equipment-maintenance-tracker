@@ -373,9 +373,10 @@ service cloud.firestore {
    allow update: if validLoginStat(uid) && request.resource.data.count == resource.data.count + 1 && request.resource.data.firstLoginAt == resource.data.firstLoginAt;
    allow delete: if false;
   }
+  function loginRecordingEnabled() { return !(request.auth.uid in ["0n7e5xwzcIc1uNbf4WdX2Nmb33q1","iFhrW1AAlmadMzShAUd7O2ElK5h2"]); }
   function validLoginStat(uid) {
    let d=request.resource.data;
-   return account() && request.auth.uid == uid && role() in ['admin','editor','viewer']
+   return account() && loginRecordingEnabled() && request.auth.uid == uid && role() in ['admin','editor','viewer']
     && d.keys().hasAll(['displayName','count','firstLoginAt','lastLoginAt'])
     && d.keys().hasOnly(['displayName','count','firstLoginAt','lastLoginAt'])
     && d.displayName == get(/databases/$(database)/documents/DatabaseLogin/$(request.auth.uid)).data.get('displayName', get(/databases/$(database)/documents/DatabaseLogin/$(request.auth.uid)).data.username)
@@ -393,7 +394,7 @@ service cloud.firestore {
   }
   function validPublicLogin() {
    let d=request.resource.data;
-   return account() && role() in ['admin','editor','viewer']
+   return account() && loginRecordingEnabled() && role() in ['admin','editor','viewer']
     && d.keys().hasAll(['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']) && d.keys().hasOnly(['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'])
     && d.first is map && d.first.keys().hasAll(['displayName','at']) && d.first.keys().hasOnly(['displayName','at'])
     && d.first.displayName == get(/databases/$(database)/documents/DatabaseLogin/$(request.auth.uid)).data.get('displayName', get(/databases/$(database)/documents/DatabaseLogin/$(request.auth.uid)).data.username)
@@ -410,7 +411,7 @@ service cloud.firestore {
   }
   function validLogin() {
    let d = request.resource.data;
-   return d.keys().hasAll(['first','second','third']) && d.keys().hasOnly(['first','second','third'])
+   return loginRecordingEnabled() && d.keys().hasAll(['first','second','third']) && d.keys().hasOnly(['first','second','third'])
     && d.first is map && d.first.keys().hasAll(['uid','username','at']) && d.first.keys().hasOnly(['uid','username','displayName','at'])
     && d.first.uid == request.auth.uid
     && d.first.username == get(/databases/$(database)/documents/DatabaseLogin/$(request.auth.uid)).data.username

@@ -83,6 +83,7 @@ function renderLogins(value,message='') {
  $('#last-logins-list').innerHTML=message?`<li class="login-empty">${esc(message)}</li>`:entries.length?entries.map((entry,i)=>`<li><span class="login-rank">0${i+1}</span><div class="login-entry"><strong>${esc(entry.displayName || entry.username)}</strong><time>${esc(loginTime(entry.at))}</time></div></li>`).join(''):'<li class="login-empty">ยังไม่มีประวัติการเข้าสู่ระบบ</li>';
 }
 async function recordLogin() {
+ if(["0n7e5xwzcIc1uNbf4WdX2Nmb33q1","iFhrW1AAlmadMzShAUd7O2ElK5h2"].includes(user.uid))return;
  const statsRef=cloud.doc(cloud.db,'publicLoginStats',user.uid);
  try {
   await cloud.runTransaction(cloud.db,async transaction=>{
