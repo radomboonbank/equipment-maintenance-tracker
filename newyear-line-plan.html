@@ -300,8 +300,13 @@ const activeSummary=document.querySelector('#active-outage-summary');
    return {total:all.size,main:main.size,reserve:reserve.size};
  }
  function updateActiveSummary(now){
-   activeSummary.hidden=archive;
-   if(archive)return;
+   if(archive){
+     activeSummary.hidden=false;
+     activeSummary.title='จำนวนวงจรที่มีช่วงปลดในปีที่เลือก นับวงจรเดียวครั้งเดียว';
+     activeSummary.querySelector('strong').textContent='ปลดสายส่งรวม '+archiveCircuitCount()+' วงจร';
+     activeSummary.querySelectorAll('.main-count,.reserve-count').forEach(node=>node.hidden=true);
+     return;
+   }
    const counts=ready?countActiveOutages(periods,groups,now):null;
    for(const key of Object.keys(activeCounts)){
      const value=counts?String(counts[key]):'–';
@@ -612,7 +617,9 @@ async function exportJpg(){
     text('CROD GRID CARE',margin,27,19,'#087f83',true);
     text('ปลด สายส่งไฟฟ้า ลดแรงดันไฟฟ้า',margin,65,34,'#193c50',true);
     text(caption,margin,103,23);
-     if(!archive){
+     if(archive){
+       text('ปลดสายส่งรวม '+archiveCircuitCount()+' วงจร',width-margin,103,23,'#075d58',true,'right');
+     }else{
        const counts=countActiveOutages(snapshot,groups,now);
        text('ปลดอยู่รวม '+counts.total+' วงจร  ·  แผนหลัก '+counts.main+'  ·  แผนสำรอง '+counts.reserve,width-margin,103,23,'#075d58',true,'right');
      }
@@ -716,6 +723,9 @@ const comparisonColors=['#087f83','#1769a5','#7953a6'];
 const comparisonNumber=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
 const liveStart=Date.UTC(2026,11,26,17);
 const periodLabel=year=>year.replace('-',' – ');
+function archiveCircuitCount(){
+  return new Set(periods.map(p=>lineIdentity(archiveRows[p.line][0]).normalize('NFC').toLowerCase().replace(/\s+/g,''))).size;
+}
 function summarizePeriods(year){
   const minutesByLine=new Map(),countsByLine=new Map();
   let count=0,minutes=0,ongoing=0;
